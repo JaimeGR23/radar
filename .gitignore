@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.csv
+radar/
+job_scraper/
+CLAUDE.md
+tmp-data/

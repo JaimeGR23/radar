@@ -1,0 +1,11 @@
+{
+  "name": "radar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "test": "bun test src",
+    "build": "bun build src/main.ts --compile --minify --target=bun-windows-x64-baseline --windows-hide-console --windows-icon=assets/radar.ico --windows-title=Radar --windows-description=Radar --windows-publisher=Radar --windows-version=1.0.0.0 --outfile dist/Radar.exe"
+  }
+}
