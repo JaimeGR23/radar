@@ -109,3 +109,8 @@ describe("profile", () => {
     expect(t).toEqual({ basics: "- **Location:** Vigo", now: "- **Status:** looking", limits: "- nights", conditions: "- Salary: 20k" });
   });
 });
+
+test("the window's script has no syntax errors", async () => {
+  const html = await Bun.file(import.meta.dir + "/index.html").text();
+  expect(() => new Function(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>")))).not.toThrow();
+});

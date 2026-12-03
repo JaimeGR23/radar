@@ -1471,7 +1471,7 @@ function pollScrape(){
   },1500);
 }
 async function startScrape(rejudge){
-  try{ const st=await api("/api/scrape/run",{method:"POST",body:JSON.stringify({rejudge:rejudge===true})}); state.scrape={...(state.scrape||{}),status:st}; renderScrapeCard(); pollScrape(); }
+  try{ const st=await api("/api/scrape/run",{method:"POST",body:JSON.stringify({rejudge:rejudge===true})}); state.scrape={...(state.scrape||{}),status:st}; renderScrapeCard(); renderPicks(); pollScrape(); }
   catch(e){ toast(e.message); }
 }
 function openScrapeCfg(){
@@ -2069,7 +2069,7 @@ async function askClaude(text){
     if(err==="stopped") chat.turns.push({role:"assistant",content:(acc?acc+"\n\n":"")+T("stopped")});
     else if(err&&!final) chat.turns.push({role:"assistant",content:`${T("chatErr")}: ${err}`});
     else { chat.turns.push({role:"assistant",content:final??acc,cost}); const ti=chat.turns.length-1;
-      if(chat.mode!=="work") const mine=splitActions(final??acc).actions.filter((a,ai)=>AUTO.includes(a.type)&&(chat.proposals[`${ti}.${ai}`]="applied")); (async()=>{ for(const a of mine) await applyAction(a); })(); }
+      if(chat.mode!=="work"){ const mine=splitActions(final??acc).actions.filter((a,ai)=>AUTO.includes(a.type)&&(chat.proposals[`${ti}.${ai}`]="applied")); (async()=>{ for(const a of mine) await applyAction(a); })(); } }
     saveChat(); renderChat();
     if(chat.mode==="work") load();
   }
