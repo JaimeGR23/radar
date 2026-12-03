@@ -56,7 +56,9 @@ export function readTable(data: Uint8Array): string[][] {
   const head = text.slice(0, text.search(/[\r\n]|$/));
   const rows = parseCsv(text, head.split(";").length > head.split(",").length ? ";" : ",");
   const dates = ["date", "deadline"].map(h => rows[0]?.indexOf(h) ?? -1).filter(i => i >= 0);
-  for (const r of rows.slice(1)) for (const i of dates) { const m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec((r[i] ?? "").trim()); if (m) r[i] = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  const cells = rows.slice(1).flatMap(r => dates.map(i => ({ r, i, m: /^(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})$/.exec((r[i] ?? "").trim())! })).filter(x => x.m));
+  const us = cells.some(({ m }) => +m[2] > 12) && !cells.some(({ m }) => +m[1] > 12); // month first, as Excel writes it in the United States
+  for (const { r, i, m } of cells) r[i] = [m[3].padStart(4, "20"), m[us ? 1 : 2].padStart(2, "0"), m[us ? 2 : 1].padStart(2, "0")].join("-");
   return rows;
 }
 function readTracker(): { header: string[]; rows: Row[] } {
@@ -930,6 +932,7 @@ function chatSystemPrompt(ctx: any) {
   ].join("\n");
 }
 /** What changes between messages goes in the message: Claude Code keeps the instructions of the first one for the whole conversation. */
+const spent = new Map<string, number>(); // conversation -> cost so far
 const told = new Map<string, string>(); // conversation -> data it already has
 function withData(message: string, ctx: any, sessionId: string): { text: string; mark: string } {
   const data = [`Topics still empty: ${topics().filter(t => !t.text && t.id !== "about").map(t => t.id).join(", ") || "none"}.`, latest().trim(), `Current search: ${JSON.stringify({ ...currentProfile(), facts: undefined })}`, String(ctx?.summary ?? "").slice(0, 60000)].filter(Boolean).join("\n");
@@ -1070,11 +1073,11 @@ function streamChat(body: any, signal: AbortSignal): Response {
               send({ type: "TOOL_CALL_ARGS", toolCallId: c.id, delta: JSON.stringify(c.input ?? {}).slice(0, 2000) });
               send({ type: "TOOL_CALL_END", toolCallId: c.id });
             }
-            else if (m.type === "result") { endMsg(); ended = true; finalText = m.result || (m.errors ?? []).join(" ");
+            else if (m.type === "result") { endMsg(); ended = true; const id = m.session_id ?? sessionId, all = m.total_cost_usd ?? 0, cost = !sid ? all : spent.has(sid) ? all - spent.get(sid)! : null; spent.set(id, all); // Claude Code gives the total of the conversation finalText = m.result || (m.errors ?? []).join(" ");
               if (m.is_error && /log ?in|authenticat|401/i.test(finalText)) checkClaude();
               if (m.is_error) send({ type: "RUN_ERROR", message: finalText || "Claude Code reported an error" });
               else if (data) told.set(m.session_id ?? sessionId, data.mark);
-              if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: m.total_cost_usd ?? null } }); }
+              if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: cost } }); }
           }
         }
         const code = await proc.exited; rmSync(file, { force: true });

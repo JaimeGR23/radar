@@ -49,6 +49,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { if engine.isRunning { engine.terminate() } }
 
+    // macOS may stop the page to free memory: without this the window stays blank.
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+
     // Anything that asks for a new window (a CV, a letter) opens in the normal browser.
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let u = a.request.url { NSWorkspace.shared.open(u) }

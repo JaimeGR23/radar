@@ -150,3 +150,15 @@ describe("documents, alerts and updates", () => {
     server.close();
   });
 });
+
+test("an applications file saved by Excel is still understood", () => {
+  const { readTable } = require("./server");
+  const excel = Buffer.from("date;company;role;deadline\r\n3/12/2026;Panader\xeda Sol;Camarera;\r\n", "latin1"); // semicolons, old Windows letters, Spanish date
+  expect(readTable(excel)).toEqual([["date", "company", "role", "deadline"], ["2026-12-03", "Panadería Sol", "Camarera", ""]]);
+  expect(readTable(Buffer.from("date,company,role\n2026-01-02,\"A; B, C\",ñ\n"))).toEqual([["date", "company", "role"], ["2026-01-02", "A; B, C", "ñ"]]);
+});
+
+test("dates with the month first are understood too", () => {
+  const { readTable } = require("./server");
+  expect(readTable(Buffer.from("date,company\n3/12/2026,A\n3/25/26,B\n")).slice(1)).toEqual([["2026-03-12", "A"], ["2026-03-25", "B"]]);
+});
