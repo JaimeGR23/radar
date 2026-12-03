@@ -16,9 +16,15 @@ Los avisos salen porque la aplicación no está firmada (firmarla es de pago).
 
 La primera vez pulsa **Iniciar sesión**. Radar instala Claude Code, el programa oficial de Anthropic, y abre su página para que entres con tu cuenta. Radar no ve tu contraseña. Hace falta un plan de pago (Pro o superior) o una cuenta de pago por uso; lo que gastes va a tu cuenta.
 
-Después háblale normal: «busco de recepcionista en Valencia, mejor media jornada», «ahora prefiero algo en remoto», «ordénalas por cercanía». Cambia la búsqueda, lee las ofertas y te las ordena.
+Después elige cómo empezar:
 
-Sin Claude también busca y guarda ofertas, pero no las ordena a tu gusto.
+- **Hazme preguntas:** Claude te va preguntando y rellena tu perfil. Unos 10 minutos.
+- **Tengo un CV:** lo lee y solo pregunta lo que falte.
+- **Ya usaba ai-job-search:** busca esa carpeta en tu ordenador y copia tu perfil, candidaturas y documentos.
+
+Luego háblale normal: «ahora prefiero algo en remoto», «primero las de media jornada». Tu perfil está arriba a la izquierda, en tu nombre.
+
+Busca en LinkedIn, en EURES (empleo público europeo, todos los oficios) y en páginas de informática y videojuegos. Sin Claude también busca, pero no ordena las ofertas a tu gusto.
 
 ## Tus datos
 

@@ -59,6 +59,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
         if a.shouldPerformDownload || (u.host != "127.0.0.1" && u.scheme != "about") { NSWorkspace.shared.open(u); return decisionHandler(.cancel) }
         decisionHandler(.allow)
     }
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
+        let o = NSOpenPanel(); o.canChooseFiles = true; o.allowsMultipleSelection = p.allowsMultipleSelection
+        done(o.runModal() == .OK ? o.urls : nil)
+    }
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (Bool) -> Void) {
         let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
         done(a.runModal() == .alertFirstButtonReturn)

@@ -37,6 +37,8 @@ async function fromAts(url: string): Promise<{ text: string; location: string | 
     const d = await getJson(`https://api.smartrecruiters.com/v1/companies/${m[1]}/postings/${m[2]}`);
     return { text: Object.values<any>(d.jobAd?.sections ?? {}).map(s => stripHtml(s?.text ?? "")).join("\n\n").trim(), location: [d.location?.city, d.location?.country?.toUpperCase()].filter(Boolean).join(", ") || null };
   }
+  m = /^https:\/\/europa\.eu\/eures\/portal\/jv-se\/jv-details\/([\w=-]+)/.exec(url);
+  if (m) { const d = await getJson(`https://europa.eu/eures/api/jv-searchengine/public/jv/id/${m[1]}?lang=es`), v: any = Object.values(d.jvProfiles ?? {})[0]; return { text: stripHtml(v?.description ?? ""), location: null }; }
   return null;
 }
 /** robots.txt for the "*" agent: the longest matching rule wins, Allow wins ties. */

@@ -14,6 +14,7 @@ if (cli >= 0) {
   else if (name === "freehire") await import("../portals/freehire/src/cli.ts");
   else if (name === "company-boards") await import("../portals/company-boards/src/cli.ts");
   else if (name === "workwithindies") await import("../portals/workwithindies/src/cli.ts");
+  else if (name === "eures") await import("../portals/eures/src/cli.ts");
   else if (name === "tecnoempleo") await import("../portals/tecnoempleo/src/cli.ts");
   else { console.error(`Unknown portal: ${name}`); process.exit(2); }
 } else {

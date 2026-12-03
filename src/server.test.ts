@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { placeCode } from "../portals/eures/src/cli";
+import { topicsFromRepo } from "./profile";
 import { parseCsv, rowKeys, STATUSES, toCsv } from "./server";
 
 describe("tracker CSV", () => {
@@ -84,4 +86,26 @@ test("robots.txt: longest rule wins, only the * group counts", () => {
   expect(robotsAllows(txt, "/about")).toBe(true);
   expect(robotsAllows(txt, "/jobs/1")).toBe(false);
   expect(robotsAllows(txt, "/jobs/public/1")).toBe(true);
+});
+
+describe("profile", () => {
+  test("a place becomes a EURES province or country", () => {
+    expect(placeCode("Burjassot, Valencia, España")).toEqual({ country: "ES", province: "ES523" });
+    expect(placeCode("Berlin, Germany")).toEqual({ country: "DE", province: null });
+    expect(placeCode("Córdoba, Argentina")).toBeNull();
+  });
+  test("the original repo's profile is sorted into topics, without empty placeholders", () => {
+    const t = topicsFromRepo(`### Identity
+- **Location:** Vigo
+- **Status:** looking
+- **CV language:** [YOUR_CV_LANGUAGE]
+### Deal-breakers
+- nights
+- Salary: 20k
+### References
+- someone
+## Repo Structure
+- no`);
+    expect(t).toEqual({ basics: "- **Location:** Vigo", now: "- **Status:** looking", limits: "- nights", conditions: "- Salary: 20k" });
+  });
 });

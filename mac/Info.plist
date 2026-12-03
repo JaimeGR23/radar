@@ -7,10 +7,13 @@
   <key>CFBundleExecutable</key><string>Radar</string>
   <key>CFBundleIconFile</key><string>radar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Radar opens Terminal only if you ask to sign in to Claude there.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Radar looks here only if you ask it to bring data from ai-job-search.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Radar looks here only if you ask it to bring data from ai-job-search.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Radar looks here only if you ask it to bring data from ai-job-search.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
