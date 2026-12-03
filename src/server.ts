@@ -28,7 +28,7 @@ const HEADER = ["date", "company", "sector", "role", "role_type", "channel", "st
 export const STATUSES = ["drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn"];
 
 /* ---------------- CSV (RFC 4180) ---------------- */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, sep = ","): string[][] {
   const rows: string[][] = []; let row: string[] = []; let f = ""; let q = false;
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   for (let i = 0; i < text.length; i++) {
@@ -37,7 +37,7 @@ export function parseCsv(text: string): string[][] {
       if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
       else f += c;
     } else if (c === '"') q = true;
-    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === sep) { row.push(f); f = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(f); f = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = [];
@@ -50,16 +50,33 @@ const quote = (v: string) => /[",\n\r]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '"
 export const toCsv = (rows: string[][]) => rows.map(r => r.map(v => quote(v ?? "")).join(",")).join("\n") + "\n";
 
 type Row = Record<string, string>;
+/** Excel may save the file with semicolons, in the old Windows encoding and with dates like 3/12/2026. */
+export function readTable(data: Uint8Array): string[][] {
+  let text: string; try { text = new TextDecoder("utf-8", { fatal: true }).decode(data); } catch { text = new TextDecoder("windows-1252").decode(data); }
+  const head = text.slice(0, text.search(/[\r\n]|$/));
+  const rows = parseCsv(text, head.split(";").length > head.split(",").length ? ";" : ",");
+  const dates = ["date", "deadline"].map(h => rows[0]?.indexOf(h) ?? -1).filter(i => i >= 0);
+  for (const r of rows.slice(1)) for (const i of dates) { const m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec((r[i] ?? "").trim()); if (m) r[i] = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  return rows;
+}
 function readTracker(): { header: string[]; rows: Row[] } {
   if (!existsSync(TRACKER)) return { header: HEADER, rows: [] };
-  const [header, ...body] = parseCsv(readFileSync(TRACKER, "utf8"));
+  const [header, ...body] = readTable(readFileSync(TRACKER));
   if (!header) return { header: HEADER, rows: [] };
   return { header, rows: body.map(cells => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]))) };
 }
 function writeTracker(header: string[], rows: Row[]) {
   const tmp = TRACKER + ".radar-tmp";
   writeFileSync(tmp, toCsv([header, ...rows.map(r => header.map(h => r[h] ?? ""))]), "utf8");
-  renameSync(tmp, TRACKER);
+  try { renameSync(tmp, TRACKER); } catch { rmSync(tmp, { force: true }); throw new HttpError(409, "Your applications file is open in another program, such as Excel. Close it and try again."); }
+}
+/** Interviews and notes point at applications by key: they follow when a key changes (null: the application is gone). */
+function relink(before: string[], after: (string | null)[], name = "") {
+  const to = new Map(before.map((k, i) => [k, after[i]]).filter(([k, v]) => k !== v) as [string, string | null][]); if (!to.size) return;
+  const fix = (x: any) => to.has(x.appKey) ? { ...x, appKey: to.get(x.appKey), ...(to.get(x.appKey) === null && x.kind && !x.title ? { title: name } : {}) } : x;
+  const events = readEvents(), notes = readNotes();
+  if (events.some(e => to.has(e.appKey))) writeEvents(events.map(fix));
+  if (notes.some(n => to.has(n.appKey))) writeJson(NOTES, { version: 1, notes: notes.map(fix) });
 }
 /** Stable id for a row: date|company|role, with a counter for exact duplicates. */
 export function rowKeys(rows: Row[]): string[] {
@@ -74,7 +91,9 @@ const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 
 /* ---------------- JSON stores ---------------- */
 function readJson<T>(file: string, fallback: T): T {
-  try { return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback; } catch { return fallback; }
+  if (!existsSync(file)) return fallback;
+  let text = ""; try { text = readFileSync(file, "utf8"); return JSON.parse(text); }
+  catch { if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} return fallback; } // kept: the next save replaces the file
 }
 function writeJson(file: string, value: unknown) {
   mkdirSync(DATA_DIR, { recursive: true });
@@ -192,7 +211,7 @@ function importOld(dir: string) {
   const files = copyOldFiles(dir, ROOT);
   const csv = join(dir, "job_search_tracker.csv"); let apps = 0;
   if (existsSync(csv)) {
-    const [head = [], ...body] = parseCsv(readFileSync(csv, "utf8")), mine = readTracker(), have = new Set(rowKeys(mine.rows));
+    const [head = [], ...body] = readTable(readFileSync(csv)), mine = readTracker(), have = new Set(rowKeys(mine.rows));
     const rows = body.map(c => Object.fromEntries(head.map((x, i) => [x, c[i] ?? ""]))) as Row[], keys = rowKeys(rows), add = rows.filter((_, i) => !have.has(keys[i]));
     apps = add.length; if (apps) writeTracker([...new Set([...mine.header, ...head])], [...mine.rows, ...add]);
   }
@@ -227,7 +246,8 @@ function snapshot() {
 }
 
 /* ---------------- writes ---------------- */
-const today = () => new Date().toISOString().slice(0, 10);
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; // local: after midnight it is already today
+const today = () => ymd(new Date());
 function updateApp(key: string, patch: any) {
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
   if (i < 0) throw new HttpError(404, "Application not found (the tracker may have changed; reload).");
@@ -244,7 +264,22 @@ function updateApp(key: string, patch: any) {
   if (patch.followUp !== undefined) r.notes = appendNote(r.notes, patch.followUp ? `Follow-up ~${String(patch.followUp).slice(0, 10)} (radar).` : "Follow-up cleared (radar).");
   if (patch.deadline !== undefined && "deadline" in r) r.deadline = String(patch.deadline || "");
   if (patch.contact !== undefined) r.contact_person = String(patch.contact);
+  const oldDoc = docFile({ company: r.company, title: r.role, url: r.source }), text = (v: any) => String(v).replace(/\s+/g, " ").trim().slice(0, 300);
+  if (patch.company !== undefined && text(patch.company)) r.company = text(patch.company);
+  if (patch.role !== undefined && text(patch.role)) r.role = text(patch.role);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(patch.date ?? "")) r.date = patch.date;
+  if (patch.source !== undefined) r.source = text(patch.source);
   writeTracker(header, rows);
+  const after = rowKeys(rows), newDoc = docFile({ company: r.company, title: r.role, url: r.source }); relink(keys, after);
+  if (newDoc !== oldDoc && existsSync(oldDoc) && !existsSync(newDoc)) renameSync(oldDoc, newDoc);
+  return after[i];
+}
+function deleteApp(key: string) {
+  const { header, rows } = readTracker(), keys = rowKeys(rows), i = keys.indexOf(key);
+  if (i < 0) throw new HttpError(404, "Application not found (the tracker may have changed; reload).");
+  mkdirSync(join(DATA_DIR, "backups"), { recursive: true }); writeFileSync(join(DATA_DIR, "backups", "job_search_tracker-previous.csv"), readFileSync(TRACKER));
+  const left = rows.filter((_, j) => j !== i), next = rowKeys(left); writeTracker(header, left);
+  relink(keys, keys.map((_, j) => j === i ? null : next[j < i ? j : j - 1]), rows[i].company);
 }
 /** "Mark as applied" in one click: what /outcome does for a submitted application, done deterministically.
  * status -> applied with today's date, the documents archived in documents/applications/<folder>/ (copied,
@@ -286,7 +321,7 @@ function markApplied(key: string, how = "radar"): { key: string; archived: strin
   const wasDraft = normStatus(r.status) === "drafted";
   r.status = "applied"; if (wasDraft || !r.date) r.date = today();
   r.notes = appendNote(r.notes, `applied (${how}).`.replace(/[,"\r\n]/g, " "));
-  writeTracker(header, rows);
+  writeTracker(header, rows); relink(keys, rowKeys(rows));
   const outcome = join(dir, "outcome.md");
   if (!existsSync(outcome)) writeFileSync(outcome, `# Outcome: ${r.company} — ${r.role}\n\n**Status:** in_progress\n\n## Interview stages reached\n- [ ] Phone screen\n- [ ] Technical interview\n- [ ] Case interview\n- [ ] Final round\n- [ ] Offer received\n\n## Notes\n- ${today()}: Applied (${how}).${archived.length ? ` Archived: ${archived.map(a => a.split("/").pop()).join(" ")}.` : ""}\n`, "utf8");
   // the posting it came from leaves "new postings"
@@ -307,7 +342,7 @@ function addApp(body: any) {
   const { header, rows } = readTracker();
   const r: Row = Object.fromEntries(header.map(h => [h, ""]));
   Object.assign(r, { date: String(body.date || today()).slice(0, 10), company, role, status, source: String(body.source || ""),
-    fit_rating: body.fit == null || body.fit === "" ? "" : String(Number(body.fit)), notes: body.notes ? String(body.notes) : "", channel: String(body.channel || "") });
+    fit_rating: body.fit == null || body.fit === "" ? "" : String(Math.max(0, Math.min(100, Math.round(Number(body.fit) || 0)))), notes: body.notes ? String(body.notes) : "", channel: String(body.channel || "") });
   if (!existsSync(TRACKER)) for (const h of HEADER) r[h] ??= "";
   rows.push(r); writeTracker(existsSync(TRACKER) ? header : HEADER, rows);
   return rowKeys(rows)[rows.length - 1];
@@ -412,7 +447,7 @@ function writeSeen(doc: any) {
   mkdirSync(join(ROOT, "job_scraper"), { recursive: true });
   const tmp = SEEN + ".radar-tmp"; writeFileSync(tmp, JSON.stringify(doc, null, 2), "utf8"); renameSync(tmp, SEEN); seenCache = null;
 }
-const daysAgoYmd = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const daysAgoYmd = (n: number) => ymd(new Date(Date.now() - n * 864e5));
 /** Open postings (status new), everything applied to, and anything first seen in the last `days` days. */
 function listJobs(days: number) {
   const seen = readSeen().seen; const since = daysAgoYmd(days), recent = daysAgoYmd(3); const counts: Record<string, number> = {};
@@ -436,7 +471,7 @@ function saveJob(body: any) {
   const title = String(body.title ?? "").trim(), company = String(body.company ?? "").trim(), url = String(body.url ?? "");
   if (!title || !company) throw new HttpError(400, "title and company are required");
   const doc = readSeen(); const key = makeJobKey(company, title, url);
-  if (!doc.seen[key]) doc.seen[key] = { title, company, url, first_seen: new Date().toISOString().slice(0, 10), posted_date: /^\d{4}-\d{2}-\d{2}/.test(body.date ?? "") ? String(body.date).slice(0, 10) : null, deadline: null, fit: JOB_FITS.includes(body.fit) ? body.fit : "medium", status: "new", portal: String(body.portal ?? "radar"), source: "radar", location: body.location ? String(body.location).slice(0, 120) : undefined };
+  if (!doc.seen[key]) doc.seen[key] = { title, company, url, first_seen: today(), posted_date: /^\d{4}-\d{2}-\d{2}/.test(body.date ?? "") ? String(body.date).slice(0, 10) : null, deadline: null, fit: JOB_FITS.includes(body.fit) ? body.fit : "medium", status: "new", portal: String(body.portal ?? "radar"), source: "radar", location: body.location ? String(body.location).slice(0, 120) : undefined };
   else if (body.fit && JOB_FITS.includes(body.fit)) doc.seen[key].fit = body.fit;
   writeSeen(doc); return key;
 }
@@ -551,13 +586,13 @@ export async function runScrape(rejudge = false): Promise<any> {
   if (scrape.running) { searchAgain ||= rejudge; return scrape; }
   const cfg = readScrapeCfg(); const days = scrapeWindowDays(cfg); const tasks = scrapeTasks(cfg, days);
   if (!tasks.length) throw new HttpError(400, "Nothing to search yet: set what you are looking for in “What I search for”.");
-  scrape = { running: true, startedAt: new Date().toISOString(), days, total: tasks.length, done: 0, raw: 0, current: "", errors: [] as string[] };
+  scrape = { running: true, startedAt: new Date().toISOString(), days, total: tasks.length, done: 0, raw: 0, bad: 0, current: "", errors: [] as string[] };
   const results: { portal: string; r: any }[] = [];
   const runOne = async (task: typeof tasks[number]) => {
     scrape.current = task.label;
     const r = await runCli([task.portal, ...task.args], task.portal === "eures" ? 240000 : 90000);
     let parsed: any = null; try { parsed = JSON.parse(r.out); } catch {}
-    if (!parsed) { if (scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
+    if (!parsed) { scrape.bad++; if (scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
     else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, r: x }); scrape.raw++; }
     scrape.done++;
   };
@@ -568,10 +603,11 @@ export async function runScrape(rejudge = false): Promise<any> {
       const serialRun = (async () => { for (const t of serial) { await runOne(t); await Bun.sleep(400); } })();
       const parRun = (async () => { const q = [...par]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await runOne(q.shift()!); })); })();
       await Promise.all([serialRun, parRun]);
+      if (scrape.bad === tasks.length) throw new Error("The job sites cannot be reached. Check your internet connection and try again.");
       // store
       const doc = readSeen(); const seen = doc.seen; const byUrl = new Set<string>();
       for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(String(v.url).split("?")[0]);
-      const today = new Date().toISOString().slice(0, 10); let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [];
+      let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [];
       for (const { portal, r } of results) {
         const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
         if (!title) continue;
@@ -582,7 +618,7 @@ export async function runScrape(rejudge = false): Promise<any> {
         const relevant = classifyPosting(title, loc, cfg as any, company);
         // freehire lists some postings without the employer's link: its own job page has the text and the apply link
         const link = url || (portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? `https://freehire.me/jobs/${r.id}` : "");
-        seen[key] = { title, company, url: link, first_seen: today, posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
+        seen[key] = { title, company, url: link, first_seen: today(), posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
           deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli", ...(portal === "eures" && relevant ? { text: r.description } : {}) };
         stored++; if (relevant) { fresh++; freshKeys.push(key); }
       }
@@ -597,7 +633,8 @@ export async function runScrape(rejudge = false): Promise<any> {
         writeSeen(doc);
       }
       const summary = { at: new Date().toISOString(), days, runs: tasks.length, raw: scrape.raw, unique, stored, fresh, freshKeys: freshKeys.slice(0, 500), errors: scrape.errors.length };
-      const c2 = readScrapeCfg(); c2.lastRunAt = summary.at; c2.lastRun = summary; if (!searchAgain) delete c2.wide; writeJson(SCRAPE_CFG, c2);
+      const c2 = readScrapeCfg(); c2.lastRun = summary; if (scrape.bad * 2 < tasks.length) { c2.lastRunAt = summary.at; if (!searchAgain) delete c2.wide; } // half failed: next time look at the same days again
+      writeJson(SCRAPE_CFG, c2);
       scrape = { ...scrape, running: false, finishedAt: summary.at, summary };
       if (searchAgain) { searchAgain = false; runScrape(true).catch(() => {}); }
       else if (claudeReady() && (summary.fresh || rejudge) && readScrapeCfg().autoTriage !== false) runTriage(rejudge ? "all" : "fresh").catch(() => {});
@@ -625,13 +662,13 @@ export async function locateMissing(max = 80): Promise<{ checked: number; filled
   if (locating) return { checked: 0, filled: 0 };
   locating = true; let checked = 0, filled = 0;
   try {
-    const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => ["new", "ranked", "applied"].includes(v.status) && !v.location && /linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(v.url ?? "")).slice(0, max);
+    const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => ["new", "ranked", "applied"].includes(v.status) && !v.location && !v.location_tried && /linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(v.url ?? "")).slice(0, max);
     for (const [key, v] of todo) {
       checked++;
       const r = await runCli(["linkedin", "detail", String(v.url), "--format", "json"], 30000);
       let loc: string | null = null; try { loc = JSON.parse(r.out)?.location ?? null; } catch {}
-      if (loc) { const doc = readSeen(); if (doc.seen[key] && !doc.seen[key].location) { doc.seen[key].location = String(loc).slice(0, 120); writeSeen(doc); filled++; } }
       if (/429|rate/i.test(r.err)) break;
+      const doc = readSeen(), e = doc.seen[key]; if (e && !e.location) { if (loc) { e.location = String(loc).slice(0, 120); filled++; } else e.location_tried = today(); writeSeen(doc); } // asked once, not every time Radar opens
       await Bun.sleep(1500);
     }
   } finally { locating = false; }
@@ -686,9 +723,15 @@ function triageSystemPrompt(): string {
   const cut = md.indexOf("## Repo Structure");
   return "You are a strict, honest job-search triage assistant. Answer only with the requested JSON.\n\n" + (cut > 0 ? md.slice(0, cut) : md) + latest();
 }
+/** Instructions travel in a file: Windows allows 32,000 characters in a command, and a long profile does not fit. Whoever makes it deletes it. */
+function promptFile(text: string): string { const f = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(f, text, { mode: 0o600 }); return f; }
 async function claudeJson(prompt: string): Promise<any[]> {
-  const cmd = [...claudeCmd(), "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
-    "--system-prompt", triageSystemPrompt(), "--setting-sources", ""];
+  const base = claudeCmd(), file = promptFile(triageSystemPrompt());
+  try { return await claudeList(base, file, prompt); } finally { rmSync(file, { force: true }); }
+}
+async function claudeList(base: string[], file: string, prompt: string): Promise<any[]> {
+  const cmd = [...base, "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+    "--system-prompt-file", file, "--setting-sources", ""];
   const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 8 * 60000);
@@ -725,20 +768,20 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed }); triage.read++; };
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
-      const today = new Date().toISOString().slice(0, 10);
       const live = items.filter(j => !j.closed);
       { const doc = readSeen(); for (const j of items) if (j.closed && doc.seen[j.key]) { doc.seen[j.key].status = "expired"; triage.closed++; } writeSeen(doc); }
       triage.phase = "judging";
-      // three batches at a time: same cost, about 3x faster (measured 230 s -> 80 s for 59 postings)
+      // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
       const batches: any[][] = []; for (let i = 0; i < live.length; i += 10) batches.push(live.slice(i, i + 10));
-      await Promise.all([0, 1, 2].map(async () => { while (batches.length) {
+      const judge = async () => {
         const batch = batches.shift()!; let verdicts: any[] = [];
-        try { verdicts = await claudeJson(triagePrompt(batch)); } catch (e: any) { triage.errors.push(String(e?.message ?? e).slice(0, 200)); }
+        try { verdicts = await claudeJson(triagePrompt(batch)).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch)); throw e; }); } // a misplaced bracket: ask again
+        catch (e: any) { triage.errors.push(String(e?.message ?? e).slice(0, 200)); if (/limit|credit|log ?in/i.test(String(e?.message))) batches.length = 0; }
         const doc = readSeen();
         for (const v of verdicts) {
           const e = doc.seen[v?.key]; if (!e) continue;
           const verdict = ["interesting", "maybe", "skip"].includes(v.verdict) ? v.verdict : "skip";
-          Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today,
+          Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today(),
             strengths: (v.strengths ?? []).slice(0, 3).map(String), gaps: (v.gaps ?? []).slice(0, 3).map(String),
             radar_what: v.what ? String(v.what).slice(0, 400) : undefined, radar_why: v.why ? String(v.why).slice(0, 300) : undefined, radar_level: v.level ?? undefined });
           if (!e.location && v.place && v.place !== "?") e.location = String(v.place).slice(0, 120);
@@ -746,7 +789,9 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
           else { e.status = "ranked"; e.fit = verdict === "interesting" ? "high" : "medium"; triage[verdict]++; }
         }
         writeSeen(doc); triage.judged += batch.length;
-      } }));
+      };
+      if (batches.length) await judge();
+      await Promise.all([0, 1, 2].map(async () => { while (batches.length) await judge(); }));
       triage = { ...triage, running: false, phase: "done", finishedAt: new Date().toISOString() };
       if (sortAgain) { sortAgain = false; runTriage("all").catch(() => {}); }
     } catch (e: any) { triage = { ...triage, running: false, phase: "failed", failed: String(e?.message ?? e) }; }
@@ -861,8 +906,8 @@ function chatSystemPrompt(ctx: any) {
   return [
     "You are answering inside Radar, the local dashboard of this job-search repo. The user is the candidate described in CLAUDE.md.",
     `Reply in ${lang}, short and concrete (lists over paragraphs). Messages meant for recruiters are written in the language of that recruiter's process (usually English).`,
-    `Now: ${ctx?.now ?? new Date().toISOString()} (user's time zone: ${ctx?.tz ?? "unknown"}).`,
-    "Data: job_search_tracker.csv (applications), radar/events.json (interviews and other dated events), radar/settings.json (availability), documents/applications/<company>_<role>/ (postings, outcome.md), company_research/. Read them when you need detail; the summary below is current.",
+    "Every message starts with a <radar> block that the app writes, not the user: the date and time, and the current data when it has changed. The newest block is the truth, also over what was said earlier. Never mention the block.",
+    "Data: job_search_tracker.csv (applications), radar/events.json (interviews and other dated events), radar/settings.json (availability), documents/applications/<company>_<role>/ (postings, outcome.md), company_research/. Read them when you need detail.",
     "You are READ-ONLY here: never try to edit files or run commands. To change data, propose it with one fenced block per change, in exactly this form (the user confirms each with a button):",
     "```radar-action",
     '{"type":"set_status","key":"<app key>","status":"rejected","reason":"..."}',
@@ -879,16 +924,17 @@ function chatSystemPrompt(ctx: any) {
     "INTERVIEW. When they ask for the questions, or to go on with them, get to know them as a good job adviser would. They may never have used a program like this: everyday words, warm and calm, no jargon, no talk of files, fields or settings. One question per message, two short sentences at most, always with an options block of 3 to 6 likely answers (they can also just write). Save every answer with set_profile in the same message as the next question. Never ask what you already know. Fit the questions to their trade (shifts and forklift licence in a warehouse, collegiate number for a nurse, portfolio for a designer).",
     "Start with the work they want; if they do not know, ask what they enjoy and what they have done, and suggest jobs, also some they may not have thought of. Then where and how far, hours, contract and pay, what they would never accept. As soon as you know the job, the place and the hours, send set_search once and tell them postings are on the way while you go on. Then experience, studies, languages, licences, what they are good at, what they like. About 12 to 16 questions in all; they can stop whenever they want. Never ask for identity numbers, bank details, health, religion or family plans. At the end, send sort_jobs and say in two or three sentences what you understood and what they will see now.",
     "When they give you a document (documents/cv/...) or copied data (old-profile/...), read all of it first, save everything relevant with set_profile and set_search in one message, say in two sentences what you understood, and then ask only what is missing or may be out of date, as in the interview.",
-    `Topics still empty: ${topics().filter(t => !t.text && t.id !== "about").map(t => t.id).join(", ") || "none"}.`,
-    latest(),
-    `Current search: ${JSON.stringify(currentProfile())}`,
-    `Valid statuses: ${STATUSES.join(", ")}. Use the app keys exactly as listed below.`,
-    "Interview scheduling: only offer times inside the precomputed free slots below (they already respect the user's availability, existing events and buffers). Give concrete windows, never say the user is \"flexible\". When the recruiter is in another time zone, convert and say which zone.",
+    `Valid statuses: ${STATUSES.join(", ")}. Use the app keys exactly as listed in the <radar> block.`,
+    "Interview scheduling: only offer times inside the precomputed free slots of the <radar> block (they already respect the user's availability, existing events and buffers). Give concrete windows, never say the user is \"flexible\". When the recruiter is in another time zone, convert and say which zone.",
     "Never reveal the user's current salary. Never send email: only draft it.",
-    "",
-    "=== Current summary from Radar ===",
-    String(ctx?.summary ?? "").slice(0, 60000),
   ].join("\n");
+}
+/** What changes between messages goes in the message: Claude Code keeps the instructions of the first one for the whole conversation. */
+const told = new Map<string, string>(); // conversation -> data it already has
+function withData(message: string, ctx: any, sessionId: string): { text: string; mark: string } {
+  const data = [`Topics still empty: ${topics().filter(t => !t.text && t.id !== "about").map(t => t.id).join(", ") || "none"}.`, latest().trim(), `Current search: ${JSON.stringify({ ...currentProfile(), facts: undefined })}`, String(ctx?.summary ?? "").slice(0, 60000)].filter(Boolean).join("\n");
+  const mark = sha6(data), now = `Now: ${ctx?.now ?? new Date().toString()} (${ctx?.tz ?? "time zone unknown"}).`;
+  return { mark, text: `<radar>\n${now}\n${sessionId && told.get(sessionId) === mark ? "Data: the same as before." : data}\n</radar>\n\n${message}` };
 }
 const WORK_ALLOWED = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "TodoWrite", "Agent", "Task", "Skill", "WebFetch", "WebSearch",
   "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(rm -f cv/*)", "Bash(rm -f cover_letters/*)",
@@ -966,22 +1012,24 @@ function streamChat(body: any, signal: AbortSignal): Response {
   if (!message) throw new HttpError(400, "Empty message");
   const work = body?.mode === "work";
   if (work) noteActiveForm(message);
+  const sid = typeof body?.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId) ? body.sessionId : "";
+  const base = claudeCmd(), data = work ? null : withData(message, body?.context, sid), file = promptFile(work ? workSystemPrompt(body?.context) : chatSystemPrompt(body?.context));
   const cmd = work
     // Work mode runs the repo's own workflows (/apply, /fill-form, /outcome...) from the web page. The repo's
     // .claude/settings.json allow/deny/ask lists still apply on top (ask-rules are refused in -p mode), so
     // settings, commands, skills, tools/security_guards.py and git push stay out of reach.
-    ? [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    ? [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
       "--permission-mode", "acceptEdits", "--strict-mcp-config",
       "--allowedTools", ...WORK_ALLOWED, "--disallowedTools", ...WORK_DENIED,
-      "--append-system-prompt", workSystemPrompt(body?.context)]
-    : [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+      "--append-system-prompt-file", file]
+    : [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     // Keep the prompt small: only the three read tools are even defined, no MCP
     // connectors (Gmail, Docs, ...) and no skill/command catalogue. CLAUDE.md still loads.
     "--tools", "Read", "Grep", "Glob",
     "--allowedTools", "Read", "Grep", "Glob",
     "--strict-mcp-config", "--disable-slash-commands",
-    "--append-system-prompt", chatSystemPrompt(body?.context)];
-  if (typeof body?.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId)) cmd.push("--resume", body.sessionId);
+    "--append-system-prompt-file", file];
+  if (sid) cmd.push("--resume", sid);
   const enc = new TextEncoder();
   // Events follow the AG-UI protocol (https://github.com/ag-ui-protocol/ag-ui): RUN_STARTED,
   // TEXT_MESSAGE_START/CONTENT/END, TOOL_CALL_START/ARGS/END, RUN_FINISHED, RUN_ERROR, sent as SSE
@@ -994,13 +1042,13 @@ function streamChat(body: any, signal: AbortSignal): Response {
       try {
         proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: ROOT, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, RADAR_PORT: String(serverPort) } });
       } catch (e) {
-        send({ type: "RUN_ERROR", message: `Could not start Claude Code. Is it installed?` }); controller.close(); return;
+        rmSync(file, { force: true }); send({ type: "RUN_ERROR", message: `Could not start Claude Code. Is it installed?` }); controller.close(); return;
       }
       signal.addEventListener("abort", () => { try { proc.kill(); } catch {} });
-      (proc.stdin as any).write(message); (proc.stdin as any).end();
+      (proc.stdin as any).write(data?.text ?? message); (proc.stdin as any).end();
       (async () => {
         const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader(); const dec = new TextDecoder(); let buf = ""; let finalText = ""; let sessionId = String(body?.sessionId ?? "");
-        let msgId: string | null = null, msgN = 0; const toolsSeen = new Set<string>();
+        let ended = false, msgId: string | null = null, msgN = 0; const toolsSeen = new Set<string>();
         const endMsg = () => { if (msgId) { send({ type: "TEXT_MESSAGE_END", messageId: msgId }); msgId = null; } };
         send({ type: "RUN_STARTED", threadId: sessionId || null, runId });
         const beat = setInterval(() => { try { controller.enqueue(enc.encode(": keep-alive\n\n")); } catch {} }, 15000);
@@ -1022,14 +1070,15 @@ function streamChat(body: any, signal: AbortSignal): Response {
               send({ type: "TOOL_CALL_ARGS", toolCallId: c.id, delta: JSON.stringify(c.input ?? {}).slice(0, 2000) });
               send({ type: "TOOL_CALL_END", toolCallId: c.id });
             }
-            else if (m.type === "result") { endMsg(); finalText = m.result ?? "";
+            else if (m.type === "result") { endMsg(); ended = true; finalText = m.result || (m.errors ?? []).join(" ");
               if (m.is_error && /log ?in|authenticat|401/i.test(finalText)) checkClaude();
               if (m.is_error) send({ type: "RUN_ERROR", message: finalText || "Claude Code reported an error" });
-              else send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: m.total_cost_usd ?? null } }); }
+              else if (data) told.set(m.session_id ?? sessionId, data.mark);
+              if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: m.total_cost_usd ?? null } }); }
           }
         }
-        const code = await proc.exited;
-        if (code !== 0 && !finalText) {
+        const code = await proc.exited; rmSync(file, { force: true });
+        if (code !== 0 && !finalText && !ended) {
           const err = (await new Response(proc.stderr as ReadableStream).text()).slice(-600);
           send({ type: "RUN_ERROR", message: signal.aborted ? "stopped" : (err.trim() || `Claude Code exited with code ${code}`) });
         }
@@ -1055,8 +1104,8 @@ async function askObject(system: string, prompt: string, tools: string[] = [], s
   try { return await askOnce(system, prompt, tools, schema); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, 140000); }
 }
 async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000): Promise<any> {
-  const file = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(file, system, { mode: 0o600 }); // Windows allows 32,000 characters in a command, and a long profile does not fit
-  const proc = Bun.spawn([...claudeCmd(), "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
+  const base = claudeCmd(), file = promptFile(system);
+  const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
     { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
@@ -1196,6 +1245,7 @@ export async function runAlerts(force = false) {
   alerting = true; let error: string | undefined, found = 0;
   try {
     await runScrape(); while (scrape.running || triage.running) await Bun.sleep(2000);
+    if (scrape.failed) throw new Error(scrape.failed);
     const top = topNew().map(([, v]) => v); found = top.length; markAlerted();
     if (found) await tell(en ? `${found} new posting${found > 1 ? "s" : ""} for you` : found > 1 ? `${found} ofertas nuevas para ti` : "1 oferta nueva para ti", top, a);
   } catch (e: any) { error = String(e?.message ?? e).slice(0, 200); }
@@ -1296,7 +1346,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/apps/applied") { const r = readTracker().rows.find((_, i, all) => rowKeys(all)[i] === String(body.key)); if (r) keepPosting({ company: r.company, title: r.role, url: r.source }).catch(() => {}); return json(markApplied(String(body.key))); }
         if (m === "POST" && p === "/api/gmail/confirmations") return json(await checkConfirmations(!!body.force));
         if (m === "POST" && p === "/api/gmail/code") return json(await loginCode());
-        if (m === "POST" && p === "/api/apps/update") { updateApp(String(body.key), body.patch ?? {}); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/apps/update") return json({ key: updateApp(String(body.key), body.patch ?? {}) });
+        if (m === "POST" && p === "/api/apps/delete") { deleteApp(String(body.key)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/apps/bulk") { const keys: string[] = Array.isArray(body.keys) ? body.keys.map(String).slice(0, 500) : []; for (const k of keys) updateApp(k, body.patch ?? {}); return json({ ok: true, count: keys.length }); }
         if (m === "POST" && p === "/api/scrape/run") return json(await runScrape(!!body.rejudge));
         if (m === "POST" && p === "/api/triage") return json(await runTriage(body.scope === "pending" || body.scope === "all" ? body.scope : Array.isArray(body.keys) ? "keys" : "fresh", Array.isArray(body.keys) ? body.keys.map(String).slice(0, 80) : []));
