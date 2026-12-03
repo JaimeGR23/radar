@@ -1,8 +1,10 @@
 /** Opens Radar's window and closes the program when the window is closed. */
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { busy, checkClaude, locateMissing, openPages, startServer } from "./server";
+import { browser } from "./pdf";
+import { busy, checkClaude, keepSchedule, locateMissing, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { checkUpdate } from "./update";
 import { COMPILED } from "./root";
 import { sharpIcon } from "./winicon";
 
@@ -12,16 +14,6 @@ const arg = (name: string) => { const i = process.argv.indexOf(name); return i >
 function portFor(dir: string): number {
   let h = 0; for (const c of dir.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return 47300 + (h % 500);
-}
-
-function browser(): string | null {
-  const env = process.env;
-  const list = process.platform === "win32"
-    ? [env["ProgramFiles(x86)"], env.ProgramFiles, env.LOCALAPPDATA].filter(Boolean).flatMap(b => [join(b!, "Microsoft/Edge/Application/msedge.exe"), join(b!, "Google/Chrome/Application/chrome.exe")])
-    : process.platform === "darwin"
-      ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
-      : ["google-chrome", "microsoft-edge", "chromium"].map(n => Bun.which(n) ?? "").filter(Boolean);
-  return list.find(p => existsSync(p)) ?? null;
 }
 
 let windowProc: ReturnType<typeof Bun.spawn> | null = null;
@@ -37,18 +29,20 @@ function openWindow(url: string) {
 
 export async function launch(root: string) {
   mkdirSync(root, { recursive: true });
-  const port = Number(arg("--port")) || portFor(root), open = !process.argv.includes("--no-open");
+  const port = Number(arg("--port")) || portFor(root), check = process.argv.includes("--check"), open = !check && !process.argv.includes("--no-open"); // --check: the scheduler looking for new postings
   const url = `http://127.0.0.1:${port}/`;
   let server: ReturnType<typeof startServer>;
   try { server = startServer(port); }
   catch {
     const other: any = await fetch(url + "api/ping", { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null);
-    if (other?.app === "radar" && other.dir === root) { if (open) openWindow(url); else console.log(`Radar: ${url}`); await Bun.sleep(1500); process.exit(0); } // already open: just another window
+    if (other?.app === "radar" && other.dir === root) { if (check) { await fetch(url + "api/alerts/run", { method: "POST", headers: { "x-radar": "1" } }); process.exit(0); } if (open) openWindow(url); else console.log(`Radar: ${url}`); await Bun.sleep(1500); process.exit(0); } // already open: just another window
     server = startServer(0);
   }
-  checkClaude();
+  const signedIn = checkClaude();
+  if (check) signedIn.then(() => runAlerts()).catch(() => {});
+  else { tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
   if (open) openWindow(`http://127.0.0.1:${server.port}/`);
-  else { console.log(`Radar: http://127.0.0.1:${server.port}/`); if (!process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
+  else { console.log(`Radar: http://127.0.0.1:${server.port}/`); if (!check && !process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
   setTimeout(() => locateMissing().catch(() => {}), 4000);
 
   // Quit once the window is closed. A search already running is allowed to finish.

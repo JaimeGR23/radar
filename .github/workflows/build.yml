@@ -11,21 +11,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun test src
+      - run: bun install --frozen-lockfile
       - run: bun run build
+      - name: A CV becomes a PDF
+        run: bun test/pdf.ts dist/cv.pdf
       - name: A computer without Claude can install it and reach the sign-in
         shell: bash
         run: bash test/connect.sh ./dist/Radar.exe
       - uses: actions/upload-artifact@v4
-        with: { name: Radar-Windows, path: dist/Radar.exe }
+        with: { name: Radar-Windows, path: "dist/Radar.exe\ndist/cv.pdf" }
   mac:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
       - run: bun test src
       - run: bash mac/build.sh
+      - name: A CV becomes a PDF
+        run: |
+          bun test/pdf.ts dist/cv.html --html && dist/Radar.app/Contents/MacOS/Radar --pdf "$PWD/dist/cv.html" "$PWD/dist/cv.pdf"
+          sips -s format png dist/cv.pdf --out dist/cv.png; ls -la dist/cv.*
       - name: The app opens its window and closes cleanly
         run: |
           open dist/Radar.app && sleep 12
@@ -45,4 +52,4 @@ jobs:
         run: bash test/connect.sh dist/Radar.app/Contents/MacOS/radar-engine
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: Radar-Mac, path: "dist/Radar-Mac.zip\ndist/screen.png" }
+        with: { name: Radar-Mac, path: "dist/Radar-Mac.zip\ndist/screen.png\ndist/cv.pdf" }

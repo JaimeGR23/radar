@@ -26,6 +26,14 @@ Luego háblale normal: «ahora prefiero algo en remoto», «primero las de media
 
 Busca en LinkedIn, en EURES (empleo público europeo, todos los oficios) y en páginas de informática y videojuegos. Sin Claude también busca, pero no ordena las ofertas a tu gusto.
 
+## En cada oferta
+
+- **CV y carta:** Claude los escribe para esa oferta con lo que hay en tu perfil, y también un mensaje corto para copiar y pegar. Se ven y se cambian dentro de Radar, y se guardan en PDF.
+- **¿Cuánto pagan?:** el sueldo que pone la oferta o, si no lo dice, una estimación con sus fuentes y su fiabilidad.
+- **Avisarme:** Radar busca solo cada cierto tiempo, aunque esté cerrado, y te avisa en el ordenador o por correo.
+
+Cuando una candidatura se marca como rechazada, sus documentos se borran una semana después. Radar se actualiza solo.
+
 ## Tus datos
 
 Están en la carpeta `Radar` de tu usuario. Para empezar de cero, bórrala. Cuando usas Claude, tu perfil, tus candidaturas y el texto de las ofertas se envían a Anthropic con tu cuenta.
@@ -36,8 +44,8 @@ Download from Releases, open it, sign in with your own Claude account (paid plan
 
 ## Desarrollo
 
-Con [Bun](https://bun.sh): `bun start`, `bun test src`, `bun run build` (Windows), `bash mac/build.sh` (en un Mac).
+Con [Bun](https://bun.sh): `bun install`, `bun start`, `bun test src`, `bun run build` (Windows), `bash mac/build.sh` (en un Mac).
 
-Con [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) también prepara CV y carta: `Radar.exe --dir "C:\ruta\ai-job-search"`.
+Para usar directamente una carpeta de [ai-job-search](https://github.com/MadsLorentzen/ai-job-search), con sus plantillas: `Radar.exe --dir "C:\ruta\ai-job-search"`.
 
-Los buscadores de LinkedIn y freehire vienen de ese proyecto (MIT). Solo para uso personal: respeta las condiciones de cada portal. Radar es un proyecto independiente, sin relación con Anthropic.
+Los buscadores de LinkedIn y freehire vienen de ese proyecto (MIT) y el visor de PDF es [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). Solo para uso personal: respeta las condiciones de cada portal. Radar es un proyecto independiente, sin relación con Anthropic.

@@ -114,3 +114,39 @@ test("the window's script has no syntax errors", async () => {
   const html = await Bun.file(import.meta.dir + "/index.html").text();
   expect(() => new Function(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>")))).not.toThrow();
 });
+
+describe("documents, alerts and updates", () => {
+  const { docHtml, readDoc, setText } = require("./docs");
+  const answer = { lang: "es", headline: "TCAE", summary: "Hola", sections: [{ title: "Experiencia", items: [{ title: "<b>x</b>", place: "", dates: "", points: "uno" }] }], letter: { greeting: "Hola", paragraphs: ["a"], closing: "Adiós" }, message: "m" };
+  test("a document is escaped and only existing texts can be changed", () => {
+    const d: any = { company: "c", title: "t", url: "", ...readDoc(answer) };
+    expect(docHtml(d, "cv", null)).toContain("&lt;b&gt;x");
+    setText(d, "cv.sections.0.items.0.title", "Auxiliar"); expect(d.cv.sections[0].items[0].title).toBe("Auxiliar");
+    for (const bad of ["cv.__proto__.x", "constructor.name", "posting", "cv.nope", "cv.sections"]) expect(() => setText(d, bad, "x")).toThrow();
+    expect(() => readDoc({ sections: [] })).toThrow();
+  });
+  test("alert times and version order", () => {
+    const { times } = require("./alerts"), { newer } = require("./update");
+    expect(times(6, "09:30")).toEqual(["09:30", "15:30", "21:30", "03:30"]); expect(times(72, "08:00")).toEqual(["08:00"]);
+    expect(newer("1.10.0", "1.9.9")).toBe(true); expect(newer("1.2.0", "1.2.0")).toBe(false); expect(newer("1.1.9", "1.2.0")).toBe(false); expect(newer("", "1.0.0")).toBe(false);
+  });
+  test("email: talks to a mail server and reports a wrong password", async () => {
+    const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-mail-"));
+    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    const made = Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }); expect(made.exitCode).toBe(0);
+    const cert = readFileSync(join(dir, "c.pem"), "utf8"); let got = "", data = false;
+    const server = require("node:tls").createServer({ key: readFileSync(join(dir, "k.pem")), cert }, (s: any) => {
+      let step = 0; s.on("error", () => {}); s.write("220 hi\r\n");
+      s.on("data", (d: Buffer) => { const t = d.toString(); if (data) { got += t; if (got.endsWith("\r\n.\r\n")) { data = false; s.write("250 ok\r\n"); } return; }
+        if (t.startsWith("EHLO")) s.write("250-a\r\n250 AUTH\r\n"); else if (t.startsWith("AUTH")) { step = 1; s.write("334 x\r\n"); } else if (step === 1) { step = 2; s.write("334 x\r\n"); } else if (step === 2) { step = 3; s.write(Buffer.from(t, "base64").toString() === "good" ? "235 ok\r\n" : "535 bad\r\n"); }
+        else if (t.startsWith("DATA")) { data = true; s.write("354 go\r\n"); } else if (!t.startsWith("QUIT")) s.write("250 ok\r\n"); });
+    });
+    await new Promise<void>(ok => server.listen(0, "127.0.0.1", ok));
+    const { sendMail } = require("./alerts"), m = { host: "localhost", port: server.address().port, user: "a@gmail.com", subject: "2 ofertas nuevas: ñ", html: "<p>ñ</p>".repeat(40), ca: cert };
+    await sendMail({ ...m, pass: "good" });
+    expect(Buffer.from(got.split("\r\n\r\n")[1], "base64").toString()).toBe(m.html); expect(got).toContain("To: <a@gmail.com>");
+    expect(sendMail({ ...m, pass: "wrong" })).rejects.toThrow("535");
+    await expect(sendMail({ ...m, pass: "good", ca: undefined })).rejects.toThrow(); // an unknown certificate is refused
+    server.close();
+  });
+});

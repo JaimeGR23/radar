@@ -83,7 +83,42 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
     }
 }
 
+/// `Radar --pdf page.html out.pdf`: prints a page to a PDF without showing anything.
+final class Printer: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+    let src: URL, out: URL
+    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 794, height: 1123))
+    var window: NSWindow!
+    init(_ src: String, _ out: String) { self.src = URL(fileURLWithPath: src); self.out = URL(fileURLWithPath: out) }
+    func applicationDidFinishLaunching(_ n: Notification) {
+        window = NSWindow(contentRect: web.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = web
+        web.navigationDelegate = self
+        web.loadFileURL(src, allowingReadAccessTo: src.deletingLastPathComponent())
+        DispatchQueue.main.asyncAfter(deadline: .now() + 50) { exit(2) }
+    }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        let info = NSPrintInfo()
+        info.paperSize = NSSize(width: 595.28, height: 841.89)
+        info.topMargin = 40; info.bottomMargin = 40; info.leftMargin = 42; info.rightMargin = 42
+        info.isHorizontallyCentered = false; info.isVerticallyCentered = false
+        info.jobDisposition = .save
+        info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = out
+        let op = web.printOperation(with: info)
+        op.showsPrintPanel = false; op.showsProgressPanel = false
+        op.view?.frame = web.bounds
+        op.runModal(for: window, delegate: self, didRun: #selector(done(_:success:context:)), contextInfo: nil)
+    }
+    @objc func done(_ op: NSPrintOperation, success: Bool, context: UnsafeMutableRawPointer?) { exit(success ? 0 : 1) }
+}
+
 let app = NSApplication.shared
+let args = CommandLine.arguments
+if args.count == 4, args[1] == "--pdf" {
+    let printer = Printer(args[2], args[3])
+    app.delegate = printer
+    app.setActivationPolicy(.accessory)
+    app.run()
+}
 let delegate = App()
 app.delegate = delegate
 app.setActivationPolicy(.regular)

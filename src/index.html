@@ -150,9 +150,10 @@ body.resizing{cursor:col-resize;user-select:none}
 .btn.primary{background:var(--btn-primary);border-color:color-mix(in srgb,var(--btn-primary) 80%,#000);color:var(--btn-primary-fg)}
 .btn.primary:hover{background:var(--btn-primary-hover)}
 .btn.danger{color:var(--bad)} .btn.danger:hover{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.made{border-color:var(--accent);color:var(--accent)}
 .btn.small{height:28px;padding:0 10px;font-size:12px}
 .btn:disabled{opacity:.5;cursor:default}
-input[type=text],input[type=number],input[type=date],input[type=time],input[type=search],input[type=url],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 12px;min-height:32px;min-width:0;width:100%;font-size:14px}
+input[type=text],input[type=number],input[type=date],input[type=time],input[type=search],input[type=url],input[type=email],input[type=password],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 12px;min-height:32px;min-width:0;width:100%;font-size:14px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
 textarea{resize:vertical;min-height:80px;line-height:1.5}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -471,7 +472,7 @@ details.adv[open] summary::before{content:"▾ "}
 @media (max-width:700px){.pcols{grid-template-columns:minmax(0,1fr)}.pick{grid-template-columns:minmax(0,1fr)}}
 .pcols ul{margin:4px 0 0;padding-left:18px}
 .pcols li{margin:2px 0}
-.pcols .ok li::marker{content:"✓  ";color:var(--good)}
+.pcols .ok li::marker{content:"+  ";color:var(--good)}
 .pcols .ko li::marker{content:"•  ";color:var(--amber)}
 .pacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .pacts .btn{height:30px;font-size:13px}
@@ -521,15 +522,38 @@ dialog.drawer::backdrop{background:rgba(1,4,9,.45)}
 dialog.drawer[open]{display:flex}
 @media (prefers-reduced-motion:no-preference){::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}}
 body.no-ai .ai,body.no-ai .ch-in,body.no-ai .ch-sugg,body.no-ai #ch-new,body.no-apply .work-apply,body.no-fill .work-fill{display:none!important}
-.pf-wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.pf-wrap h1{font-size:24px;margin:0 0 6px}.pf-wrap p{margin:0 0 12px;max-width:70ch}.pf-wrap .row{margin-top:12px;gap:8px}
-.pf-start,.pf-head{padding:24px}.pf-step{margin:20px 0;display:flex;flex-direction:column;gap:10px}
+.ic{display:inline-flex;width:16px;height:16px;flex:none}.ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.pf-wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px;container-type:inline-size}
+.pf-wrap h1{font-size:26px;line-height:1.2;margin:0}.pf-wrap p{margin:0 0 12px;max-width:70ch}.pf-start h1{margin-bottom:6px}
+.pf-start{padding:24px}.pf-step{margin:20px 0;display:flex;flex-direction:column;gap:10px}
 .pf-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .pf-opt{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--fg);cursor:pointer;font:inherit}
-.pf-opt:hover:not(:disabled),.pf-opt:focus-visible{border-color:var(--accent)}.pf-opt:disabled{opacity:.5;cursor:default}.pf-opt b{font-size:15px}.pf-ico{font-size:24px}
-.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
-.pf-topic.unknown{border-style:dashed}.pf-text{font-size:13.5px;line-height:1.5;max-height:260px;overflow:auto;overflow-wrap:anywhere}.pf-text p{margin:0 0 6px}.pf-text ul{margin:0;padding-left:18px}.pf-topic textarea{width:100%}
-.pf-line{display:grid;grid-template-columns:80px 1fr;gap:10px;padding:4px 0;font-size:14px}.pf-sites{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.pf-sites a{text-decoration:none;color:inherit}
+.pf-opt:hover:not(:disabled),.pf-opt:focus-visible{border-color:var(--accent)}.pf-opt:disabled{opacity:.5;cursor:default}.pf-opt b{font-size:15px}.pf-opt .ic{width:26px;height:26px;color:var(--accent)}
+.pf-hero{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.pf-band{height:104px;background-color:#2457c5;background-image:radial-gradient(circle at 88% 120%,transparent 46px,#ffffff2e 47px 49px,transparent 50px 88px,#ffffff24 89px 91px,transparent 92px 130px,#ffffff1a 131px 133px,transparent 134px 178px,#ffffff12 179px 181px,transparent 182px)}
+.pf-id{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:flex-end;padding:0 24px 22px}.pf-who{flex:1;min-width:240px;padding-top:14px}.pf-job{font-size:15px;margin-top:2px}
+.pf-photo{position:relative;width:124px;height:124px;margin-top:-58px;border-radius:50%;border:4px solid var(--surface);background:var(--accent-soft);color:var(--accent);font:600 40px/1 var(--f-body);padding:0;cursor:pointer;display:grid;place-items:center;flex:none}
+.pf-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.pf-photo i{position:absolute;right:2px;bottom:2px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--fg)}.pf-photo:hover i{background:var(--btn-hover)}
+.pf-bits{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;color:var(--muted);font-size:13.5px}.pf-bits>span{display:inline-flex;gap:6px;align-items:center}
+.pf-do{display:flex;gap:8px;flex-wrap:wrap}.pf-note{padding:12px 16px;border-radius:8px;background:var(--accent-soft)}
+.pf-miss{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pf-miss b{margin-right:4px}.pf-miss button{display:inline-flex;gap:5px;align-items:center;padding:5px 12px 5px 8px;border:1px dashed var(--accent);border-radius:999px;background:none;color:var(--accent);font:inherit;font-size:13px;cursor:pointer}.pf-miss button:hover{background:var(--accent-soft)}
+.pf-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}.pf-cols>*{display:flex;flex-direction:column;gap:20px;min-width:0}
+.pf-sec{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);min-width:0}.pf-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.pf-sh h2{font-size:16px;margin:0}
+.pf-pen{border:0;background:none;color:var(--muted);width:28px;height:28px;border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}.pf-pen:hover{background:var(--btn-hover);color:var(--fg)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:6px}.pf-chips span{background:var(--surface-3);border-radius:6px;padding:4px 10px;font-size:13px;overflow-wrap:anywhere}.pf-want .pf-chips span{background:var(--accent-soft);color:var(--accent);font-weight:500}.pf-want details{margin-top:8px}.pf-want summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8px}.pf-small{font-size:12.5px;margin-top:6px}
+.pf-time{list-style:none;margin:0;padding:0}.pf-time li{position:relative;padding:0 0 18px 22px;border-left:2px solid var(--line);margin-left:5px}.pf-time li:last-child{border-color:transparent;padding-bottom:0}.pf-time li::before{content:"";position:absolute;left:-7px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}.pf-tt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px}.pf-tt b{font-size:15px}.pf-when{color:var(--muted);font-size:13px}.pf-wrap .pf-time p{margin:6px 0 0;font-size:14px}
+.pf-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.pf-ideas{margin:0;padding-left:18px}.pf-ideas li{margin-bottom:5px}.pf-ideas li::marker{color:var(--accent)}
+.pf-facts{margin:0;display:flex;flex-direction:column;gap:10px}.pf-facts dt{font-size:12.5px;color:var(--muted)}.pf-facts dd{margin:0;overflow-wrap:anywhere}
+.pf-langs{display:flex;flex-direction:column;gap:12px}.pf-langs>div>div:first-child{display:flex;justify-content:space-between;gap:10px}.pf-langs span{font-size:13px;text-align:right}.pf-lv{display:flex;gap:4px;margin-top:5px}.pf-lv i{flex:1;height:5px;border-radius:3px;background:var(--surface-3)}.pf-lv i.on{background:var(--accent)}
+.pf-links{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.pf-priv h2{font-size:16px;margin:0 0 10px;display:flex;gap:8px;align-items:center}
+.pf-sites{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.pf-sites a{text-decoration:none;color:inherit}
+@container(max-width:820px){.pf-cols{grid-template-columns:minmax(0,1fr)}}
+.ed-list{display:flex;flex-direction:column;gap:10px}.ed-row{display:flex;gap:8px;align-items:center}.ed-row input{flex:1;min-width:0}.ed-row.tall{flex-direction:column;align-items:stretch;border:1px solid var(--line);border-radius:8px;padding:12px}.ed-row.tall>.btn{align-self:flex-end}.ed-row.tall input{flex:none}
+dialog.dv{width:min(940px,calc(100vw - 24px));height:calc(100vh - 32px);max-width:none;max-height:none;margin:auto;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;overflow:hidden}dialog.dv[open]{display:flex;flex-direction:column}dialog.dv::backdrop{background:rgba(1,4,9,.5)}
+.dv-in{display:flex;flex-direction:column;flex:1;min-height:0}.dv-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.dv-acts{display:flex;gap:8px;align-items:center;margin-left:auto}.dv-chk{display:inline-flex;gap:8px;align-items:center}.dv-bad{padding:10px 16px;background:var(--bad-soft);color:var(--bad)}.dv-bar .seg [aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}.dv-tip{font-size:12.5px;padding:8px 16px 0;background:var(--surface-3)}
+.dv-paper{flex:1;overflow:auto;background:var(--surface-3);padding:16px;display:flex;flex-direction:column;align-items:center;gap:16px}.dv-frame{width:794px;min-height:1123px;border:0;background:#fff;flex:none;box-shadow:0 1px 6px #0003}.dv-page{width:794px;max-width:100%;height:auto;flex:none;background:#fff;box-shadow:0 1px 6px #0003}
+.dv-wait,.dv-new{margin:auto;max-width:520px;display:flex;flex-direction:column;gap:12px;text-align:center}.dv-new{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}.dv-new h3,.dv-new p{margin:0}.dv-msg,.dv-text{width:min(680px,100%);font:15px/1.6 var(--f-body);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px}.dv-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.dv-ask{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}.dv-ask input{flex:1}.pay.good,.pay.great{color:var(--good)}.pay.low{color:var(--amber)}.pay-h{display:flex;justify-content:space-between;margin-bottom:6px}.pay-q{margin:0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--surface-2)}.al-mail{display:flex;flex-direction:column;gap:12px;margin-top:12px}
 button.lnk{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;font-size:13px}
 .me-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 4px;cursor:pointer;text-decoration:none}.me-btn:hover{border-color:var(--accent)}
 .me-btn i{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font:600 12px/1 var(--f-body)}
@@ -593,7 +617,7 @@ body.own .cost{display:none}
         <div class="scrape-card" id="scrape-card">
           <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div>
             <div class="sc-prog" id="sc-prog" hidden><div class="sc-bar"><span id="sc-bar"></span></div><div class="sc-msg" id="sc-msg"></div></div></div>
-          <div class="sc-acts"><button class="btn primary" id="sc-btn" data-i18n="scGo"></button><button class="btn" id="sc-cfg" data-i18n="scCfg"></button></div>
+          <div class="sc-acts"><button class="btn primary" id="sc-btn" data-i18n="scGo"></button><button class="btn" id="sc-cfg" data-i18n="scCfg"></button><button class="btn" id="sc-al"></button></div>
         </div>
         <div id="picks"></div>
         <div hidden><div class="chips" id="jobs-chips"></div><select id="jsort"></select><input type="search" id="jq"><b id="jobs-head"></b><span id="jobs-head-sub"></span><div id="jobs-list"></div></div>
@@ -956,7 +980,7 @@ async function load(){
     for(const a of state.apps.values()) if(a.followUp&&["applied","interview","offer"].includes(a.status)&&![...evs.values()].some(e=>e.appKey===a.key&&e.kind==="followup"&&e.status!=="done"))
       evs.set("fu:"+a.key,{id:"fu:"+a.key,appKey:a.key,kind:"followup",status:"scheduled",date:a.followUp,title:`${a.company} · ${T("k_followup").toLowerCase()}`,virtual:true});
     state.events=evs; state.notes=d.notes||[];
-    state.settings=d.settings||{}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; document.body.classList.toggle("own",!!state.feat.ownProfile);
+    state.settings=d.settings||{}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
     state.avail={...DEFAULT_AVAIL,...(state.settings.availability||{})};
     const newTz=state.settings.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"; if(newTz!==TZ){ TZ=newTz; state.finder=null; }
     const wantLang=lsGet("radar.lang",null)||state.settings.language||((navigator.language||"en").toLowerCase().startsWith("es")?"es":"en");
@@ -969,7 +993,7 @@ async function poll(){ if(document.hidden) return; try{ const r=await fetch("/ap
 function setSync(kind,text){ $("#sync-dot").className="dot "+(kind||""); if(text!=null) $("#sync-text").textContent=text; }
 function updateSync(){
   setSync("ok",state.trackerUpdatedAt?T("syncOk",relTime(state.trackerUpdatedAt)):`${state.apps.size}`);
-  const b=$("#banner"); b.hidden=true;
+  const b=$("#banner"), u=state.app?.update; b.hidden=u?.state!=="ready"; b.textContent=b.hidden?"":L2(`Radar ${u.version} ya está listo. Se usará la próxima vez que abras la aplicación.`,`Radar ${u.version} is ready. It will be used next time you open the app.`);
 }
 async function write(fn,msg){ try{ await fn(); if(msg) toast(msg); await load(); return true; }catch(e){ toast(T("saveFail")+": "+e.message); return false; } }
 /* applications whose "application received" email arrived are marked applied by the server; tell the user */
@@ -1445,6 +1469,7 @@ function renderTopJobs(){
 let scrapePoll=null;
 async function loadScrape(){ try{ state.scrape=await api("/api/scrape"); if(state.scrape?.triage?.running){ pollScrape(); } const sum=state.scrape.config?.lastRun; if(sum?.freshKeys&&!state.fresh.size&&daysSince(String(sum.at).slice(0,10))<=1) state.fresh=new Set(sum.freshKeys); }catch{ state.scrape=null; } if(state.scrape?.status?.running) pollScrape(); }
 function renderScrapeCard(){
+  $("#sc-al").textContent=state.alerts?.on?L2("Avisos activados","Alerts on"):L2("Avisarme","Alert me");
   const sc=state.scrape, btn=$("#sc-btn"), prog=$("#sc-prog"); if(!btn) return;
   if(!sc){ $("#sc-sub").textContent=""; return; }
   const st=sc.status||{}, cfg=sc.config||{};
@@ -1498,7 +1523,7 @@ async function connectClaude(opts={}){ try{ await api("/api/claude/connect",{met
 function fillConnect(el){
   const es=LANG==="es", c=state.feat?.connect||{}, st=c.state, btn=(t,o,cls="btn")=>h("button",{type:"button",class:cls,onclick:()=>connectClaude(o)},t);
   el.className="connect"+(st==="ready"?" ok":"");
-  if(st==="ready"||st==="checking"){ el.replaceChildren(h("span",{text:st==="ready"?(es?"✓ Claude conectado":"✓ Claude connected"):(es?"Comprobando Claude…":"Checking Claude…")})); return; }
+  if(st==="ready"||st==="checking"){ el.replaceChildren(h("span",{text:st==="ready"?(es?"Claude conectado":"Claude connected"):(es?"Comprobando Claude…":"Checking Claude…")})); return; }
   if(st==="installing"){ el.replaceChildren(h("b",{text:es?"Instalando Claude…":"Installing Claude…"}),h("span",{class:"muted",text:es?"Tarda uno o dos minutos. Después se abrirá la página para iniciar sesión.":"This takes a minute or two. Then the sign-in page opens."})); return; }
   if(st==="login"){ el.replaceChildren(h("b",{text:es?"Inicia sesión en el navegador":"Sign in in your browser"}),h("span",{class:"muted",text:es?"Se ha abierto la página de Claude. Cuando termines, vuelve aquí.":"Claude's page has opened. Come back here when you are done."}),
     h("button",{type:"button",class:"lnk",onclick:()=>connectClaude()},es?"No se ha abierto: reintentar":"It did not open: try again"),h("button",{type:"button",class:"lnk",onclick:()=>connectClaude({terminal:true})},es?"Sigue sin funcionar: hacerlo en una ventana de texto":"Still not working: do it in a text window")); return; }
@@ -1511,8 +1536,8 @@ function fillConnect(el){
 }
 function connectCard(){ const el=h("div",{}); fillConnect(el); return el; }
 /* ---------------- profile: what Radar knows about you, and how to tell it more ---------------- */
-const TOPIC_UI=()=>LANG==="es"?{basics:["Dónde vives y cómo te mueves","Pueblo o ciudad, carnet, coche"],now:["Tu situación ahora","Si trabajas, cuándo podrías empezar"],experience:["Experiencia","En qué has trabajado y cuánto tiempo"],education:["Estudios y cursos","También los cursos cortos"],skills:["Lo que se te da bien","Programas, máquinas, trato con la gente"],languages:["Idiomas","Y cómo te defiendes en cada uno"],enjoy:["Lo que te gusta","Y lo que no, en un trabajo"],conditions:["Tus condiciones","Horario, sueldo, contrato, distancia"],limits:["Lo que no aceptarías","Para no enseñártelo"],about:["Algo más","Cualquier otra cosa que ayude"]}
-  :{basics:["Where you live and how you travel","Town, driving licence, car"],now:["Your situation now","If you are working, when you could start"],experience:["Experience","What jobs you have had and for how long"],education:["Studies and courses","Short courses count too"],skills:["What you are good at","Programs, machines, dealing with people"],languages:["Languages","And how well you manage in each"],enjoy:["What you like","And what you do not, in a job"],conditions:["Your conditions","Hours, pay, contract, distance"],limits:["What you would not accept","So you do not see it"],about:["Anything else","Whatever may help"]};
+const TOPIC_UI=()=>LANG==="es"?{basics:["Dónde vives y cómo te mueves","Pueblo o ciudad, carnet, coche"],now:["Tu situación ahora","Si trabajas, cuándo podrías empezar"],experience:["Experiencia","En qué has trabajado y cuánto tiempo"],education:["Estudios y cursos","También los cursos cortos"],skills:["Lo que se te da bien","Programas, máquinas, trato con la gente"],languages:["Idiomas","Y cómo te defiendes en cada uno"],enjoy:["Lo que te gusta","Y lo que no, en un trabajo"],conditions:["Tus condiciones","Horario, sueldo, contrato, distancia"],limits:["Lo que no aceptarías","Para no enseñártelo"],contact:["Datos de contacto","Teléfono y correo, para tu CV"],about:["Algo más","Cualquier otra cosa que ayude"]}
+  :{basics:["Where you live and how you travel","Town, driving licence, car"],now:["Your situation now","If you are working, when you could start"],experience:["Experience","What jobs you have had and for how long"],education:["Studies and courses","Short courses count too"],skills:["What you are good at","Programs, machines, dealing with people"],languages:["Languages","And how well you manage in each"],enjoy:["What you like","And what you do not, in a job"],conditions:["Your conditions","Hours, pay, contract, distance"],limits:["What you would not accept","So you do not see it"],contact:["Contact details","Phone and email, for your CV"],about:["Anything else","Whatever may help"]};
 const L2=(es,en)=>LANG==="es"?es:en;
 /** Start a fresh conversation, with the profile in view so it fills in as they answer. */
 async function talk(msg){ if(chat.busy) return toast(L2("Claude está respondiendo, espera un momento","Claude is answering, one moment")); chat.turns=[]; chat.sessionId=null; chat.proposals={}; chat.mode="chat"; saveChat();
@@ -1538,7 +1563,7 @@ async function openImport(){
   try{ const {found}=await api("/api/import/find",{method:"POST",body:"{}"}); if(list.isConnected) list.replaceChildren(...(found.length?found.map(row):[h("div",{text:L2("No la he encontrado sola. Dime tú en qué carpeta está.","I could not find it by myself. Show me the folder.")})])); }catch(e){ toast(e.message); }
 }
 function privacyCard(){
-  return h("div",{class:"card pf-priv"},h("h2",{text:L2("🔒 Radar guarda tus datos solo en este ordenador","🔒 Radar stores your data only on this computer")}),
+  return h("section",{class:"pf-sec pf-priv"},h("h2",{},ic("lock"),L2("Radar guarda tus datos solo en este ordenador","Radar stores your data only on this computer")),
     h("p",{text:L2("Radar no tiene cuentas ni servidores, y quien lo hizo no puede ver nada tuyo.","Radar has no accounts and no servers, and whoever made it cannot see anything of yours.")}),
     h("p",{class:"muted",text:L2("Para ayudarte, Claude tiene que leer lo que le cuentas, tu perfil y las ofertas: eso se envía a Anthropic, la empresa de Claude, con tu propia cuenta y según sus condiciones. A las páginas de empleo solo les llega el oficio y el lugar que buscas.","To help you, Claude has to read what you tell it, your profile and the postings: that is sent to Anthropic, the company behind Claude, with your own account and under its terms. Job sites only receive the job and place you search for.")}),
     h("button",{class:"btn small",onclick:()=>api("/api/folder",{method:"POST",body:"{}"}).catch(e=>toast(e.message))},L2("Ver la carpeta con mis datos","Show the folder with my data")));
@@ -1547,43 +1572,171 @@ function privacyCard(){
 function siteLinks(){
   const P=state.search||{}, q=P.jobs?.[0]; if(!q) return null; const e=encodeURIComponent, place=(P.places?.[0]||"").split(",")[0], spain=/espa|spain/i.test((P.places||[]).join(" "));
   const sites=[["Google",`https://www.google.com/search?udm=8&q=${e(`${L2("empleo","jobs")} ${q} ${place}`)}`],["Indeed",`https://${spain?"es":"www"}.indeed.com/jobs?q=${e(q)}&l=${e(place)}`],...(spain?[["InfoJobs",`https://www.infojobs.net/jobsearch/search-results/list.xhtml?keyword=${e(q)}`]]:[])];
-  return h("div",{class:"pf-sites"},h("span",{class:"muted",text:L2("Mira también en:","Look here too:")}),...sites.map(([n,u])=>h("a",{class:"btn small",href:u},n+" ↗")));
+  return h("div",{class:"pf-sites"},h("span",{class:"muted",text:L2("Mira también en:","Look here too:")}),...sites.map(([n,u])=>h("a",{class:"btn small",href:u},n)));
 }
 function startCard(){
-  const ready=state.feat.claude, opt=(icon,t,sub,fn)=>h("button",{class:"pf-opt",disabled:!ready,onclick:fn},h("span",{class:"pf-ico",text:icon}),h("b",{text:t}),h("span",{class:"muted",text:sub}));
+  const ready=state.feat.claude, opt=(icon,t,sub,fn)=>h("button",{class:"pf-opt",disabled:!ready,onclick:fn},ic(icon),h("b",{text:t}),h("span",{class:"muted",text:sub}));
   return h("div",{class:"card pf-start"},h("h1",{text:L2("Hola. Vamos a encontrarte trabajo.","Hi. Let's find you a job.")}),
     h("p",{class:"muted",text:L2("No hace falta saber de ordenadores. Claude te pregunta, tú contestas como hablas, y él busca y ordena las ofertas por ti.","You do not need to know about computers. Claude asks, you answer in your own words, and it finds and sorts the postings for you.")}),
     h("div",{class:"pf-step"},h("b",{text:"1. "+L2("Conecta Claude","Connect Claude")}),connectCard()),
     h("div",{class:"pf-step"},h("b",{text:"2. "+L2("Elige cómo empezar","Choose how to start")}),h("div",{class:"pf-opts"},
-      opt("💬",L2("Hazme preguntas","Ask me questions"),L2("Unos 10 minutos. Puedes parar cuando quieras.","About 10 minutes. Stop whenever you want."),interview),
-      opt("📄",L2("Tengo un CV","I have a CV"),L2("Lo lee y solo pregunta lo que falte.","It reads it and asks only what is missing."),pickCv),
-      opt("📦",L2("Ya usaba ai-job-search","I already used ai-job-search"),L2("Trae lo que ya tenías. Si no te suena, elige otra.","Brings over what you had. If you do not know it, choose another."),openImport))),
+      opt("chat",L2("Hazme preguntas","Ask me questions"),L2("Unos 10 minutos. Puedes parar cuando quieras.","About 10 minutes. Stop whenever you want."),interview),
+      opt("doc",L2("Tengo un CV","I have a CV"),L2("Lo lee y solo pregunta lo que falte.","It reads it and asks only what is missing."),pickCv),
+      opt("box",L2("Ya usaba ai-job-search","I already used ai-job-search"),L2("Trae lo que ya tenías. Si no te suena, elige otra.","Brings over what you had. If you do not know it, choose another."),openImport))),
     h("button",{class:"lnk",onclick:openProfile},L2("Prefiero escribirlo yo, sin Claude","I prefer to write it myself, without Claude")));
 }
-function topicCard(t){
-  const [title,hint]=TOPIC_UI()[t.id]||[t.id,""], editing=state.pedit===t.id, el=h("div",{class:"card pf-topic"+(t.text?"":" unknown")},h("h2",{},h("span",{text:(t.text?"✓ ":"")+title})));
-  if(editing){ const ta=h("textarea",{rows:8,"aria-label":title}); ta.value=state.pdraft??t.text; ta.addEventListener("input",()=>{ state.pdraft=ta.value; });
-    const done=()=>{ state.pedit=null; state.pdraft=null; renderProfile(); };
-    el.append(ta,h("div",{class:"row"},h("button",{class:"btn small primary",onclick:async()=>{ const v=ta.value; if(await write(()=>api("/api/profile",{method:"POST",body:JSON.stringify({facts:{[t.id]:v}})}),T("saved"))) done(); }},T("save")),h("button",{class:"btn small",onclick:done},T("cancel")))); return el; }
-  const body=h("div",{class:"pf-text"}); if(t.text) body.innerHTML=md(t.text); else body.append(h("span",{class:"muted",text:hint})); el.append(body);
-  el.append(h("div",{class:"row"},h("button",{class:"btn small",onclick:()=>{ state.pedit=t.id; state.pdraft=null; renderProfile(); }},t.text?L2("Cambiar","Change"):L2("Escribirlo","Write it")),
-    state.feat.claude?h("button",{class:"btn small",onclick:()=>talk(L2(`Pregúntame sobre esto: ${title.toLowerCase()}.`,`Ask me about this: ${title.toLowerCase()}.`))},L2("Que me pregunte Claude","Let Claude ask me")):null));
-  return el;
+/* ---- icons (one stroke style everywhere) ---- */
+const IC={edit:"M11.5 2.5l2 2L6 12l-2.7.7L4 10z",pin:"M8 14.5s4.8-4.3 4.8-8A4.8 4.8 0 0 0 3.2 6.5c0 3.7 4.8 8 4.8 8zM8 8.3a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z",clock:"M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 4.8V8l2.2 1.5",mail:"M2 4h12v8.5H2zM2.3 4.5L8 9l5.7-4.5",cam:"M2 5h2.7l1-1.5h4.6l1 1.500H14v7.500H2zM8 10.8a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z",doc:"M4 1.800h5.500L12.500 5v9.200H4zM9.300 2v3.200h3M6 8.300h4.500M6 10.800h4.500",chat:"M2 3h12v8H7.500L4.500 13.500V11H2z",box:"M2.500 5L8 2l5.500 3v6L8 14l-5.500-3zM2.500 5L8 8l5.500-3M8 8v6",lock:"M4 7.300h8v6.200H4zM5.500 7.300V5a2.500 2.500 0 0 1 5 0v2.300",plus:"M8 3.500v9M3.500 8h9",coin:"M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM10 5.800C9.500 5.200 8.800 5 8 5c-1 0-1.900.5-1.900 1.400C6.100 8.500 10 7.400 10 9.600 10 10.500 9 11 8 11c-.9 0-1.700-.3-2.200-1M8 4v8"};
+const ic=n=>{ const s=h("span",{class:"ic","aria-hidden":"true"}); s.innerHTML=`<svg viewBox="0 0 16 16"><path d="${IC[n]}"/></svg>`; return s; };
+/* ---- the profile page ---- */
+const COLS=()=>{ const kv=[L2("Dato","What"),L2("Respuesta","Answer")]; return {experience:[L2("Puesto","Job"),L2("Empresa","Company"),L2("Fechas","Dates"),L2("Qué hacías","What you did")],education:[L2("Estudios","Studies"),L2("Centro","School"),L2("Fechas","Dates")],languages:[L2("Idioma","Language"),L2("Nivel","Level")],basics:kv,now:kv,conditions:kv,contact:kv}; };
+/** The lines of a topic, each one split into its columns. */
+const rowsOf=(id,n=COLS()[id]?.length||1)=>String((state.topics||[]).find(t=>t.id===id)?.text||"").split("\n").filter(l=>l.trim()&&!/^[\s|:-]+$/.test(l)).map(l=>{
+  const p=l.replace(/^\s*[-*•]\s+/,"").replace(/\*\*|`/g,"").replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/^\s*\||\|\s*$/g,"").split("|").map(x=>x.trim());
+  return p.length>n?[...p.slice(0,n-1),p.slice(n-1).join(", ")]:p; }).filter(r=>r.some(Boolean));
+const kvRow=r=>{ if(r[1]) return r; const m=/^([^:]{2,30}):\s+(.+)$/.exec(r[0]); return m?[m[1],m[2]]:["",r[0]]; };
+function editTopic(id){
+  const [title,hint]=TOPIC_UI()[id], cols=COLS()[id]||[title], free=id==="about", list=h("div",{class:"ed-list"});
+  const add=(r=[])=>{ const el=h("div",{class:"ed-row"+(cols.length>2?" tall":"")},...cols.map((c,i)=>{ const f=h(i===3?"textarea":"input",{"aria-label":c,placeholder:c,...(i===3?{rows:3}:{type:"text"})}); f.value=r[i]||""; return f; }),h("button",{class:"btn small",onclick:()=>el.remove()},L2("Quitar","Remove"))); list.append(el); return el; };
+  const ta=free?h("textarea",{rows:10,"aria-label":title}):null; if(ta) ta.value=(state.topics||[]).find(t=>t.id===id)?.text||""; else { const rows=rowsOf(id).map(r=>cols.length===2&&id!=="languages"?kvRow(r):r); rows.forEach(r=>add(r)); if(!rows.length) add(); }
+  const save=async()=>{ const text=free?ta.value:[...list.children].map(r=>[...r.querySelectorAll("input,textarea")].map(f=>f.value.replace(/\s*[|\n]\s*/g," ").trim())).filter(r=>r.some(Boolean)).map(r=>r.join(" | ").replace(/( \| )+$/,"")).join("\n");
+    if(await write(()=>api("/api/profile",{method:"POST",body:JSON.stringify({facts:{[id]:text}})}),T("saved"))) closeLayer(); };
+  drawer(title,null,h("p",{class:"muted",style:"margin:0",text:hint}),free?ta:list,free?null:h("button",{class:"btn small",style:"align-self:flex-start",onclick:()=>add().querySelector("input").focus()},ic("plus"),L2("Añadir otra línea","Add another line")),
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),
+      state.feat.claude?h("button",{class:"btn",style:"margin-left:auto",onclick:()=>{ closeLayer(); talk(L2(`Pregúntame sobre esto: ${title.toLowerCase()}.`,`Ask me about this: ${title.toLowerCase()}.`)); }},ic("chat"),L2("Que me pregunte Claude","Let Claude ask me")):null));
 }
+function pickPhoto(){
+  const inp=h("input",{type:"file",accept:"image/*",style:"display:none"}); document.body.append(inp);
+  inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
+    try{ const b=await createImageBitmap(f), s=Math.min(b.width,b.height), c=document.createElement("canvas"); c.width=c.height=480; c.getContext("2d").drawImage(b,(b.width-s)/2,Math.max(0,(b.height-s)/3),s,s,0,0,480,480);
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)), r=await fetch("/api/photo",{method:"POST",headers:{"x-radar":"1"},body:blob}); if(!r.ok) throw new Error(); await load();
+    }catch(e){ toast(L2("Esa foto no se ha podido usar. Prueba con una JPG o PNG.","That picture could not be used. Try a JPG or PNG.")); } });
+  inp.click();
+}
+let tidying=false, tidied=false;
+async function tidyProfile(){ tidying=tidied=true; renderProfile(); try{ await api("/api/profile/tidy",{method:"POST",body:JSON.stringify({lang:LANG})}); await load(); }catch(e){ toast(e.message); } tidying=false; renderProfile(); }
 function renderProfile(){
-  const box=$("#profile-body"); if(!state.loaded||(state.pedit&&box.querySelector("textarea"))&&state.pdrawn===state.pedit) return; state.pdrawn=state.pedit;
-  if(state.feat.setup&&!state.pedit){ box.replaceChildren(startCard(),privacyCard()); return; }
-  const P=state.search||{}, tops=state.topics||[], main=tops.filter(t=>t.id!=="about"), known=main.filter(t=>t.text).length, jobs=P.jobs||[], total=main.length+1, done=known+(jobs.length?1:0), on=Object.entries(state.portals||{}).filter(([,v])=>v).map(([k])=>PORTAL_NAMES()[k]);
-  const few=(a,n)=>a.slice(0,n).join(", ")+(a.length>n?L2(` y ${a.length-n} más`,` and ${a.length-n} more`):""), line=(k,v)=>h("div",{class:"pf-line"},h("span",{class:"muted",text:k}),h("span",{text:v||L2("Todavía no lo sé","I do not know yet")}));
-  box.replaceChildren(h("div",{class:"card pf-head"},h("h1",{text:P.name||L2("Tu perfil","Your profile")}),
-      h("p",{text:done<total?L2(`Sé ${done} de ${total} cosas sobre ti. Cuanto más sepa, mejor elijo las ofertas.`,`I know ${done} of ${total} things about you. The more I know, the better I choose postings.`):L2("Tengo todo lo que necesito. Si algo cambia, díselo a Claude.","I have everything I need. If something changes, tell Claude.")}),
-      h("div",{class:"sc-bar"},h("span",{style:`width:${100*done/total}%`})),
-      state.feat.claude?null:connectCard(),
-      h("div",{class:"row",style:"flex-wrap:wrap"},state.feat.claude?h("button",{class:"btn primary",onclick:interview},done<total?L2("Seguir con las preguntas","Go on with the questions"):L2("Repasar mi perfil con Claude","Go over my profile with Claude")):null,
-        state.feat.claude?h("button",{class:"btn",onclick:pickCv},L2("Añadir un CV","Add a CV")):null,state.feat.claude&&state.feat.ownProfile?h("button",{class:"btn",onclick:openImport},L2("Traer datos de ai-job-search","Bring data from ai-job-search")):null)),
-    h("div",{class:"card"},h("h2",{text:L2("Lo que busco para ti","What I search for you")}),line(L2("Trabajos","Jobs"),few(jobs,6)),line(L2("Lugares","Places"),few([...(P.places||[]),...(P.remote?[L2("en remoto","remote")]:[])],6)),line(L2("Páginas","Sites"),on.join(", ")),
-      h("div",{class:"row"},h("button",{class:"btn small",onclick:state.feat.ownProfile?openProfile:openScrapeCfg},L2("Cambiar","Change"))),siteLinks()),
-    h("div",{class:"pf-grid"},...tops.map(topicCard)),privacyCard());
+  const box=$("#profile-body"); if(!state.loaded) return;
+  if(state.feat.setup){ box.replaceChildren(startCard(),privacyCard()); return; }
+  if(state.untidy&&state.feat.claude&&!tidied){ tidyProfile(); return; }
+  const P=state.search||{}, jobs=P.jobs||[], U=TOPIC_UI(), has=id=>rowsOf(id).length>0, on=Object.entries(state.portals||{}).filter(([,v])=>v).map(([k])=>PORTAL_NAMES()[k]);
+  const missing=(state.topics||[]).filter(t=>t.id!=="about"&&!has(t.id)).map(t=>t.id);
+  const pen=(label,fn)=>h("button",{class:"pf-pen",title:L2("Cambiar","Edit"),"aria-label":`${L2("Cambiar","Edit")}: ${label}`,onclick:fn},ic("edit"));
+  const sec=(id,title,...body)=>h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:title}),pen(title,()=>editTopic(id))),...body);
+  const line=id=>h("ol",{class:"pf-time"},...rowsOf(id).map(([a,b,c,d])=>h("li",{},h("div",{class:"pf-tt"},h("b",{text:a}),c?h("span",{class:"pf-when",text:c}):null),b?h("div",{class:"muted",text:b}):null,d?h("p",{text:d}):null)));
+  const list=id=>h("ul",{class:"pf-ideas"},...rowsOf(id,1).map(r=>h("li",{text:r[0]})));
+  const facts=id=>h("dl",{class:"pf-facts"},...rowsOf(id).map(kvRow).map(([k,v])=>h("div",{},k?h("dt",{text:k}):null,h("dd",{text:v}))));
+  const chips=a=>h("div",{class:"pf-chips"},...a.map(x=>h("span",{text:x})));
+  const level=t=>/nativ|matern|bilin|c2/i.test(t)?5:/c1|fluid|fluent|avanz|advanc/i.test(t)?4:/b2|alto|upper|bien|good/i.test(t)?3:/b1|medio|interm/i.test(t)?2:/a1|a2|b[aá]sic|poco/i.test(t)?1:0;
+  const langs=()=>h("div",{class:"pf-langs"},...rowsOf("languages").map(([a,b])=>{ const n=level(b||a); return h("div",{},h("div",{},h("b",{text:a}),b?h("span",{class:"muted",text:b}):null),n?h("div",{class:"pf-lv","aria-hidden":"true"},...[1,2,3,4,5].map(i=>h("i",{class:i<=n?"on":""}))):null); }));
+  const basics=rowsOf("basics").map(kvRow), now=rowsOf("now").map(kvRow), place=(basics.find(([k])=>/vive|ciudad|localidad|residen|ubicaci|lugar|pueblo|town|city|live|location/i.test(k))||basics[0]||[])[1], work=rowsOf("experience"), job=work.find(r=>r[1]&&now.some(n=>n[1]?.includes(r[1])))||work[0], mail=rowsOf("contact").map(kvRow).map(r=>r[1]);
+  const initials=(P.name||"?").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  const photo=h("button",{class:"pf-photo",title:L2("Cambiar la foto","Change the picture"),"aria-label":L2("Cambiar la foto","Change the picture"),onclick:pickPhoto},state.photo?h("img",{src:"/api/photo?"+state.photo,alt:""}):h("span",{text:initials}),h("i",{},ic("cam")));
+  const bit=(i,t)=>t?h("span",{},ic(i),h("span",{text:t})):null;
+  box.replaceChildren(h("header",{class:"pf-hero"},h("div",{class:"pf-band","aria-hidden":"true"}),h("div",{class:"pf-id"},photo,
+      h("div",{class:"pf-who"},h("h1",{text:P.name||L2("Tu perfil","Your profile")}),job?h("div",{class:"pf-job",text:[job[0],job[1]].filter(Boolean).join(" · ")}):null,h("div",{class:"pf-bits"},bit("pin",place),bit("clock",now[0]?.[1]),bit("mail",mail.find(x=>x?.includes("@"))||mail[0]))),
+      state.feat.claude?h("div",{class:"pf-do"},h("button",{class:"btn primary",onclick:interview},ic("chat"),missing.length?L2("Completar con Claude","Complete it with Claude"):L2("Repasar con Claude","Go over it with Claude")),h("button",{class:"btn",onclick:pickCv},ic("doc"),L2("Leer un CV","Read a CV"))):null)),
+    ...(tidying?[h("div",{class:"pf-note",text:L2("Claude está ordenando tu perfil. Tarda alrededor de un minuto.","Claude is tidying your profile. It takes about a minute.")})]:[]),
+    ...(state.feat.claude?[]:[connectCard()]),
+    ...(missing.length&&!tidying?[h("div",{class:"pf-miss"},h("b",{text:L2("Me falta saber","I still need to know")}),...missing.map(id=>h("button",{title:U[id][1],onclick:()=>editTopic(id)},ic("plus"),U[id][0])))]:[]),
+    h("div",{class:"pf-cols"},h("div",{},
+      h("section",{class:"pf-sec pf-want"},h("div",{class:"pf-sh"},h("h2",{text:L2("Trabajo que busco","The job I want")}),pen(L2("Trabajo que busco","The job I want"),state.feat.ownProfile?openProfile:openScrapeCfg)),
+        chips(jobs.slice(0,10)),jobs.length>10?h("details",{},h("summary",{text:L2(`Ver ${jobs.length-10} más`,`See ${jobs.length-10} more`)}),chips(jobs.slice(10))):null,
+        h("div",{class:"pf-bits"},bit("pin",[...(P.places||[]).slice(0,5),...((P.places||[]).length>5?[L2(`${P.places.length-5} lugares más`,`${P.places.length-5} more places`)]:[]),...(P.remote?[L2("en remoto","remote")]:[])].join(" · "))),h("div",{class:"muted pf-small",text:L2("Busco en ","I search ")+on.join(", ")}),siteLinks()),
+      has("experience")?sec("experience",L2("Experiencia","Experience"),line("experience")):null,has("education")?sec("education",L2("Formación","Education"),line("education")):null,
+      has("enjoy")||has("limits")?h("div",{class:"pf-two"},has("enjoy")?sec("enjoy",U.enjoy[0],list("enjoy")):null,has("limits")?sec("limits",U.limits[0],list("limits")):null):null,
+      has("about")?sec("about",L2("Algo más","Anything else"),list("about")):null),
+    h("aside",{},has("skills")?sec("skills",U.skills[0],chips(rowsOf("skills",1).map(r=>r[0]))):null,has("languages")?sec("languages",U.languages[0],langs()):null,
+      ...["conditions","now","basics","contact"].filter(has).map(id=>sec(id,U[id][0],facts(id))),
+      h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:"Radar"})),h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:openAlerts},L2("Avisos de ofertas nuevas","Alerts for new postings")),
+        state.feat.ownProfile&&state.feat.claude?h("button",{class:"lnk",onclick:openImport},L2("Traer datos de ai-job-search","Bring data from ai-job-search")):null,
+        state.oldFiles?h("button",{class:"lnk",onclick:()=>{ if(confirm(L2(`Se borrarán ${state.oldFiles} documentos de candidaturas que ya te rechazaron. Las candidaturas se quedan. ¿Los borro?`,`${state.oldFiles} documents of applications that were already rejected will be deleted. The applications stay. Delete them?`))) write(()=>api("/api/tidy",{method:"POST",body:"{}"}),T("deleted")); }},L2(`Borrar ${state.oldFiles} documentos de rechazadas`,`Delete ${state.oldFiles} documents of rejected ones`)):null,updateLine())))),
+    privacyCard());
+}
+function updateLine(){ const u=state.app?.update||{}, t={checking:L2("buscando una versión nueva","looking for a new version"),downloading:L2("descargando la versión nueva","downloading the new version"),ready:L2("la versión nueva se usará al volver a abrir Radar","the new version starts when you open Radar again"),latest:L2("es la última","it is the latest"),error:L2("no se ha podido actualizar","it could not update")}[u.state];
+  return h("div",{class:"muted pf-small",text:`${L2("Versión","Version")} ${state.app?.version||""}${t?": "+t:""}`}); }
+
+/* ---- CV, letter, message and the posting itself, seen inside the app ---- */
+const making=new Map(), posts=b=>({method:"POST",body:JSON.stringify(b)});
+const docKeyOf=j=>j.docKey||j.seenKey||j.key;
+async function pdfInto(box,path){
+  box.replaceChildren(h("div",{class:"dv-wait",text:L2("Abriendo…","Opening…")}));
+  try{ const lib=await import("/pdf.mjs"); lib.GlobalWorkerOptions.workerSrc="/pdf.worker.mjs"; const r=await fetch("/api/file?path="+encodeURIComponent(path)); if(!r.ok) throw new Error(L2("El documento ya no está.","The document is gone."));
+    const pdf=await lib.getDocument({data:await r.arrayBuffer(),isEvalSupported:false}).promise, pages=[];
+    for(let i=1;i<=pdf.numPages;i++){ const p=await pdf.getPage(i), v=p.getViewport({scale:794/p.getViewport({scale:1}).width*Math.max(1.5,devicePixelRatio)}), c=h("canvas",{class:"dv-page",role:"img","aria-label":`${i}/${pdf.numPages}`}); c.width=v.width; c.height=v.height; await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise; pages.push(c); }
+    box.replaceChildren(...pages);
+  }catch(e){ box.replaceChildren(h("div",{class:"dv-wait",text:e.message})); }
+}
+function viewer(title,sub){ const d=h("dialog",{class:"dv","aria-label":title}), body=h("div",{class:"dv-in"}); d.append(h("div",{class:"dr-h"},h("div",{style:"min-width:0;flex:1"},sub?h("div",{class:"label",text:sub}):null,h("h2",{text:title})),h("button",{class:"icon-btn",onclick:closeLayer,"aria-label":L2("Cerrar","Close")},"✕")),body);
+  d.addEventListener("cancel",e=>{ e.preventDefault(); closeLayer(); }); d.addEventListener("click",e=>{ if(e.target===d) closeLayer(); }); openDrawerApp=null; $("#layer").replaceChildren(d); d.showModal(); return body; }
+const savePdfAs=async(b,btn)=>{ btn.disabled=true; try{ const r=await api("/api/doc/pdf",posts(b)); toast(L2("Guardado en ","Saved in ")+r.file.split(/[\\/]/).slice(-2).join(" / ")); }catch(e){ toast(e.message); } btn.disabled=false; };
+function openPdf(path){ const page=h("div",{class:"dv-paper"}); viewer(/cover|letter/i.test(path)?L2("Carta","Cover letter"):"CV",path.split("/").slice(-2)[0]).append(h("div",{class:"dv-bar"},h("button",{class:"btn",style:"margin-left:auto",onclick:e=>savePdfAs({path},e.currentTarget)},L2("Guardar PDF","Save PDF"))),page); pdfInto(page,path); }
+document.addEventListener("click",e=>{ const a=e.target.closest?.('a[href^="/api/file?path="]'); if(!a) return; const p=new URL(a.href).searchParams.get("path"); if(/\.pdf$/i.test(p)){ e.preventDefault(); openPdf(p); } });
+async function openDocs(j,app){
+  const who={company:j.company||"",title:j.title||j.role||"",url:j.url||j.source||""}, key=docKeyOf(j), box=viewer(who.title,who.company); app=app||preparedApp(j);
+  let D=null, tab="", bad="", saving=Promise.resolve();
+  try{ D=await api("/api/doc",posts(who)); }catch(e){ toast(e.message); return; }
+  const contact=h("input",{type:"text",placeholder:L2("Teléfono, correo, ciudad","Phone, email, town")}); contact.value=D.contact||"";
+  const make=async change=>{
+    if(!D.doc?.cv&&contact.value.trim()&&contact.value.trim()!==D.contact) await api("/api/profile",posts({facts:{contact:contact.value.split(/\s*[·,;]\s*/).filter(Boolean).join("\n")}})).catch(()=>{});
+    const p=saving.then(()=>api("/api/doc/make",posts({...who,...(change?{change}:{})}))); making.set(key,p); bad=""; draw();
+    try{ await p; if(!box.isConnected) toast(L2(`Ya tienes el CV y la carta para ${who.company||who.title}`,`Your CV and letter for ${who.company||who.title} are ready`)); }catch(e){ bad=L2("No ha salido bien. Prueba otra vez. ","It did not work. Try again. ")+e.message; toast(bad); } making.delete(key); await load();
+    if(box.isConnected){ D=await api("/api/doc",posts(who)); if(!bad&&!["cv","letter","message"].includes(tab)) tab="cv"; draw(); } };
+  const edit=(path,value)=>{ saving=saving.then(()=>api("/api/doc/text",posts({...who,path,value}))).then(r=>{ D={...D,...r}; },e=>toast(e.message)); return saving; };
+  const wait=()=>h("div",{class:"dv-wait"},h("b",{text:L2("Claude está escribiendo tu CV, la carta y el mensaje","Claude is writing your CV, letter and message")}),h("span",{text:L2("Tarda uno o dos minutos. Puedes cerrar esto y seguir con otra cosa.","It takes a minute or two. You can close this and go on with something else.")}));
+  const paper=kind=>{ const f=h("iframe",{class:"dv-frame",title:kind,src:`/api/doc/html?${new URLSearchParams({...who,kind})}`}); f.addEventListener("load",()=>{ const d=f.contentDocument; if(!d?.body) return; const size=()=>{ f.style.height=d.documentElement.scrollHeight+"px"; }; size();
+      for(const el of d.querySelectorAll("[data-p]")){ el.contentEditable="plaintext-only"; let was=el.textContent; el.addEventListener("input",size); el.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); el.blur(); } }); el.addEventListener("blur",()=>{ if(el.textContent!==was){ was=el.textContent; edit(el.dataset.p,was); } }); } }); return f; };
+  const draw=()=>{
+    const doc=D.doc||{}, busy=making.has(key), tabs=[...(app?.cvPdf?[["cvpdf",L2("CV en PDF","CV as PDF")]]:[]),...(app?.coverPdf?[["coverpdf",L2("Carta en PDF","Letter as PDF")]]:[]),...(doc.cv?[["cv","CV"],["letter",L2("Carta","Letter")],["message",L2("Mensaje","Message")]]:[["new",app?.cvPdf?L2("Crear otro","Make another"):L2("CV y carta","CV and letter")]]),...(doc.posting?[["posting",L2("La oferta","The posting")]]:[])];
+    if(!tabs.some(([k])=>k===tab)) tab=tabs[0][0];
+    const bar=h("div",{class:"dv-bar"},h("div",{class:"seg",role:"group"},...tabs.map(([k,t])=>h("button",{"aria-pressed":String(k===tab),onclick:()=>{ tab=k; draw(); }},t)))), right=h("div",{class:"dv-acts"}), page=h("div",{class:"dv-paper"}); bar.append(right);
+    const pdf=b=>right.append(h("button",{class:"btn primary",onclick:async e=>{ const t=e.currentTarget; await saving; savePdfAs(b,t); }},L2("Guardar PDF","Save PDF"))), copy=t=>right.append(h("button",{class:"btn",onclick:async()=>{ await saving; await copyText(t(),right); toast(L2("Copiado","Copied")); }},L2("Copiar texto","Copy text")));
+    const mine=["cv","letter","message"].includes(tab);
+    if(busy&&(mine||tab==="new")) page.append(wait());
+    else if(tab==="cvpdf"||tab==="coverpdf"){ const path=tab==="cvpdf"?app.cvPdf:app.coverPdf; pdf({path,company:who.company}); pdfInto(page,path); }
+    else if(tab==="cv"){ if(state.photo){ const c=h("input",{type:"checkbox"}); c.checked=!!doc.photo; c.onchange=async()=>{ D={...D,...await api("/api/doc/text",posts({...who,photo:c.checked}))}; draw(); }; right.append(h("label",{class:"dv-chk"},c,L2("Con foto","With picture"))); } pdf({...who,kind:"cv"}); page.append(paper("cv")); }
+    else if(tab==="letter"){ copy(()=>D.letter); pdf({...who,kind:"letter"}); page.append(paper("letter")); }
+    else if(tab==="message"){ const ta=h("textarea",{class:"dv-msg",rows:12,"aria-label":L2("Mensaje","Message")}); ta.value=doc.message||""; ta.onchange=()=>edit("message",ta.value); copy(()=>ta.value); page.append(ta); }
+    else if(tab==="posting") page.append(h("div",{class:"dv-text",text:doc.posting}));
+    else page.append(h("div",{class:"dv-new"},h("h3",{text:L2("Un CV y una carta para esta oferta","A CV and a letter for this posting")}),h("p",{text:L2("Claude lee la oferta y escribe los dos con lo que hay en tu perfil, sin inventarse nada. Después puedes cambiar lo que quieras.","Claude reads the posting and writes both from your profile, making nothing up. You can change anything afterwards.")}),
+      ...(state.feat.claude?[h("label",{class:"field"},h("span",{class:"label",text:L2("Tus datos de contacto, para el CV","Your contact details, for the CV")}),contact),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>make()},L2("Crear CV y carta","Make CV and letter")),
+        state.feat.apply&&who.url?h("button",{class:"btn",title:T("redoTip"),onclick:()=>{ closeLayer(); workTask(`/apply ${who.url}`,`${T("pkPrep")} · ${who.title} (${who.company})`,app?.cvPdf?{redo:true}:undefined); }},L2("Con tu plantilla de ai-job-search","With your ai-job-search template")):null)]:[connectCard()])));
+    const ask=h("input",{type:"text",placeholder:L2("Pide un cambio: «más corta», «menciona mi carnet»…","Ask for a change: “shorter”, “mention my driving licence”…"),"aria-label":L2("Pedir un cambio","Ask for a change")}), go=()=>{ if(ask.value.trim()) make(ask.value.trim()); }; ask.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing) go(); });
+    box.replaceChildren(...[bar,bad?h("div",{class:"dv-bad",role:"alert",text:bad}):null,mine&&!busy?h("div",{class:"muted dv-tip",text:L2("Pulsa cualquier texto para cambiarlo.","Click any text to change it.")}):null,page,mine&&!busy&&state.feat.claude?h("div",{class:"dv-ask"},ask,h("button",{class:"btn",onclick:go},L2("Cambiar","Change"))):null].filter(Boolean));
+  };
+  if(making.has(key)) making.get(key).then(async()=>{ await new Promise(ok=>setTimeout(ok)); if(box.isConnected){ D=await api("/api/doc",posts(who)); tab="cv"; draw(); } },()=>{});
+  draw();
+}
+/* ---- what it pays ---- */
+const paying=new Set();
+function payText(s){ const f=n=>new Intl.NumberFormat(LANG,{style:"currency",currency:s.currency,maximumFractionDigits:s.period==="hour"?2:0}).format(n); return (s.min===s.max?f(s.max):`${f(s.min)} – ${f(s.max)}`)+" "+{year:L2("al año","a year"),month:L2("al mes","a month"),hour:L2("la hora","an hour")}[s.period]; }
+const askPay=async j=>{ const k=docKeyOf(j); if(paying.has(k)) return; paying.add(k); document.querySelectorAll(`[data-pay="${CSS.escape(k)}"]`).forEach(b=>{ b.disabled=true; b.lastChild.textContent=L2("Buscando el sueldo…","Looking up the pay…"); });
+  try{ await api("/api/salary",posts({company:j.company||"",title:j.title||j.role,url:j.url||j.source||"",location:j.location||"",lang:LANG})); }catch(e){ toast(e.message); } paying.delete(k); await load(); };
+function payButton(j,cls="btn"){
+  const k=docKeyOf(j), s=state.salaries?.[k]; if(!s&&!state.feat?.claude) return null;
+  if(!s) return h("button",{class:cls,"data-pay":k,disabled:paying.has(k),onclick:()=>askPay(j)},ic("coin"),h("span",{text:paying.has(k)?L2("Buscando el sueldo…","Looking up the pay…"):L2("¿Cuánto pagan?","What does it pay?")}));
+  return h("button",{class:cls+" pay "+s.value,onclick:()=>openPay(j,s)},ic("coin"),h("span",{text:`${payText(s)} · ${s.confidence}%`}));
+}
+function openPay(j,s){
+  const V={low:L2("Bajo para vivir allí","Low for living there"),fair:L2("Normal para vivir allí","Fair for living there"),good:L2("Bueno para vivir allí","Good for living there"),great:L2("Muy bueno para vivir allí","Very good for living there")};
+  drawer(payText(s),[j.title||j.role,j.company].filter(Boolean).join(" · "),h("div",{},h("div",{class:"pay-h"},h("b",{text:L2(`Fiabilidad: ${s.confidence}%`,`Reliability: ${s.confidence}%`)}),h("span",{class:"muted",text:s.quote?L2("Lo dice la oferta","The posting says it"):L2("Es una estimación","It is an estimate")})),h("div",{class:"sc-bar"},h("span",{style:`width:${s.confidence}%`}))),
+    s.quote?h("blockquote",{class:"pay-q",text:s.quote}):null,h("p",{style:"margin:0",text:s.why}),h("p",{style:"margin:0"},h("b",{text:V[s.value]}),h("span",{text:s.relocation?L2(". Ayudan con la mudanza, y eso suma.",". They help with moving, and that counts."):""})),
+    s.sources.length?h("div",{},h("div",{class:"label",text:L2("De dónde sale","Where it comes from")}),...s.sources.map(x=>h("div",{},h("a",{href:x.url,target:"_blank",rel:"noopener noreferrer",text:x.name||x.url})))):null,
+    h("button",{class:"btn",style:"align-self:flex-start",onclick:()=>{ closeLayer(); toast(L2("Buscando el sueldo…","Looking up the pay…")); askPay(j); }},L2("Buscar otra vez","Look again")));
+}
+/* ---- alerts ---- */
+function openAlerts(){
+  const A=state.alerts||{}, opt=(v,t)=>h("option",{value:v,selected:Number(A.every)===v},t), on=h("input",{type:"checkbox"}), at=h("input",{type:"time"}), mail=h("input",{type:"email",placeholder:L2("nombre@gmail.com","name@gmail.com"),autocomplete:"off"}), pass=h("input",{type:"password",placeholder:A.email?L2("Ya guardada","Already saved"):"xxxx xxxx xxxx xxxx",autocomplete:"new-password"}); on.checked=!!A.on; at.value=A.at||"09:00"; mail.value=A.email||"";
+  const every=h("select",{},opt(6,L2("Cada 6 horas","Every 6 hours")),opt(12,L2("Cada 12 horas","Every 12 hours")),opt(24,L2("Cada día","Every day")),opt(48,L2("Cada 2 días","Every 2 days")),opt(72,L2("Cada 3 días","Every 3 days")),opt(168,L2("Cada semana","Every week")));
+  const f=(t,el)=>h("label",{class:"field"},h("span",{class:"label",text:t}),el), msg=h("div",{class:"muted",role:"status"}), say=(t,bad)=>{ msg.textContent=t; msg.style.color=bad?"var(--bad)":""; };
+  const save=async()=>{ say(L2("Guardando…","Saving…")); try{ await api("/api/alerts",posts({on:on.checked,every:every.value,at:at.value,email:mail.value,pass:pass.value})); pass.value=""; await load(); say(on.checked?L2("Guardado. Te avisaré cuando haya algo bueno.","Saved. I will tell you when there is something good."):L2("Avisos apagados.","Alerts are off.")); return true; }catch(e){ say(e.message,true); return false; } };
+  const test=async()=>{ if(!await save()) return; say(L2("Enviando una prueba…","Sending a test…")); try{ await api("/api/alerts/test",posts({})); say(mail.value?L2("Enviada. Mira la notificación y tu correo.","Sent. Check the notification and your email."):L2("Enviada. Mira la esquina de la pantalla.","Sent. Check the corner of the screen.")); }catch(e){ say(L2("El correo no ha salido: ","The email was not sent: ")+e.message,true); } };
+  drawer(L2("Avisos de ofertas nuevas","Alerts for new postings"),null,h("p",{style:"margin:0",text:L2("Radar busca solo, aunque esté cerrado, y te avisa si sale algo que encaje contigo. El ordenador tiene que estar encendido.","Radar searches by itself, even when closed, and tells you if something suits you. The computer must be on.")}),
+    h("label",{class:"dv-chk"},on,L2("Avisarme de ofertas nuevas","Tell me about new postings")),h("div",{class:"row"},f(L2("Cada cuánto","How often"),every),f(L2("A partir de las","Starting at"),at)),
+    h("details",{class:"adv",open:!!A.email},h("summary",{text:L2("Recibirlos también por correo","Get them by email too")}),h("div",{class:"al-mail"},f(L2("Tu correo (Gmail o Yahoo)","Your email (Gmail or Yahoo)"),mail),f(L2("Contraseña de aplicación","App password"),pass),
+      h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte que creas en ","This is not your normal password: it is a separate key you create at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(". Se guarda en el almacén de contraseñas de tu ordenador. Radar solo la usa para enviarte los avisos a ti.",". It is kept in your computer's password store. Radar only uses it to send you the alerts.")))),
+    A.last?h("div",{class:"muted",text:L2("Última búsqueda automática: ","Last automatic search: ")+fmtShort(new Date(A.last))+" · "+(A.error||L2(`${A.lastFound||0} nuevas`,`${A.lastFound||0} new`))}):null,msg,
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:test},L2("Guardar y probar","Save and test"))));
 }
 /* ---- the same, written by hand ---- */
 function openProfile(){
@@ -1615,16 +1768,10 @@ function preparedApp(j){
   return trackerAppFor(j);
 }
 function prepActions(j,cls="btn"){
-  const url=safeUrl(j.url), a=preparedApp(j);
-  if(a&&a.cvPdf){
-    const redo=()=>{ if(confirm(T("redoConfirm",a.company,a.role))) workTask(`/apply ${url}`,`${T("redo")} · ${j.title} (${j.company})`,{redo:true}); };
-    return [h("a",{class:cls,href:`/api/file?path=${encodeURIComponent(a.cvPdf)}`,target:"_blank",rel:"noopener",title:a.cvPdf},"📄 "+T("docCv")),
-      a.coverPdf?h("a",{class:cls,href:`/api/file?path=${encodeURIComponent(a.coverPdf)}`,target:"_blank",rel:"noopener",title:a.coverPdf},"📄 "+T("docCover")):null,
-      url?h("button",{class:cls+" work-apply",title:T("redoTip"),onclick:redo},T("redo")):null,
-      ["new","drafted"].includes(a.status)?h("button",{class:cls+" primary",onclick:()=>markApplied(a)},"✓ "+T("markApplied")):null];
-  }
-  if(!state.feat?.apply&&!a) return [h("button",{class:cls,onclick:async()=>{ if(await write(async()=>{ await api("/api/apps",{method:"POST",body:JSON.stringify({company:j.company||"—",role:j.title,status:"applied",source:url||""})}); await api("/api/jobs/update",{method:"POST",body:JSON.stringify({key:j.seenKey||j.key,status:"applied"})}); },T("saved"))) renderJobs(); }},"✓ "+T("markApplied"))];
-  return url?[h("button",{class:cls+" work-apply",onclick:()=>workTask(`/apply ${url}`,`${T("pkPrep")} · ${j.title} (${j.company})`)},T("pkPrep"))]:[];
+  const url=safeUrl(j.url), a=preparedApp(j), made=state.docs?.[docKeyOf(j)]||a?.cvPdf;
+  const sent=async()=>{ if(a) return markApplied(a); if(await write(async()=>{ await api("/api/apps",{method:"POST",body:JSON.stringify({company:j.company||"—",role:j.title,status:"applied",source:url||""})}); await api("/api/jobs/update",{method:"POST",body:JSON.stringify({key:j.seenKey||j.key,status:"applied"})}); },T("saved"))) renderJobs(); };
+  return [h("button",{class:cls+(made?" made":""),onclick:()=>openDocs(j,a)},ic("doc"),made?L2("Ver CV y carta","See CV and letter"):L2("CV y carta","CV and letter")),payButton(j,cls),
+    !a||["new","drafted"].includes(a.status)?h("button",{class:cls,onclick:sent},T("markApplied")):null];
 }
 /* ---- fill a form: the user pastes the real form URL (the company page reached after "Apply"),
    Claude prepares the documents first if this exact posting has none, then fills; never submits ---- */
@@ -1820,9 +1967,10 @@ function renderDrawer(){
       return h("div",{},h("div",{class:"row",style:"justify-content:space-between;align-items:center;margin-bottom:8px"},h("span",{class:"label"},`${T("notesInApp")} · ${ns.length}`),h("button",{class:"btn small",onclick:()=>{ closeLayer(); state.nedit=null; setView("notes"); $("#n-app").value=a.key; $("#n-text").focus(); }},T("addNoteApp"))),
         ...ns.slice(0,5).map(n=>h("div",{class:"note"},h("div",{class:"note-h"},h("span",{text:fmtShort(new Date(n.createdAt))})),h("div",{class:"note-b",text:n.text})))); })(),
     h("div",{class:"field"},h("label",{class:"label",for:"ap-notes"},T("notes")),notes,h("div",{class:"row"},h("button",{class:"btn small primary",onclick:()=>updateApp(a.key,{notes:notes.value})},T("saveNotes")),h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); askClaude(LANG==="es"?`Resúmeme mi proceso con ${a.company} (${a.role}) y qué debería hacer ahora.`:`Summarize my process with ${a.company} (${a.role}) and what I should do next.`); }},T("askAbout")))),
+    h("div",{class:"row"},h("button",{class:"btn",onclick:()=>openDocs({...a,title:a.role,url:a.source},a)},ic("doc"),L2("Documentos y oferta","Documents and posting")),payButton({...a,title:a.role,url:a.source})),
     h("div",{class:"prep"},
       ["applied","interview"].includes(a.status)?h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); askClaude(T("promptFollow",a.company,a.role)); }},T("draftFollow")):null,
-      ["new","drafted"].includes(a.status)?h("button",{class:"btn small primary",onclick:()=>markApplied(a)},"✓ "+T("markApplied")):null,
+      ["new","drafted"].includes(a.status)?h("button",{class:"btn small primary",onclick:()=>markApplied(a)},T("markApplied")):null,
       ["new","drafted","applied"].includes(a.status)?h("button",{class:"btn small work-fill",onclick:()=>{ closeLayer(); fillFlow({title:a.role,company:a.company,url:a.source}); }},T("pkFill")):null,
       a.status==="interview"?h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); const ne=nextEventFor(a.key); askClaude(T("promptPrep",ne?evLabel(ne):a.role,a.company,a.role,ne&&ne.start?`${fmtDay(new Date(ne.start))} ${hm(new Date(ne.start))}`:T("tbd"))); }},T("prepInterview")):null,
       isStale(a)?h("button",{class:"btn small",onclick:()=>updateApp(a.key,{status:"no_response",reason:T("quietDays",daysQuiet(a))})},T("markNoResp")):null));
@@ -1918,7 +2066,7 @@ function docButtons(text,el){
   if(!paths.length) return;
   const label=p=>/^cover_letters\//.test(p)||/cover/i.test(p)?(LANG==="es"?"Abrir carta (PDF)":"Open cover letter (PDF)"):/^cv\//.test(p)||/\bcv\b/i.test(p)?(LANG==="es"?"Abrir CV (PDF)":"Open CV (PDF)"):(LANG==="es"?"Abrir PDF":"Open PDF");
   const row=h("div",{class:"docbtns"});
-  paths.slice(0,4).forEach((p,i)=>{ const a=h("a",{href:`/api/file?path=${encodeURIComponent(p)}`,target:"_blank",rel:"noopener",class:i>1?"sec":"",title:p,text:"📄 "+label(p)}); row.append(a); });
+  paths.slice(0,4).forEach((p,i)=>{ const a=h("a",{href:`/api/file?path=${encodeURIComponent(p)}`,target:"_blank",rel:"noopener",class:i>1?"sec":"",title:p,text:label(p)}); row.append(a); });
   el.append(row);
 }
 function md(text){
@@ -1955,6 +2103,7 @@ function describeAction(a){
   if(a.type==="set_search") return (LANG==="es"?"Búsqueda cambiada":"Search changed")+[a.jobs,a.places].filter(Boolean).map(x=>": "+[x].flat().join(", ")).join("");
   if(a.type==="set_profile") return L2("Apuntado en tu perfil","Saved in your profile")+": "+[...(a.name?[a.name]:[]),...Object.keys(a.facts||{}).filter(k=>TOPIC_UI()[k]).map(k=>TOPIC_UI()[k][0].toLowerCase())].join(", ");
   if(a.type==="find_old_data") return L2("Buscar tus datos de antes","Look for your earlier data");
+  if(a.type==="open_documents") return L2("Abrir el CV y la carta","Open the CV and letter");
   if(a.type==="open_profile") return L2("Abrir tu perfil","Open your profile");
   if(a.type==="run_search") return LANG==="es"?"Buscar ofertas nuevas":"Search for new postings";
   if(a.type==="sort_jobs") return LANG==="es"?"Ordenar las ofertas":"Sort the postings";
@@ -1963,12 +2112,13 @@ function describeAction(a){
   if(a.type==="update_event"){ const e=state.events.get(a.id); return `${e?evLabel(e):a.id} → ${[a.date,a.time,a.durationMin?a.durationMin+" min":null,a.status?T("e_"+a.status):null].filter(Boolean).join(" ")}`; }
   return JSON.stringify(a).slice(0,160);
 }
-const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile"]; // the user just asked for these in the chat
+const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents"]; // the user just asked for these in the chat
 async function sortJobs2(){ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"all"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }
 async function applyAction(a){
   if(AUTO.includes(a.type)){ try{
     if(a.type==="find_old_data"){ openImport(); return true; }
     if(a.type==="open_profile"){ setView("profile"); return true; }
+    if(a.type==="open_documents"){ const j=state.jobs.find(x=>x.key===a.key), p=state.apps.get(a.key); if(!j&&!p) throw new Error(String(a.key)); openDocs(j||{...p,title:p.role,url:p.source},p); return true; }
     if(a.type==="set_profile"){ await api("/api/profile",{method:"POST",body:JSON.stringify({facts:a.facts||{},...(a.name?{name:a.name}:{})})}); await load(); return true; }
     if(a.type==="set_search"){ const b={}; for(const k of ["jobs","places","remote","tech","avoid","about","name","portals"]) if(a[k]!==undefined) b[k]=a[k]; await api("/api/profile",{method:"POST",body:JSON.stringify({...b,language:LANG})}); await load(); await loadScrape(); }
     if(innerWidth>1100) setView("jobs");
@@ -2028,7 +2178,7 @@ function renderChat(){
     if(clean){ const m=h("div",{class:"msg bot"}); m.innerHTML=md(clean); docButtons(clean,m); if(/```/.test(clean)) m.append(h("button",{class:"btn small copy",onclick:()=>{ const c=/```[a-z]*\n([\s\S]*?)```/.exec(clean); copyText(c?c[1].trim():clean,m); }},T("copy"))); box.append(m); }
     actions.forEach((a,ai)=>{ const pid=`${ti}.${ai}`,st=chat.proposals[pid]||"open";
       if(a.type==="options"){ if(ti===chat.turns.length-1&&!chat.busy&&Array.isArray(a.options)) quick=quickAnswers(a); return; }
-      if(AUTO.includes(a.type)&&st==="applied"){ box.append(h("div",{class:"did",text:"✓ "+describeAction(a)})); return; }
+      if(AUTO.includes(a.type)&&st==="applied"){ box.append(h("div",{class:"did",text:describeAction(a)})); return; }
       const card=h("div",{class:"proposal"+(st!=="open"?" done":"")},h("div",{},h("b",{text:T("proposal")+": "}),h("span",{text:describeAction(a)})));
       if(st==="open") card.append(h("div",{class:"acts"},h("button",{class:"btn small primary",onclick:async()=>{ if(await applyAction(a)){ chat.proposals[pid]="applied"; saveChat(); renderChat(); } }},T("apply")),h("button",{class:"btn small",onclick:()=>{ chat.proposals[pid]="discarded"; saveChat(); renderChat(); }},T("discard"))));
       else card.append(h("div",{class:"faint",text:T(st==="applied"?"appliedP":"discardedP")}));
@@ -2098,7 +2248,7 @@ $("#rh-owner").onclick=e=>{ e.preventDefault(); setView("profile"); };
 $("#jm-top").onclick=()=>{ state.jobsMode="top"; renderJobs(); };
 $("#jm-search").onclick=()=>{ state.jobsMode="search"; renderJobs(); setTimeout(()=>$("#hq").focus(),30); };
 $("#sc-btn").onclick=startScrape;
-$("#sc-cfg").onclick=openScrapeCfg;
+$("#sc-cfg").onclick=openScrapeCfg; $("#sc-al").onclick=openAlerts;
 $("#hq").addEventListener("input",e=>{ state.hq=e.target.value; clearTimeout(histTimer); histTimer=setTimeout(runHistory,250); });
 $("#hstatus").addEventListener("change",e=>{ state.hstatus=e.target.value; runHistory(); });
 $("#jq").addEventListener("input",e=>{ state.jq=e.target.value; renderJobs(); });

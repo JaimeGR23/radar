@@ -8,15 +8,16 @@ import { stripHtml } from "./posting";
 
 /** Topic -> what it holds (read by Claude). "about" is anything else. */
 export const TOPICS: Record<string, string> = {
-  basics: "town, how they can travel (driving licence, car), permission to work",
-  now: "working or not, when they could start, why they are looking",
-  experience: "jobs they have had, how long, what they did",
-  education: "studies, courses, certificates",
-  skills: "what they are good at, tools and machines they can use",
-  languages: "languages and level",
-  enjoy: "what they like and dislike at work, people, pace, kind of place",
-  conditions: "hours, shifts, weekends, contract, minimum pay, how far they would travel",
-  limits: "what they would never accept",
+  basics: "town, how they can travel (driving licence, car), permission to work; lines: Label | value",
+  now: "working or not, when they could start; lines: Label | value",
+  experience: "jobs and projects, newest first; lines: Job | Company | dates | what they did",
+  education: "studies, courses, certificates, newest first; lines: Studies | Centre | dates",
+  skills: "what they are good at, tools and machines; one to four words per line",
+  languages: "lines: Language | level",
+  enjoy: "what they like and dislike at work, people, pace, kind of place; one short idea per line",
+  conditions: "hours, shifts, weekends, contract, minimum pay, how far they would travel; lines: Label | value",
+  limits: "what they would never accept; one short idea per line",
+  contact: "phone, email and web links, only to write them on the CV; lines: Label | value",
   about: "anything else",
 };
 
@@ -34,7 +35,7 @@ export function topicsFromRepo(md: string): Record<string, string> {
     }
     if (/\[[A-Z][A-Z_0-9]{3,}\]/.test(line)) continue; // never filled in
     const label = topic === "basics" ? /^\s*-\s*\*\*([^*]+)\*\*/.exec(line)?.[1] ?? "" : "";
-    put(/^languages/i.test(label) || (topic === "basics" && /^\s*\|/.test(line)) ? "languages" : /^status/i.test(label) ? "now" : /^\s*-\s*\**salary/i.test(line) ? "conditions" : topic, line);
+    put(/^languages/i.test(label) || (topic === "basics" && /^\s*\|/.test(line)) ? "languages" : /^contact/i.test(label) ? "contact" : /^status/i.test(label) ? "now" : /^\s*-\s*\**salary/i.test(line) ? "conditions" : topic, line);
   }
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join("\n").trim()]).filter(([, v]) => v));
 }
