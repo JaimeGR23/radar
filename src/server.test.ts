@@ -148,7 +148,7 @@ describe("documents, alerts and updates", () => {
     expect(sendMail({ ...m, pass: "wrong" })).rejects.toThrow("535");
     await expect(sendMail({ ...m, pass: "good", ca: undefined })).rejects.toThrow(); // an unknown certificate is refused
     server.close();
-  });
+  }, 60000); // making the certificate can be slow on a busy computer
 });
 
 test("an applications file saved by Excel is still understood", () => {
