@@ -20,6 +20,7 @@ jobs:
         with: { name: Radar-Windows, path: dist/Radar.exe }
   mac:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -37,8 +38,9 @@ jobs:
       - name: The Intel half runs too
         run: |
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
-          (arch -x86_64 dist/Radar.app/Contents/MacOS/radar-engine --no-open --port 47995 --dir /tmp/intel &) ; sleep 6
-          curl -fs http://127.0.0.1:47995/api/ping; pkill -f radar-engine
+          (arch -x86_64 dist/Radar.app/Contents/MacOS/radar-engine --no-open --port 47995 --dir /tmp/intel > intel.log 2>&1 &)
+          for i in $(seq 1 30); do sleep 2; curl -fs http://127.0.0.1:47995/api/ping && break; done || true
+          cat intel.log; curl -fs http://127.0.0.1:47995/api/ping; pkill -f radar-engine
       - name: A computer without Claude can install it and reach the sign-in
         run: bash test/connect.sh dist/Radar.app/Contents/MacOS/radar-engine
       - uses: actions/upload-artifact@v4

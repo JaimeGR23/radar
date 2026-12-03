@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 APP=dist/Radar.app
 rm -rf "$APP" dist/mac && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist/mac
 for a in arm64 x64; do
-  bun build src/main.ts --compile --minify --target=bun-darwin-$a --outfile dist/mac/engine-$a
+  bun build src/main.ts --compile --minify --target=bun-darwin-$a$([ $a = x64 ] && echo -baseline) --outfile dist/mac/engine-$a
 done
 swiftc -O -target arm64-apple-macos12 mac/main.swift -o dist/mac/app-arm64
 swiftc -O -target x86_64-apple-macos12 mac/main.swift -o dist/mac/app-x64
