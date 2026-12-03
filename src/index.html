@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
 <link rel="icon" href="/icon.ico" sizes="16x16 32x32 48x48 256x256">
+<script id="look">try{ document.documentElement.dataset.look=JSON.parse(localStorage.getItem("radar.look"))||"classic"; }catch{}</script>
 <style>
 /* Layout: GitHub-style app header, repository header with underline nav (sticky), main column + chat side panel (like a Copilot panel). Tokens follow GitHub Primer's light/dark palettes. */
 :root{
@@ -563,6 +564,39 @@ body.own .cost{display:none}
 .connect{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--surface-2);display:flex;flex-direction:column;gap:10px;align-self:stretch}
 .connect b{font-size:15px}.connect .row{gap:8px}.connect.ok{border-color:var(--good);color:var(--good)}
 .connect button.lnk{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:12px;text-align:left}
+
+/* ---------- Glass look (profile page): the bar, the chat and the windows on top are glass; what you read sits on near-solid cards ---------- */
+:root[data-look="glass"]{
+  --bg:#e9eef8; --surface:#ffffff; --surface-2:#f4f7fc; --surface-3:#e6ebf4; --fg:#14181f; --muted:#465060; --faint:#667080; --line:#ccd5e3; --line-soft:#ccd5e3b3; --header:transparent;
+  --accent:#0060cc; --accent-soft:#e0eeff; --btn-primary:#0060cc; --btn-primary-hover:#0053b3; --btn:#ffffff; --btn-hover:#edf2fa; --r:18px; --navh:48px;
+  --glass:rgba(255,255,255,.62); --card:rgba(255,255,255,.86); --edge:rgba(255,255,255,.9); --drop:0 10px 34px rgba(38,62,110,.14); --g1:#a9ccff; --g2:#d9c6ff; --g3:#b5ecdf;
+}
+@media (prefers-color-scheme:dark){:root[data-look="glass"]{
+  --bg:#0b0e15; --surface:#171b24; --surface-2:#1e232e; --surface-3:#2a303d; --fg:#f3f6fb; --muted:#a8b1c0; --faint:#8590a1; --line:#39414f; --line-soft:#39414fb3;
+  --accent:#6cb0ff; --accent-soft:#14294a; --btn-primary:#0a66d6; --btn-primary-hover:#1a73e0; --btn:#252b37; --btn-hover:#303746;
+  --glass:rgba(30,36,48,.62); --card:rgba(23,27,36,.86); --edge:rgba(255,255,255,.16); --drop:0 10px 34px rgba(0,0,0,.45); --g1:#17386e; --g2:#3a2566; --g3:#0f4a47;
+}}
+[data-look="glass"] body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60vw 60vh at 8% 0%,var(--g1),transparent 70%),radial-gradient(55vw 60vh at 95% 12%,var(--g2),transparent 70%),radial-gradient(60vw 55vh at 55% 105%,var(--g3),transparent 70%)}
+[data-look="glass"] :is(.tabs,.chatpanel,dialog.drawer,dialog.dv,.toast){-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--edge),var(--drop)}
+[data-look="glass"] :is(.tabs,.chatpanel){background:var(--glass)}
+[data-look="glass"] .gh-top{border:0}
+[data-look="glass"] .repohead{border:0;background:none;padding:0 12px 8px;pointer-events:none}
+[data-look="glass"] .tabs{pointer-events:auto;border-radius:999px;width:fit-content;max-width:100%;padding-inline:6px;top:8px;position:relative}
+[data-look="glass"] .tab{padding:0 2px}[data-look="glass"] .tab>.tab-in{border-radius:999px;padding:6px 12px}[data-look="glass"] .tab[aria-selected="true"]::after{display:none}
+[data-look="glass"] .tab[aria-selected="true"]>.tab-in{background:var(--surface);box-shadow:0 1px 4px rgba(20,40,80,.18)}
+[data-look="glass"] .chatpanel{border-radius:24px;overflow:clip;top:68px;height:calc(100vh - 140px);margin:8px 12px 12px 0}
+[data-look="glass"] .ch-resize{left:0}[data-look="glass"] .ch-h{background:none}
+[data-look="glass"] :is(.card,.tile,.next,.kpi,.pick,.pf-hero,.pf-sec,.scrape-card,.composer,.note,.box,.lane,.empty-picks,.connect){background:var(--card);border-color:var(--edge);box-shadow:var(--drop)}
+[data-look="glass"] .next{border-left:4px solid var(--accent)}[data-look="glass"] :is(.card>h2,.box-head,.note-h,.composer .bar,.dr-h){background:none}
+[data-look="glass"] :is(.btn,.icon-btn,.chipf,.docbtns a,.seg){border-radius:999px}[data-look="glass"] :is(.pf-hero,.pf-sec,dialog.dv){border-radius:22px}
+[data-look="glass"] :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:12px}[data-look="glass"] .composer textarea{border-radius:0}
+[data-look="glass"] dialog.drawer{background:var(--card);height:calc(100% - 24px);margin:12px 12px 12px auto;max-width:calc(100% - 24px);border-radius:24px;overflow:hidden}
+[data-look="glass"] .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+[data-look="glass"] :is(.msg.user,.me-btn i,.md.today .dn b,.opts button:hover,.opts button[aria-pressed=true]),[data-look="glass"] .ev:not(.k-test,.k-call,.k-followup,.k-deadline,.k-other){background:var(--btn-primary)}
+[data-look="glass"] .tab .Counter:empty{display:none}
+[data-look="glass"] .toast{border-radius:999px;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:1100px){[data-look="glass"] .chatpanel{height:auto;margin:8px 12px}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root[data-look="glass"]{--glass:var(--surface);--card:var(--surface);--edge:var(--line)}}
 </style>
 </head>
 <body>
@@ -1605,11 +1639,11 @@ function editTopic(id){
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),
       state.feat.claude?h("button",{class:"btn",style:"margin-left:auto",onclick:()=>{ closeLayer(); talk(L2(`Pregúntame sobre esto: ${title.toLowerCase()}.`,`Ask me about this: ${title.toLowerCase()}.`)); }},ic("chat"),L2("Que me pregunte Claude","Let Claude ask me")):null));
 }
-function pickPhoto(){
+function pickPhoto(then){
   const inp=h("input",{type:"file",accept:"image/*",style:"display:none"}); document.body.append(inp);
   inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
     try{ const b=await createImageBitmap(f), s=Math.min(b.width,b.height), c=document.createElement("canvas"); c.width=c.height=480; c.getContext("2d").drawImage(b,(b.width-s)/2,Math.max(0,(b.height-s)/3),s,s,0,0,480,480);
-      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)), r=await fetch("/api/photo",{method:"POST",headers:{"x-radar":"1"},body:blob}); if(!r.ok) throw new Error(); await load();
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)), r=await fetch("/api/photo",{method:"POST",headers:{"x-radar":"1"},body:blob}); if(!r.ok) throw new Error(); await load(); then?.();
     }catch(e){ toast(L2("Esa foto no se ha podido usar. Prueba con una JPG o PNG.","That picture could not be used. Try a JPG or PNG.")); } });
   inp.click();
 }
@@ -1631,7 +1665,7 @@ function renderProfile(){
   const langs=()=>h("div",{class:"pf-langs"},...rowsOf("languages").map(([a,b])=>{ const n=level(b||a); return h("div",{},h("div",{},h("b",{text:a}),b?h("span",{class:"muted",text:b}):null),n?h("div",{class:"pf-lv","aria-hidden":"true"},...[1,2,3,4,5].map(i=>h("i",{class:i<=n?"on":""}))):null); }));
   const basics=rowsOf("basics").map(kvRow), now=rowsOf("now").map(kvRow), place=(basics.find(([k])=>/vive|ciudad|localidad|residen|ubicaci|lugar|pueblo|town|city|live|location/i.test(k))||basics[0]||[])[1], work=rowsOf("experience"), job=work.find(r=>r[1]&&now.some(n=>n[1]?.includes(r[1])))||work[0], mail=rowsOf("contact").map(kvRow).map(r=>r[1]);
   const initials=(P.name||"?").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
-  const photo=h("button",{class:"pf-photo",title:L2("Cambiar la foto","Change the picture"),"aria-label":L2("Cambiar la foto","Change the picture"),onclick:pickPhoto},state.photo?h("img",{src:"/api/photo?"+state.photo,alt:""}):h("span",{text:initials}),h("i",{},ic("cam")));
+  const photo=h("button",{class:"pf-photo",title:L2("Cambiar la foto","Change the picture"),"aria-label":L2("Cambiar la foto","Change the picture"),onclick:()=>pickPhoto()},state.photo?h("img",{src:"/api/photo?"+state.photo,alt:""}):h("span",{text:initials}),h("i",{},ic("cam")));
   const bit=(i,t)=>t?h("span",{},ic(i),h("span",{text:t})):null;
   box.replaceChildren(h("header",{class:"pf-hero"},h("div",{class:"pf-band","aria-hidden":"true"}),h("div",{class:"pf-id"},photo,
       h("div",{class:"pf-who"},h("h1",{text:P.name||L2("Tu perfil","Your profile")}),job?h("div",{class:"pf-job",text:[job[0],job[1]].filter(Boolean).join(" · ")}):null,h("div",{class:"pf-bits"},bit("pin",place),bit("clock",now[0]?.[1]),bit("mail",mail.find(x=>x?.includes("@"))||mail[0]))),
@@ -1648,11 +1682,22 @@ function renderProfile(){
       has("about")?sec("about",L2("Algo más","Anything else"),list("about")):null),
     h("aside",{},has("skills")?sec("skills",U.skills[0],chips(rowsOf("skills",1).map(r=>r[0]))):null,has("languages")?sec("languages",U.languages[0],langs()):null,
       ...["conditions","now","basics","contact"].filter(has).map(id=>sec(id,U[id][0],facts(id))),
+      photoCard(),lookCard(),
       h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:"Radar"})),h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:openAlerts},L2("Avisos de ofertas nuevas","Alerts for new postings")),
         state.feat.ownProfile&&state.feat.claude?h("button",{class:"lnk",onclick:openImport},L2("Traer datos de ai-job-search","Bring data from ai-job-search")):null,
         state.oldFiles?h("button",{class:"lnk",onclick:()=>{ if(confirm(L2(`Se borrarán ${state.oldFiles} documentos de candidaturas que ya te rechazaron. Las candidaturas se quedan. ¿Los borro?`,`${state.oldFiles} documents of applications that were already rejected will be deleted. The applications stay. Delete them?`))) write(()=>api("/api/tidy",{method:"POST",body:"{}"}),T("deleted")); }},L2(`Borrar ${state.oldFiles} documentos de rechazadas`,`Delete ${state.oldFiles} documents of rejected ones`)):null,updateLine())))),
     privacyCard());
 }
+function photoCard(){
+  const c=h("input",{type:"checkbox",id:"cv-photo"}), save=v=>write(()=>api("/api/settings",posts({cvPhoto:v})),T("saved")); c.checked=!!state.settings.cvPhoto;
+  c.onchange=()=>{ if(c.checked&&!state.photo){ c.checked=false; pickPhoto(()=>save(true)); } else save(c.checked); };
+  return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Foto en los CV","Picture on CVs")})),h("label",{class:"dv-chk",for:"cv-photo"},c,L2("Poner mi foto en los CV","Put my picture on my CVs")),
+    h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Vale para los CV nuevos. En España ayuda en hostelería, tiendas y trato con clientes. En informática, Reino Unido o Estados Unidos, mejor sin foto. En cada CV verás qué aconseja Claude y podrás cambiarlo.","Applies to new CVs. In Spain it helps in hospitality, shops and work with customers. In software, the UK or the US, better without. Each CV shows what Claude advises, and you can change it there.")}));
+}
+const setLook=v=>{ lsSet("radar.look",v); document.documentElement.dataset.look=v; };
+function lookCard(){ const now=document.documentElement.dataset.look||"classic";
+  return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Aspecto","Look")})),h("div",{class:"chips",role:"group","aria-label":L2("Aspecto","Look")},...[["classic",L2("Clásico","Classic")],["glass",L2("Cristal","Glass")]].map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(k===now),onclick:e=>{ setLook(k); for(const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed",String(b===e.currentTarget)); }},t))),
+    h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Claro u oscuro, según tu ordenador.","Light or dark, as your computer is set.")})); }
 function updateLine(){ const u=state.app?.update||{}, t={checking:L2("buscando una versión nueva","looking for a new version"),downloading:L2("descargando la versión nueva","downloading the new version"),ready:L2("la versión nueva se usará al volver a abrir Radar","the new version starts when you open Radar again"),latest:L2("es la última","it is the latest"),error:L2("no se ha podido actualizar","it could not update")}[u.state];
   return h("div",{class:"muted pf-small",text:`${L2("Versión","Version")} ${state.app?.version||""}${t?": "+t:""}`}); }
 
@@ -1679,7 +1724,7 @@ async function openDocs(j,app){
   const contact=h("input",{type:"text",placeholder:L2("Teléfono, correo, ciudad","Phone, email, town")}); contact.value=D.contact||"";
   const make=async change=>{
     if(!D.doc?.cv&&contact.value.trim()&&contact.value.trim()!==D.contact) await api("/api/profile",posts({facts:{contact:contact.value.split(/\s*[·,;]\s*/).filter(Boolean).join("\n")}})).catch(()=>{});
-    const p=saving.then(()=>api("/api/doc/make",posts({...who,...(change?{change}:{})}))); making.set(key,p); bad=""; draw();
+    const p=saving.then(()=>api("/api/doc/make",posts({...who,lang:LANG,...(change?{change}:{})}))); making.set(key,p); bad=""; draw();
     try{ await p; if(!box.isConnected) toast(L2(`Ya tienes el CV y la carta para ${who.company||who.title}`,`Your CV and letter for ${who.company||who.title} are ready`)); }catch(e){ bad=L2("No ha salido bien. Prueba otra vez. ","It did not work. Try again. ")+e.message; toast(bad); } making.delete(key); await load();
     if(box.isConnected){ D=await api("/api/doc",posts(who)); if(!bad&&!["cv","letter","message"].includes(tab)) tab="cv"; draw(); } };
   const edit=(path,value)=>{ saving=saving.then(()=>api("/api/doc/text",posts({...who,path,value}))).then(r=>{ D={...D,...r}; },e=>toast(e.message)); return saving; };
@@ -1694,7 +1739,8 @@ async function openDocs(j,app){
     const mine=["cv","letter","message"].includes(tab);
     if(busy&&(mine||tab==="new")) page.append(wait());
     else if(tab==="cvpdf"||tab==="coverpdf"){ const path=tab==="cvpdf"?app.cvPdf:app.coverPdf; pdf({path,company:who.company}); pdfInto(page,path); }
-    else if(tab==="cv"){ if(state.photo){ const c=h("input",{type:"checkbox"}); c.checked=!!doc.photo; c.onchange=async()=>{ D={...D,...await api("/api/doc/text",posts({...who,photo:c.checked}))}; draw(); }; right.append(h("label",{class:"dv-chk"},c,L2("Con foto","With picture"))); } pdf({...who,kind:"cv"}); page.append(paper("cv")); }
+    else if(tab==="cv"){ const c=h("input",{type:"checkbox"}), set=photo=>api("/api/doc/text",posts({...who,photo})).then(r=>{ D={...D,...r}; draw(); },e=>{ toast(e.message); draw(); }); c.checked=!!(doc.photo&&state.photo);
+      c.onchange=()=>{ if(c.checked&&!state.photo){ c.checked=false; pickPhoto(()=>set(true)); } else set(c.checked); }; right.append(h("label",{class:"dv-chk"},c,L2("Con foto","With picture"))); pdf({...who,kind:"cv"}); page.append(paper("cv")); }
     else if(tab==="letter"){ copy(()=>D.letter); pdf({...who,kind:"letter"}); page.append(paper("letter")); }
     else if(tab==="message"){ const ta=h("textarea",{class:"dv-msg",rows:12,"aria-label":L2("Mensaje","Message")}); ta.value=doc.message||""; ta.onchange=()=>edit("message",ta.value); copy(()=>ta.value); page.append(ta); }
     else if(tab==="posting") page.append(h("div",{class:"dv-text",text:doc.posting}));
@@ -1702,7 +1748,8 @@ async function openDocs(j,app){
       ...(state.feat.claude?[h("label",{class:"field"},h("span",{class:"label",text:L2("Tus datos de contacto, para el CV","Your contact details, for the CV")}),contact),h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>make()},L2("Crear CV y carta","Make CV and letter")),
         state.feat.apply&&who.url?h("button",{class:"btn",title:T("redoTip"),onclick:()=>{ closeLayer(); workTask(`/apply ${who.url}`,`${T("pkPrep")} · ${who.title} (${who.company})`,app?.cvPdf?{redo:true}:undefined); }},L2("Con tu plantilla de ai-job-search","With your ai-job-search template")):null)]:[connectCard()])));
     const ask=h("input",{type:"text",placeholder:L2("Pide un cambio: «más corta», «menciona mi carnet»…","Ask for a change: “shorter”, “mention my driving licence”…"),"aria-label":L2("Pedir un cambio","Ask for a change")}), go=()=>{ if(ask.value.trim()) make(ask.value.trim()); }; ask.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing) go(); });
-    box.replaceChildren(...[bar,bad?h("div",{class:"dv-bad",role:"alert",text:bad}):null,mine&&!busy?h("div",{class:"muted dv-tip",text:L2("Pulsa cualquier texto para cambiarlo.","Click any text to change it.")}):null,page,mine&&!busy&&state.feat.claude?h("div",{class:"dv-ask"},ask,h("button",{class:"btn",onclick:go},L2("Cambiar","Change"))):null].filter(Boolean));
+    box.replaceChildren(...[bar,bad?h("div",{class:"dv-bad",role:"alert",text:bad}):null,mine&&!busy?h("div",{class:"muted dv-tip",text:L2("Pulsa cualquier texto para cambiarlo.","Click any text to change it.")}):null,
+      tab==="cv"&&!busy&&doc.photoAdvice?h("div",{class:"muted dv-tip"},h("b",{text:doc.photoAdvice.use?L2("Claude aconseja poner foto aquí. ","Claude advises a picture here. "):L2("Claude aconseja no poner foto aquí. ","Claude advises no picture here. ")}),doc.photoAdvice.why):null,page,mine&&!busy&&state.feat.claude?h("div",{class:"dv-ask"},ask,h("button",{class:"btn",onclick:go},L2("Cambiar","Change"))):null].filter(Boolean));
   };
   if(making.has(key)) making.get(key).then(async()=>{ await new Promise(ok=>setTimeout(ok)); if(box.isConnected){ D=await api("/api/doc",posts(who)); tab="cv"; draw(); } },()=>{});
   draw();
