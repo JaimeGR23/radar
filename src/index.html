@@ -165,7 +165,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.5}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--btn)}
 .seg button{border:0;background:transparent;padding:0 12px;height:30px;color:var(--fg);font-size:14px;font-weight:500}
 .seg button + button{border-left:1px solid var(--line)}
-.seg button[aria-pressed="true"]{background:var(--surface-3);font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .page-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .page-title h2{font-size:20px;font-weight:600}
 
@@ -592,7 +592,6 @@ body.own .cost{display:none}
 [data-look="glass"] :is(.btn,.icon-btn,.chipf,.docbtns a,.seg){border-radius:999px}[data-look="glass"] :is(.pf-hero,.pf-sec,dialog.dv){border-radius:22px}
 [data-look="glass"] :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:12px}[data-look="glass"] .composer textarea{border-radius:0}
 [data-look="glass"] dialog.drawer{background:color-mix(in srgb,var(--surface) 96%,transparent);height:calc(100% - 24px);margin:12px 12px 12px auto;max-width:calc(100% - 24px);border-radius:24px;overflow:hidden}
-[data-look="glass"] .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 [data-look="glass"] :is(.msg.user,.me-btn i,.md.today .dn b,.opts button:hover,.opts button[aria-pressed=true]),[data-look="glass"] .ev:not(.k-test,.k-call,.k-followup,.k-deadline,.k-other){background:var(--btn-primary)}
 .tab .Counter:empty{display:none}
 [data-look="glass"] .toast{border-radius:999px;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -1068,7 +1067,7 @@ function renderAll(){
   if(state.lastMain==="notes") renderNotes();
   if(state.lastMain==="profile") renderProfile();
   const cn=$("#cnt-notes"); if(cn) cn.textContent=state.notes.length?String(state.notes.length):"";
-  const cj=$("#cnt-jobs"); if(cj) cj.textContent=state.jobsLoaded?String(state.jobs.filter(j=>!pastApp(j)&&j.status==="ranked"&&j.rank_verdict==="interesting").length||""):"";
+  const cj=$("#cnt-jobs"); if(cj) cj.textContent=state.jobsLoaded?String(openJobs().filter(isTop).length||""):"";
   const ca=$("#cnt-apps"); if(ca) ca.textContent=state.loaded?String([...state.apps.values()].filter(a=>OPEN_ST.includes(a.status)).length):"";
   const ce=$("#cnt-events"); if(ce) ce.textContent=state.loaded?String(upcoming().filter(e=>!e.virtual&&e.kind!=="followup").length||""):"";
   const ow=$("#rh-owner"); if(ow){ const n=(state.search?.name||state.profile?.name||"").split(" ")[0]; ow.replaceChildren(h("i",{text:(n[0]||"?").toUpperCase()}),n||L2("Tu perfil","Your profile")); ow.title=L2("Tu perfil","Your profile"); }
@@ -1464,8 +1463,8 @@ function jobRow(j,{search=false}={}){
   const acts=h("div",{class:"jacts"},
     h("button",{class:"btn ai",onclick:()=>evaluateJob(j)},T("evaluate")),
     search&&!j.seenStatus?h("button",{class:"btn",onclick:async()=>{ await ensureSaved(j); toast(T("saved")); renderJobs(); }},T("saveJob")):null,
-    st&&st!=="applied"?h("button",{class:"btn",title:fit==="high"?T("unstar"):T("star"),onclick:async()=>{ await jobUpdate({key,fit:fit==="high"?"medium":"high",status:"new"}); if(search){ j.seenFit=fit==="high"?"medium":"high"; j.seenStatus="new"; } renderJobs(); }},fit==="high"?"★":"☆"):null,
-    st==="new"?h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key,status:"skipped"}); if(search) j.seenStatus="skipped"; renderJobs(); }},T("skip")):null,
+    st&&st!=="applied"?h("button",{class:"btn",title:fit==="high"?T("unstar"):T("star"),"aria-label":fit==="high"?T("unstar"):T("star"),onclick:async()=>{ await jobUpdate({key,fit:fit==="high"?"medium":"high",status:"new"}); if(search){ j.seenFit=fit==="high"?"medium":"high"; j.seenStatus="new"; } renderJobs(); }},fit==="high"?"★":"☆"):null,
+    st==="new"||st==="ranked"?h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key,status:"skipped"}); if(search) j.seenStatus="skipped"; renderJobs(); }},T("skip")):null,
     st==="skipped"?h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key,status:"new"}); if(search) j.seenStatus="new"; renderJobs(); }},T("restore")):null,
     ...prepActions(j),
     h("button",{class:"btn work-fill",onclick:()=>fillFlow(j)},T("pkFill")));
@@ -1894,11 +1893,14 @@ function maybeRow(j){
       h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key:j.key,fit:"high",status:"new"}); }},T("star")),
       h("button",{class:"btn",onclick:()=>dismiss(j)},T("skip"))));
 }
+const openJobs=()=>state.jobs.filter(j=>!pastApp(j)&&!["skipped","applied","expired"].includes(j.status));
+/** Judged interesting by Claude, or shortlisted by the person, who has the last word. */
+const isTop=j=>j.fit==="high"&&(!!j.rank_verdict||j.status!=="ranked");
 function renderPicks(){
   const el=$("#picks"); if(!el) return; el.replaceChildren();
-  const open=state.jobs.filter(j=>!pastApp(j)&&j.status!=="skipped"&&j.status!=="applied"&&j.status!=="expired");
-  const inter=open.filter(j=>j.rank_verdict==="interesting"||(j.status!=="ranked"&&j.fit==="high"&&j.rank_verdict!=="maybe")).sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
-  const maybe=open.filter(j=>j.rank_verdict==="maybe").sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
+  const open=openJobs();
+  const inter=open.filter(isTop).sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
+  const maybe=open.filter(j=>j.rank_verdict&&!isTop(j)).sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
   const info=state.jobsInfo; $("#jobs-sum").textContent=LANG==="es"?`${inter.length} interesantes · ${maybe.length} para mirar con calma · ${info?.total??"?"} vistas en total`:`${inter.length} really worth it · ${maybe.length} to look at calmly · ${info?.total??"?"} seen in total`;
   if(!state.feat?.claude){ const list=rankedJobs("new"); $("#jobs-sum").textContent=T("jobsSum",list.length,info?.total??0);
     el.append(h("div",{class:"box",style:"margin-top:16px"},...(list.length?list.slice(0,150).map(x=>jobRow(x)):[h("div",{class:"empty",style:"padding:16px",text:T("noJobs")})]))); return; }

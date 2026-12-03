@@ -464,7 +464,7 @@ function listJobs(days: number) {
 function updateJob(body: any) {
   const doc = readSeen(); const key = String(body.key ?? ""); const v = doc.seen[key];
   if (!v) throw new HttpError(404, "Posting not found");
-  if (body.status !== undefined) { if (!JOB_STATUSES.includes(body.status)) throw new HttpError(400, "Unknown status"); v.status = body.status; }
+  if (body.status !== undefined) { if (!JOB_STATUSES.includes(body.status)) throw new HttpError(400, "Unknown status"); v.status = body.status === "new" && v.rank_verdict ? "ranked" : body.status; } // back on the list, and Claude has already judged it
   if (body.fit !== undefined) { if (!JOB_FITS.includes(body.fit)) throw new HttpError(400, "Unknown fit"); v.fit = body.fit; }
   if (body.note !== undefined) v.radar_note = String(body.note).slice(0, 500);
   writeSeen(doc);
