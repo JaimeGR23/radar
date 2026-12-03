@@ -3,6 +3,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { busy, checkClaude, locateMissing, openPages, startServer } from "./server";
+import { COMPILED } from "./root";
+import { sharpIcon } from "./winicon";
 
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; };
 
@@ -53,6 +55,7 @@ export async function launch(root: string) {
   let idle = 0; const started = Date.now();
   setInterval(() => {
     const windowOpen = !!windowProc && windowProc.exitCode === null;
+    if (windowOpen && COMPILED && process.platform === "win32") sharpIcon(windowProc!.pid);
     idle = openPages() || busy() || windowOpen || Date.now() - started < 60000 ? 0 : idle + 1;
     if (idle >= 5) process.exit(0);
   }, 2000);
