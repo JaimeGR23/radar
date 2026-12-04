@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
-import { busy, checkClaude, comparePostings, keepSchedule, locateMissing, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { busy, checkClaude, comparePostings, translateJobs, keepSchedule, locateMissing, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
 import { runReminders, watchReminders } from "./reminders";
 import { checkUpdate } from "./update";
 import { COMPILED } from "./root";
@@ -52,7 +52,7 @@ export async function launch(root: string) {
   else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
   if (open) openWindow(`http://127.0.0.1:${server.port}/`);
   else { console.log(`Radar: http://127.0.0.1:${server.port}/`); if (!check && !process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
-  setTimeout(() => locateMissing().then(() => comparePostings()).catch(() => {}), 4000);
+  setTimeout(() => locateMissing().then(() => comparePostings()).then(() => translateJobs()).catch(() => {}), 4000);
 
   // Quit once the window is closed. A search already running is allowed to finish.
   let idle = 0; const started = Date.now();

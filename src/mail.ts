@@ -115,8 +115,8 @@ export async function removeMailbox(email: string) { await Bun.secrets.delete({ 
 
 /* ---- looking for news ---- */
 type Kind = "received" | "rejected" | "interview" | "test" | "offer" | "info";
-/** What is kept about an email: where it is and what it meant. Its words stay in the mailbox. "own" is what the person said about it themselves: true = still to do, false = done. Nobody else changes that. */
-export type Item = { id: string; box: string; uid: number; validity: number; thread: string; at: string; kind: Kind; reply: boolean; appKey: string | null; seen?: boolean; done?: boolean; own?: boolean; was?: string; to?: string; ev?: { id: string; before: any | null } };
+/** What is kept about an email: where it is and what it meant. Its words stay in the mailbox. "own" is what the person said about it themselves: true = still to do, false = done. Only their own answer, sent after "ownAt", closes it. */
+export type Item = { id: string; box: string; uid: number; validity: number; thread: string; at: string; kind: Kind; reply: boolean; appKey: string | null; seen?: boolean; done?: boolean; own?: boolean; ownAt?: string; was?: string; to?: string; ev?: { id: string; before: any | null } };
 type Live = { from: string; subject: string; say?: string; company?: string; role?: string };
 const FILE = () => join(DATA_DIR, "mail.json"), items = (): Item[] => readJson<{ items: Item[] }>(FILE(), { items: [] }).items ?? [];
 const save = (all: Item[]) => writeJson(FILE(), { items: all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3000) });
@@ -167,7 +167,7 @@ function settle() {
     return Date.now() - Date.parse(x.at) > 30 * 864e5 || !!row && CLOSED.includes(normStatus(row.status || "")) || (x.kind === "interview" || x.kind === "test") && !!x.appKey && events.some(e => e.appKey === x.appKey && e.status !== "cancelled" && !!e.start && e.start > x.at)
       || !!sentTo.get(x.box)?.some(y => y.at > x.at && y.thread === x.thread);
   };
-  const ids = all.filter(x => x.reply && !x.done && !x.own && over(x)).map(x => x.id); if (ids.length) markMail({ ids, done: true });
+  const ids = all.filter(x => x.reply && !x.done && (x.own ? !!sentTo.get(x.box)?.some(y => y.at > (x.ownAt ?? "") && y.thread === x.thread) : over(x))).map(x => x.id); if (ids.length) markMail({ ids, done: true });
 }
 const sentTo = new Map<string, Sent[]>(); // their latest emails, only while Radar is open
 /** What they wrote to the same people in other conversations: it may have answered this one. */
@@ -283,7 +283,7 @@ export async function loadMail() {
   settle(); readTalks(groups().filter(g => g.some(x => x.reply && !x.done)).slice(0, 12)).catch(() => {}); // so that they open at once
 }
 export function markMail(b: any) {
-  const ids = new Set(Array.isArray(b.ids) ? b.ids.map(String) : []), p: Partial<Item> = { ...(typeof b.seen === "boolean" ? { seen: b.seen } : {}), ...(typeof b.done === "boolean" ? { done: b.done } : {}), ...(typeof b.reply === "boolean" ? { reply: b.reply } : {}), ...(typeof b.own === "boolean" ? { own: b.own } : b.own === null ? { own: undefined } : {}) };
+  const ids = new Set(Array.isArray(b.ids) ? b.ids.map(String) : []), p: Partial<Item> = { ...(typeof b.seen === "boolean" ? { seen: b.seen } : {}), ...(typeof b.done === "boolean" ? { done: b.done } : {}), ...(typeof b.reply === "boolean" ? { reply: b.reply } : {}), ...(typeof b.own === "boolean" ? { own: b.own, ownAt: b.own ? new Date().toISOString() : undefined } : b.own === null ? { own: undefined, ownAt: undefined } : {}) };
   save(items().map(x => b.all || ids.has(x.id) ? { ...x, ...p } : x));
 }
 /** Takes back what an email changed. */
