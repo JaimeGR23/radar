@@ -629,6 +629,7 @@ dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt
 [data-look="glass"] .toast{border-radius:999px}
 @media (max-width:1100px){[data-look="glass"] .chatpanel{height:auto;margin:8px 12px}}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root[data-look="glass"]{--surface:var(--solid);--glass:var(--solid);--card:var(--solid);--window:var(--solid);--btn:var(--solid);--edge:var(--line)}:root[data-look="glass"] .tabs{backdrop-filter:none!important}}
+.help-row{display:grid;grid-template-columns:120px 1fr;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line-soft);background:none;color:inherit;padding:10px 4px;cursor:pointer}.help-row:hover{background:var(--surface-3)}.help-row span{color:var(--muted)}
 .ch-use{display:flex;gap:16px;padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.ch-use>div{flex:1;min-width:0}.ch-use b{color:var(--fg);font-weight:600}.ch-use i{display:block;height:4px;border-radius:9px;margin-top:5px;background:linear-gradient(90deg,var(--c) var(--left),var(--surface-3) 0)}
 </style>
 </head>
@@ -641,6 +642,7 @@ dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt
     </div>
     <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text"></span><button class="ver" id="ver"></button>
       <button class="icon-btn" id="notify" aria-pressed="false" title="Reminders"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z"/></svg></button>
+      <button class="icon-btn" id="help">?</button>
       <button class="icon-btn" id="lang" title="Language" aria-label="Language"></button></div>
   </div>
 </header>
@@ -946,7 +948,7 @@ function applyI18n(){
   $("#q").placeholder=T("searchPh"); $("#jq").placeholder=LANG==="es"?"Filtrar ofertas…":"Filter postings…"; $("#ch-input").placeholder=LANG==="es"?"Escribe a Claude…":"Write to Claude…";
   $("#sort").replaceChildren(...[["date","sortDate"],["fit","sortFit"],["company","sortCo"]].map(([v,k])=>h("option",{value:v,selected:state.sort===v},T(k))));
   $("#lang").textContent=LANG.toUpperCase();
-  document.title=T("appName"); $("#lang").title=L2("Cambiar a inglés","Switch to Spanish");
+  document.title=T("appName"); $("#lang").title=L2("Cambiar a inglés","Switch to Spanish"); $("#help").title=$("#help").ariaLabel=L2("Ayuda: qué hace cada cosa","Help: what everything does");
   const hn=$("#hints"); if(hn){ hn.innerHTML=T("hints").map(x=>`<span>${x.replace(/<b>/g,'<span class="kbd">').replace(/<\/b>/g,"</span>")}</span>`).join(""); }
 }
 function relFmt(ms,fut,past){
@@ -1083,6 +1085,7 @@ async function load(){
     const newTz=state.settings.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"; if(newTz!==TZ){ TZ=newTz; state.finder=null; }
     const wantLang=lsGet("radar.lang",null)||state.settings.language||((navigator.language||"en").toLowerCase().startsWith("es")?"es":"en");
     if(wantLang!==LANG){ LANG=wantLang; applyI18n(); renderChat(); }
+    if(!state.settings.language&&!state.toldLang){ state.toldLang=true; api("/api/settings",posts({language:LANG})).catch(()=>{}); } // so that Claude writes in the language of the window
     const ai=state.feat.connect?.state; if(ai!==state.aiWas){ const now=state.aiWas&&ai==="ready"; state.aiWas=ai; document.querySelectorAll(".connect").forEach(fillConnect); if(!chat.busy) renderChat(); if(now) loadScrape(); }
     state.loaded=true; updateSync(); await loadJobs(); renderAll(); if(state.feat.setup&&!state.asked){ state.asked=true; setView("profile"); }
   }catch(e){ setSync("err",T("syncOff")); }
@@ -1618,7 +1621,7 @@ function openScrapeCfg(){
   const c=state.scrape?.config||{sources:{}}, S=c.sources||{};
   const q=h("textarea",{id:"cfg-q",rows:10}); q.value=(S.linkedin?.queries||S.freehire?.queries||[]).join("\n");
   const l=h("textarea",{id:"cfg-l",rows:3}); l.value=(S.linkedin?.locations||[]).join("\n");
-  const portals=["linkedin","freehire","company-boards","workwithindies","tecnoempleo","eures"];
+  const games=/\bgam(e|es|ing)\b|videojuego|gameplay/i.test(q.value), portals=["linkedin","freehire","company-boards","workwithindies","tecnoempleo","eures"].filter(k=>!["company-boards","workwithindies"].includes(k)||games||S[k]?.runs||S[k]&&S[k].enabled!==false);
   const boxes=portals.map(k=>{ const cb=h("input",{type:"checkbox",id:"cfg-"+k}); cb.checked=S[k]?S[k].enabled!==false:false; return [k,cb]; });
   const inc=h("input",{type:"text",id:"cfg-inc",value:c.include||"",placeholder:"…"});
   const exc=h("input",{type:"text",id:"cfg-exc",value:c.exclude||"",placeholder:"senior, becario, …"});
@@ -1891,6 +1894,26 @@ function openMailboxes(){
       h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte. En Gmail se crea en ","This is not your normal password: it is a separate key. For Gmail, create it at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(" (pide tener la verificación en dos pasos). Se guarda en el almacén de contraseñas de tu ordenador. Si ya la pusiste para los avisos, déjalo vacío."," (it needs 2-step verification). It is kept in your computer's password store. If you already gave it for the alerts, leave this empty.")),
       h("details",{class:"adv"},h("summary",{text:L2("Otro servidor","Another server")}),f(L2("Servidor IMAP, si no es Gmail, Yahoo ni iCloud","IMAP server, if it is not Gmail, Yahoo or iCloud"),host)),msg,h("div",{class:"row"},go)));
 }
+/* ---- help: what each screen and button does ---- */
+const SCREENS=()=>[["overview",L2("Lo primero que mirar: tu próxima cita, lo que tienes pendiente y las mejores ofertas nuevas.","The first thing to look at: your next appointment, what is pending and the best new postings.")],
+  ["calendar",L2("Tus entrevistas y fechas límite. También busca huecos libres para proponer a una empresa.","Your interviews and deadlines. It also finds free times to offer a company.")],
+  ["apps",L2("Los trabajos a los que te has apuntado y en qué punto está cada uno.","The jobs you applied for and where each one stands.")],
+  ["mail",L2("Las respuestas de las empresas. Arriba, lo que necesita algo de ti; debajo, el historial.","What companies answer. On top, what needs something from you; below, the history.")],
+  ["jobs",L2("Busca ofertas nuevas. Claude las lee y las ordena según tu perfil.","Looks for new postings. Claude reads them and sorts them by your profile.")],
+  ["prep",L2("Practica entrevistas con Claude y guarda lo que te conviene repasar.","Practise interviews with Claude and keep what you should review.")],
+  ["notes",L2("Apunta lo que quieras recordar de cada proceso.","Write down what you want to remember about each process.")],
+  ["insights",L2("Cuántas candidaturas envías y cuántas responden.","How many applications you send and how many get an answer.")]];
+/** A button by its id or its text, and what it does. */
+const TIPS=()=>({"#sc-btn":L2("Mira en los portales si hay ofertas nuevas desde la última vez","Checks the job sites for postings since last time"),"#sc-cfg":L2("Elige los puestos, los lugares y los portales de la búsqueda","Choose the jobs, places and job sites of the search"),"#sc-al":L2("Te avisa cuando salga una oferta que encaje contigo","Tells you when a posting that suits you comes out"),"#jm-top":L2("Las ofertas que merecen la pena ahora","The postings worth a look now"),"#jm-search":L2("Todas las ofertas encontradas, también las descartadas","Every posting found, also the dismissed ones"),
+  "#ml-boxes":L2("Conecta o desconecta los correos que Radar revisa","Connect or disconnect the mailboxes Radar checks"),"#ml-check":L2("Busca respuestas de empresas y pone al día tus candidaturas","Looks for answers from companies and updates your applications"),"#new-app":L2("Añade a mano un trabajo al que te has apuntado","Add a job you applied for by hand"),"#mode-board":L2("En columnas, según el estado","In columns, by status"),"#mode-table":L2("En una lista","In a list"),"#cal-add":L2("Añade una entrevista, una llamada o una fecha límite","Add an interview, a call or a deadline"),"#f-run":L2("Busca huecos libres de esa duración","Finds free times of that length"),"#f-copy":L2("Copia los huecos para pegarlos en un correo","Copies the free times to paste in an email"),"#f-avail":L2("Las horas en las que puedes hacer entrevistas","The hours when you can do interviews"),"#ch-new":L2("Empieza otra conversación con Claude","Starts another conversation with Claude"),
+  [L2("CV y carta","CV and letter")]:L2("Claude prepara un CV, una carta y un mensaje para esta oferta","Claude prepares a CV, a letter and a message for this posting"),[L2("¿Cuánto pagan?","What does it pay?")]:L2("Claude calcula el sueldo probable","Claude estimates the likely pay"),[L2("Marcar como aplicado","Mark as applied")]:L2("Ya te has apuntado: la pasa a tus candidaturas","You have applied: moves it to your applications"),[L2("Preguntar a Claude","Ask Claude")]:L2("Habla de esto con Claude en el chat","Talk about this with Claude in the chat"),[L2("Descartar","Dismiss")]:L2("La quita de la lista","Takes it off the list"),[L2("Destacar","Shortlist")]:L2("La sube con las que más merecen la pena","Moves it up with the ones most worth a look"),
+  [L2("Descartar todo","Dismiss all")]:L2("Deja la lista vacía. Todo sigue en el historial.","Empties the list. Everything stays in the history."),[L2("Resumir novedades","Sum up the news")]:L2("Claude vuelve a mirar qué es importante","Claude looks again at what matters"),[L2("Responder","Answer")]:L2("Claude te pregunta lo necesario y escribe un borrador. Lo envías tú.","Claude asks what it needs and writes a draft. You send it."),
+  [T("draftFollow")]:L2("Claude escribe un mensaje para preguntar cómo va","Claude writes a message to ask how it is going"),[L2("Hacer un simulacro","Do a practice interview")]:L2("Practica la entrevista con Claude","Practise the interview with Claude"),[L2("Completar con Claude","Complete it with Claude")]:L2("Claude te hace preguntas para conocerte mejor","Claude asks you questions to know you better"),[L2("Leer un CV","Read a CV")]:L2("Rellena tu perfil a partir de tu CV","Fills in your profile from your CV")});
+document.addEventListener("pointerover",e=>{ const b=e.target.closest?.("button"); if(!b||b.title&&!b.dataset.tip) return; const t=b.dataset.view?SCREENS().find(x=>x[0]===b.dataset.view)?.[1]:(T=>T["#"+b.id]||T[b.textContent.trim()])(TIPS()); if(t){ b.title=t; b.dataset.tip="1"; } });
+function openHelp(){ const tab=v=>document.querySelector(`.tab[data-view="${v}"] [data-i18n]`)?.textContent||v, sec=(t,...c)=>h("section",{},h("h3",{style:"margin:0 0 8px",text:t}),...c);
+  drawer(L2("Ayuda","Help"),"",sec(L2("Para empezar","To start"),h("ol",{style:"margin:0;padding-left:20px;line-height:1.7"},...[L2("Conecta Claude con tu cuenta.","Connect Claude with your account."),L2("Cuéntale quién eres: pulsa tu nombre, arriba a la izquierda.","Say who you are: press your name, top left."),L2("En Ofertas, pulsa Buscar ofertas nuevas.","In Postings, press Search new postings.")].map(t=>h("li",{text:t})))),
+    sec(L2("Las pantallas","The screens"),...SCREENS().map(([v,t])=>h("button",{class:"help-row",onclick:()=>{ closeLayer(); setView(v); }},h("b",{text:tab(v)}),h("span",{text:t})))),
+    h("p",{class:"muted",style:"margin:0",text:L2("Deja el ratón quieto sobre un botón para ver qué hace. Y si tienes una duda, pregúntasela a Claude en el chat.","Rest the mouse on a button to see what it does. And if you have a question, ask Claude in the chat.")})); }
 /* ---- email: what matters first, the rest in the history ---- */
 const ml={q:"",f:"all",max:30,sel:null,talk:null,err:"",replies:new Map(),asked:false,timer:null,busy:false};
 const MK=()=>({received:[L2("Recibida","Received"),"--s-applied"],rejected:[L2("Rechazo","Rejection"),"--s-rejected"],interview:[L2("Entrevista","Interview"),"--s-interview"],test:[L2("Prueba","Test"),"--s-interview"],offer:[L2("Oferta","Offer"),"--s-offer"],info:[L2("Mensaje","Message"),"--faint"]});
@@ -1908,12 +1931,17 @@ const topMail=()=>mailGroups().filter(g=>g.top).sort((a,b)=>!!b.wait-!!a.wait||a
 const mailDate=at=>{ const d=new Date(at); return ymd(d)===todayYmd()?hm(d):fmtShort(d); };
 const setMail=(ids,p)=>write(()=>api("/api/mail/mark",posts({ids,...p})));
 /** Nothing is deleted: it goes to the history, and comes back if they write again. */
-async function dropMail(gs){ const ids=gs.flatMap(g=>g.items.filter(i=>!i.seen||waits(i)).map(i=>i.id)), open=gs.flatMap(g=>g.items.filter(waits).map(i=>i.id));
-  if(await setMail(ids,{done:true,seen:true})) toast(L2("Descartado. Sigue en el historial.","Dismissed. It is still in the history."),async()=>{ await setMail(ids,{seen:false}); if(open.length) await setMail(open,{done:false}); }); }
+async function dropMail(gs){ const all=gs.flatMap(g=>g.items), ids=f=>all.filter(f).map(i=>i.id), unseen=ids(i=>!i.seen), open=ids(i=>!i.done), own=ids(i=>waits(i)&&i.own);
+  if(await setMail(ids(()=>true),{done:true,seen:true,own:false})) toast(L2("Hecho. Sigue en el historial.","Done. It is still in the history."),async()=>{ await setMail(open,{done:false,own:null}); if(own.length) await setMail(own,{own:true}); if(unseen.length) await setMail(unseen,{seen:false}); }); }
+/** Claude can be wrong about what is pending: the person has the last word. */
+function pendingPick(g){ const b=(on,t,tip,go)=>h("button",{class:"chipf","aria-pressed":String(on),title:tip,onclick:async()=>{ if(!on&&await go()) renderTalk(); }},t);
+  return h("div",{class:"chips",role:"group","aria-label":L2("¿Queda algo por hacer?","Is there anything left to do?"),style:"margin:10px 0 0"},
+    b(!!g.wait,L2("Te toca a ti","Your turn"),L2("Tienes que responder o hacer algo. Sale en Lo importante.","You have to answer or do something. It shows in What matters."),()=>setMail([g.last.id],{reply:true,done:false,own:true})),
+    b(!g.wait,L2("Nada pendiente","Nothing pending"),L2("Ya está hecho o no hace falta. Si te escriben otra vez, Radar te avisa.","It is done or not needed. If they write again, Radar tells you."),()=>setMail(g.items.map(i=>i.id),{done:true,own:false}))); }
 function topRow(g){ const i=g.wait||g.last;
   return h("li",{class:"ml-top"+(g.wait?" wait":"")},h("button",{class:"ml-open",onclick:()=>openTalk(i.id)},h("span",{class:"ml-who"},h("b",{text:g.name}),g.wait?h("span",{class:"ml-wait",text:L2("Te toca a ti","Your turn")}):kindTag(i.kind),h("time",{text:mailDate(i.at)})),h("span",{class:"ml-say",text:g.say})),
     g.wait&&state.feat?.claude?h("button",{class:"btn small primary",onclick:()=>openTalk(i.id,true)},L2("Responder","Answer")):null,
-    h("button",{class:"btn small",title:L2("Ya está hecho o no me interesa","It is done, or I am not interested"),onclick:()=>dropMail([g])},L2("Descartar","Dismiss")));
+    h("button",{class:"btn small",title:L2("Lo quita de aquí. Sigue en el historial.","Takes it off this list. It stays in the history."),onclick:()=>dropMail([g])},g.wait?L2("Ya está hecho","Already done"):L2("Descartar","Dismiss")));
 }
 function renderMail(){
   const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
@@ -1930,7 +1958,7 @@ function renderMail(){
   if(!ml.asked&&boxes.length&&all.length&&!P.running){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderAll(); }).catch(e=>toast(e.message)); }
   if(P.running) followMail();
 }
-async function sumMail(){ ml.busy=true; renderMail(); try{ state.mail=await api("/api/mail/brief",posts({})); }catch(e){ toast(e.message); } ml.busy=false; renderAll(); }
+async function sumMail(){ const lang=LANG; ml.busy=true; renderMail(); try{ state.mail=await api("/api/mail/brief",posts({})); }catch(e){ toast(e.message); } ml.busy=false; if(lang!==LANG) return sumMail(); renderAll(); }
 function mailProgress(P){
   const box=$("#ml-prog"), n=P.total?` ${P.done} ${L2("de","of")} ${P.total}`:""; box.hidden=!P.running&&!P.error; box.classList.toggle("bad",!!P.error);
   box.querySelector("i").style.width=(P.percent||0)+"%"; box.firstElementChild.hidden=!!P.error; box.firstElementChild.setAttribute("aria-valuenow",P.percent||0);
@@ -1959,10 +1987,10 @@ function renderTalk(){
   let adopt=null; if(!g.app){ const pick=h("select",{"aria-label":L2("Candidatura","Application")},h("option",{value:"",text:L2("Elige una candidatura","Choose an application")}),h("option",{value:"+",text:L2("Es una nueva","It is a new one")}),...[...state.apps.values()].sort((a,b)=>a.company.localeCompare(b.company)).map(a=>h("option",{value:a.key,text:`${a.company} · ${a.role}`.slice(0,90)}))), c=h("input",{type:"text",placeholder:L2("Empresa","Company")}), r=h("input",{type:"text",placeholder:L2("Puesto","Job")}); c.value=g.items.find(i=>i.company)?.company||""; r.value=g.role;
     adopt=h("details",{class:"ml-adopt"},h("summary",{text:L2("No está unido a ninguna candidatura. Elegir","Not linked to an application. Choose")}),h("div",{class:"row"},pick,c,r,h("button",{class:"btn small",onclick:()=>pick.value?act(()=>api("/api/mail/adopt",posts({id:g.last.id,appKey:pick.value==="+"?"":pick.value,company:c.value,role:r.value})),T("saved"))():pick.focus()},L2("Guardar","Save")))); c.hidden=r.hidden=true; pick.value=""; pick.onchange=()=>{ c.hidden=r.hidden=pick.value!=="+"; }; pick.querySelector("option").disabled=true; }
   const line=h("ol",{class:"tl"},...(ml.talk||[]).map((m,n)=>{ const i=g.items.find(x=>x.at===m.at), body=h("div",{class:"tl-b"+(n<last&&m.text.length>200?" cut":"")},...withLinks(m.text));
-    return h("li",{class:m.mine?"mine":"",style:i?`--k:var(${MK()[i.kind][1]})`:""},h("div",{class:"tl-h"},h("b",{text:m.mine?L2("Tú","You"):sender(m.from)}),i?kindTag(i.kind):null,h("time",{text:new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ})})),body,
+    return h("li",{class:m.mine?"mine":"",style:i?`--k:var(${MK()[i.kind][1]})`:""},h("div",{class:"tl-h"},h("b",{text:m.mine?L2("Tú","You"):sender(m.from)}),i?kindTag(i.kind):null,h("time",{text:new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ})}),m.url?h("button",{class:"lnk",title:L2("Abre este correo en Gmail","Opens this email in Gmail"),onclick:()=>api("/api/open",posts({url:m.url})).catch(e=>toast(e.message))},L2("Abrir en Gmail","Open in Gmail")):null),body,
       body.classList.contains("cut")?h("button",{class:"lnk",onclick:e=>{ body.classList.remove("cut"); e.target.remove(); }},L2("Ver entero","Show all")):null,
       i?.to||i?.ev?h("div",{class:"tl-c"},[i.to?`${stLabel(i.was)} → ${stLabel(i.to)}`:"",i.ev?L2("Entrevista en tu calendario","Interview in your calendar"):""].filter(Boolean).join(" · ")," ",h("button",{class:"lnk",onclick:act(()=>api("/api/mail/undo",posts({id:i.id})),L2("Deshecho","Undone"))},L2("Deshacer","Undo"))):null); }));
-  const foot=h("div",{class:"ml-reply"}), web=ml.url?h("button",{class:"btn small",style:"float:right",onclick:()=>api("/api/open",posts({url:ml.url})).catch(e=>toast(e.message))},ic("mail"),ml.url.includes("google")?L2("Abrir en Gmail","Open in Gmail"):L2("Abrir en mi correo","Open in my mail")):null; box.replaceChildren(...[web,g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
+  const foot=h("div",{class:"ml-reply"}), web=ml.url&&!ml.talk?.some(m=>m.url)?h("button",{class:"btn small",style:"float:right",onclick:()=>api("/api/open",posts({url:ml.url})).catch(e=>toast(e.message))},ic("mail"),ml.url.includes("google")?L2("Abrir en Gmail","Open in Gmail"):L2("Abrir en mi correo","Open in my mail")):null; box.replaceChildren(...[web,g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,pendingPick(g),ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
   if(ml.talk) renderReply(foot,g);
 }
 /** First what only the person can decide, then the text, and at the end their own mail. What they write stays if they close the window. */
@@ -2570,7 +2598,9 @@ if(navigator.userAgentData?.brands?.some(b=>b.brand==="Chromium")){
 new EventSource("/api/alive"); setTimeout(claudeUse,1500); setInterval(claudeUse,3*60000); document.addEventListener("visibilitychange",claudeUse); // closing the window ends this stream, and Radar quits
 document.addEventListener("click",e=>{ const a=e.target.closest?.("a[href^='https:']"); if(!a) return; e.preventDefault(); api("/api/open",{method:"POST",body:JSON.stringify({url:a.href})}).catch(err=>toast(err.message)); },true);
 for(const t of document.querySelectorAll(".tab")) t.addEventListener("click",()=>{ const go=()=>setView(t.dataset.view); if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go); else go(); });
-$("#lang").onclick=()=>{ LANG=LANG==="es"?"en":"es"; lsSet("radar.lang",LANG); api("/api/settings",posts({language:LANG})).catch(()=>{}); applyI18n(); state.finder=null; renderAll(); renderChat(); };
+$("#help").onclick=openHelp;
+$("#lang").onclick=async()=>{ LANG=LANG==="es"?"en":"es"; lsSet("radar.lang",LANG); applyI18n(); state.finder=null; renderAll(); renderChat(); claudeUse();
+  const said=state.mail?.briefing?.lines?.length; try{ await api("/api/settings",posts({language:LANG})); }catch(e){ return toast(e.message); } if(said&&state.feat?.claude&&!ml.busy&&!state.mail.progress?.running) sumMail(); }; // Claude's own words change too
 $("#cal-mode-week").onclick=()=>{state.cal.mode="week";lsSet("radar.calmode","week");renderCal();};
 $("#cal-mode-month").onclick=()=>{state.cal.mode="month";lsSet("radar.calmode","month");renderCal();};
 $("#cal-today").onclick=()=>{state.cal.anchor=new Date();renderCal();};
