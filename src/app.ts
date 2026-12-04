@@ -3,11 +3,11 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
-import { busy, checkClaude, comparePostings, keepSchedule, locateMissing, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { busy, checkClaude, comparePostings, keepSchedule, locateMissing, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
 import { runReminders, watchReminders } from "./reminders";
 import { checkUpdate } from "./update";
 import { COMPILED } from "./root";
-import { sharpIcon } from "./winicon";
+import { letOthersComeToFront, sharpIcon } from "./winicon";
 
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; };
 
@@ -22,7 +22,8 @@ function openWindow(url: string) {
   const exe = browser();
   if (exe) {
     const profile = process.platform === "win32" ? join(process.env.LOCALAPPDATA ?? homedir(), "Radar", "window") : join(homedir(), ".radar-window");
-    windowProc = Bun.spawn([exe, `--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-sync", "--window-size=1440,920"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    const p = Bun.spawn([exe, `--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-sync", "--disable-features=Translate", "--window-size=1440,920"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    if (!windowProc || windowProc.exitCode !== null) windowProc = p; // with a window already open, Edge hands the new one to the first process
   } else {
     Bun.spawn(process.platform === "darwin" ? ["open", url] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler", url] : ["xdg-open", url], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   }
@@ -37,9 +38,15 @@ export async function launch(root: string) {
   try { server = startServer(port); }
   catch {
     const other: any = await fetch(url + "api/ping", { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null);
-    if (other?.app === "radar" && other.dir === root) { if (check) { await fetch(url + "api/alerts/run", { method: "POST", headers: { "x-radar": "1" } }); process.exit(0); } if (open) openWindow(url); else console.log(`Radar: ${url}`); await Bun.sleep(1500); process.exit(0); } // already open: just another window
-    server = startServer(0);
+    if (other?.app === "radar" && other.dir === root) { if (check) { await fetch(url + "api/alerts/run", { method: "POST", headers: { "x-radar": "1" } }); process.exit(0); } 
+      if (!open) { console.log(`Radar: ${url}`); process.exit(0); }
+      // The Radar that is already running opens the window: Windows closes a program's windows when that program ends, and this one ends now.
+      letOthersComeToFront();
+      if (await fetch(url + "api/window", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) process.exit(0);
+    }
+    try { server = startServer(port); } catch { server = startServer(0); } // it was just closing
   }
+  onWindow(() => openWindow(`http://127.0.0.1:${server.port}/`));
   const signedIn = checkClaude();
   if (check) signedIn.then(() => runAlerts()).catch(() => {});
   else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }

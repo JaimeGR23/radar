@@ -24,7 +24,7 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 | **Says which ones are worth it** | Claude reads each posting, scores it and explains why it fits you and what you are missing. |
 | **Writes the CV and the letter** | For each posting, using only what is in your profile. Edit them in Radar and save them as PDF. |
 | **Tells you what it pays** | The pay in the posting or, if there is none, an estimate with its sources. |
-| **Reads the answers** | Connect your mailbox if you want. Interviews, rejections and confirmations update your applications on their own. |
+| **Reads the answers** | Connect your mailbox if you want. Interviews, rejections and confirmations update your applications on their own, and only what needs you stands out. |
 | **Helps you reply** | Claude asks you what only you can decide, writes the email and leaves it in your drafts. You send it. |
 | **Gets you ready** | Practise the interview with Claude, which corrects every answer, and keep a study list. |
 | **Reminds you** | The day before and an hour before each interview, even when Radar is closed. |
@@ -33,7 +33,7 @@ You talk to it normally: "I'd rather work from home now", "show me part-time job
 
 <table>
 <tr>
-<td width="50%"><img src="assets/readme/email.webp" alt="Email tab: what needs an answer, what is new and the conversation with one company"><br><sub>Every conversation, next to its application</sub></td>
+<td width="50%"><img src="assets/readme/email.webp" alt="Email tab: what matters on top and the rest in the history"><br><sub>The emails that matter, in a few lines</sub></td>
 <td width="50%"><img src="assets/readme/answer.webp" alt="Questions to confirm before an answer is written"><br><sub>You confirm, Claude writes, you send</sub></td>
 </tr>
 <tr>
@@ -46,9 +46,6 @@ You talk to it normally: "I'd rather work from home now", "show me part-time job
 </table>
 
 <sub>The people, companies and postings in the pictures are invented.</sub>
-
-> [!NOTE]
-> The email tab, the version at the top of the window and the new Glass look arrive with Radar 1.5, which is being tested now.
 
 ## Install
 
