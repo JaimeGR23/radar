@@ -42,6 +42,14 @@ jobs:
           screencapture -x dist/screen.png || true
           osascript -e 'quit app "Radar"' || pkill -x Radar
           sleep 3; ! pgrep -fl radar-engine
+      - name: Interview reminders are scheduled and removed
+        run: |
+          E=dist/Radar.app/Contents/MacOS/radar-engine; mkdir -p /tmp/rem/radar
+          echo "{\"events\":[{\"id\":\"a\",\"kind\":\"interview\",\"status\":\"scheduled\",\"start\":\"$(date -u -v+3d +%Y-%m-%dT%H:%M:00.000Z)\"}]}" > /tmp/rem/radar/events.json
+          $E --remind --dir /tmp/rem; cat /tmp/rem/radar/reminders.json
+          plutil -lint ~/Library/LaunchAgents/*reminders.plist; launchctl list | grep reminders
+          echo '{"events":[]}' > /tmp/rem/radar/events.json; $E --remind --dir /tmp/rem
+          ! launchctl list | grep reminders
       - name: The Intel half runs too
         run: |
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true

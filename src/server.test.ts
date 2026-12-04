@@ -162,3 +162,38 @@ test("dates with the month first are understood too", () => {
   const { readTable } = require("./server");
   expect(readTable(Buffer.from("date,company\n3/12/2026,A\n3/25/26,B\n")).slice(1)).toEqual([["2026-03-12", "A"], ["2026-03-25", "B"]]);
 });
+
+describe("interview reminders", () => {
+  const { due, wakeTimes } = require("./reminders"), start = "2026-12-16T12:00:00.000Z", at = (mins: number) => Date.parse(start) - mins * 60000;
+  const ev = { id: "a", kind: "interview", status: "scheduled", start }, r = { on: true, leads: [1440, 60] };
+  test("wakes up a day and an hour before, never for cancelled ones or when off", () => {
+    expect(wakeTimes([ev, { ...ev, id: "b" }], r, at(3000))).toEqual([at(1440), at(60)]);
+    expect(wakeTimes([ev], r, at(600))).toEqual([at(60)]);
+    expect(wakeTimes([{ ...ev, status: "cancelled" }, { ...ev, kind: "followup" }], r, at(3000))).toEqual([]);
+    expect(wakeTimes([ev], { ...r, on: false }, at(3000))).toEqual([]);
+  });
+  test("each one is said once, and late ones are not piled up", () => {
+    expect(due([ev], r, {}, at(1500))).toEqual([]);
+    const day = due([ev], r, {}, at(1440)); expect(day).toHaveLength(1);
+    const sent = Object.fromEntries(day[0].ids.map((id: string) => [id, 1]));
+    expect(due([ev], r, sent, at(1000))).toEqual([]);
+    expect(due([ev], r, sent, at(60))).toHaveLength(1);
+    expect(due([ev], r, {}, at(30))[0].ids).toHaveLength(2); // the computer was off: one notification, not two
+    expect(due([ev], r, {}, at(-1))).toEqual([]);
+  });
+});
+
+test("the same job on two sites is shown once, two employers are not mixed up", () => {
+  const { print, repeated } = require("./repeats"), job = (company: string, location: string, rest = {}) => ({ title: "Auxiliar de enfermería (m/f/d)", company, location, status: "ranked", ...rest });
+  const a = job("Hospital Sol", "Madrid, España", { rank_score: 80 }), b = job("Hospital Sol S.L.", "Spain"), c = job("Clínica Luna", "Madrid"), d = job("Hospital Sol", "Sevilla, España");
+  expect([...repeated([b, a, c, d])]).toEqual([b]);
+  const ad = Array.from({ length: 200 }, (_, i) => `palabra${i * 7}`).join(" ");
+  expect([...repeated([{ ...a, print: print(ad) }, { ...c, print: print("Agencia: " + ad) }])]).toHaveLength(1);
+  expect([...repeated([{ ...a, print: print(ad) }, { ...c, print: print(ad.replaceAll("palabra", "otra")) }])]).toHaveLength(0);
+});
+
+test("a study topic that comes up again counts twice and returns to the list", () => {
+  const { mergeTopics } = require("./practice");
+  const one = mergeTopics([], [{ title: "Primeros auxilios", tip: "x" }, { title: " " }], "A"), two = mergeTopics(one.map((t: any) => ({ ...t, done: true })), [{ title: "primeros  AUXILIOS" }], "B");
+  expect(two).toHaveLength(1); expect(two[0]).toMatchObject({ times: 2, done: false, tip: "x", from: "B" });
+});

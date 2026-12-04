@@ -495,6 +495,36 @@ details.adv[open] summary::before{content:"▾ "}
 .docbtns a:hover{background:var(--btn-primary-hover);text-decoration:none}
 .docbtns a.sec{background:var(--btn);color:var(--fg);border:1px solid var(--line)}
 /* notes */
+.pr-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:1380px){.pr-wrap{grid-template-columns:minmax(0,1fr) 280px}} @media (max-width:1000px){.pr-wrap{grid-template-columns:minmax(0,1fr)}}
+.pr-rows{margin:-14px -16px -16px}
+.pr-row{display:flex;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+.pr-row:first-child{border-top:0}
+.pr-row > div{flex:1;min-width:0}.pr-row b{display:block;font-weight:600;overflow-wrap:anywhere}
+.pr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 16px}
+.pr-form .wide{grid-column:1/-1}
+.mk{display:flex;flex-direction:column;gap:14px}
+.mk-q{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.5}
+.mk-q > span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}
+.mk-a{margin-left:36px;padding:10px 12px;border-radius:var(--r);background:var(--surface-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.mk-f{margin-left:36px;padding-left:12px;border-left:3px solid var(--line);display:flex;flex-direction:column;gap:6px;align-items:flex-start;line-height:1.5}
+.mk-f.s5,.mk-f.s4{border-color:var(--good)}.mk-f.s3{border-color:var(--amber)}.mk-f.s2,.mk-f.s1{border-color:var(--bad)}
+.mk-f p{margin:0;overflow-wrap:anywhere}
+.mk-t{margin-left:36px;display:flex;flex-direction:column;gap:10px}
+.mk-t textarea{min-height:110px}
+.mk-end{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start;padding-bottom:16px;border-bottom:1px solid var(--line)}
+@media (max-width:700px){.mk-a,.mk-f,.mk-t{margin-left:0}}
+.tp{border-top:1px solid var(--line)}.tp:first-child{border-top:0}
+.tp summary{display:flex;gap:8px;align-items:center;padding:10px 16px;cursor:pointer;list-style:none;font-weight:600}
+.tp summary::-webkit-details-marker{display:none}
+.tp summary > span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.tp small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.tp summary:hover{background:var(--surface-2)}
+.tp-b{padding:0 16px 14px;display:flex;flex-direction:column;gap:8px;line-height:1.5}.tp-b p{margin:0}
+.tp-add{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}.tp-add input{min-width:0;flex:1}
+.dr-b > .seg{align-self:flex-start}
+.nt-sec{display:flex;flex-direction:column;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.nt-sec h3{margin:0;font-size:15px}.nt-sub{display:flex;gap:8px 18px;flex-wrap:wrap;padding-left:24px}
 .notes-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
 @media (max-width:1000px){.notes-wrap{grid-template-columns:minmax(0,1fr)}}
 .composer{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:16px;overflow:hidden}
@@ -617,6 +647,7 @@ body.own .cost{display:none}
     <button class="tab" role="tab" data-view="calendar" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.75 0a.75.75 0 0 1 .75.75V2h5V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 0 1 4.75 0ZM2.5 7.5v6.75c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V7.5Zm10.75-4H2.75a.25.25 0 0 0-.25.25V6h11V3.75a.25.25 0 0 0-.25-.25Z"/></svg><span data-i18n="tabCalendar"></span><span class="Counter" id="cnt-events"></span></span></button>
     <button class="tab" role="tab" data-view="apps" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg><span data-i18n="tabApps"></span><span class="Counter" id="cnt-apps"></span></span></button>
     <button class="tab" role="tab" data-view="jobs" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.75 0h2.5C10.216 0 11 .784 11 1.75V3h3.25c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-8.5C0 3.784.784 3 1.75 3H5V1.75C5 .784 5.784 0 6.75 0ZM3.5 9.5a3.49 3.49 0 0 1-2-.627v4.377c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V8.873a3.49 3.49 0 0 1-2 .627Zm-1.75-5a.25.25 0 0 0-.25.25V6a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V4.75a.25.25 0 0 0-.25-.25H1.75ZM9.5 3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25V3Z"/></svg><span data-i18n="tabJobs"></span><span class="Counter" id="cnt-jobs"></span></span></button>
+    <button class="tab" role="tab" data-view="prep" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(0 1)" d="M8 1.5 0 5l8 3.5L14.5 5.66V10a.75.75 0 0 0 1.5 0V5L8 1.5Zm0 1.64L12.25 5 8 6.86 3.75 5 8 3.14ZM3 7.7v3.05c0 .3.18.57.45.69C4.6 11.94 6.2 12.5 8 12.5s3.4-.56 4.55-1.06a.75.75 0 0 0 .45-.69V7.7l-1.5.66v1.89A9.4 9.4 0 0 1 8 11a9.4 9.4 0 0 1-3.5-.75V8.36L3 7.7Z"/></svg><span data-i18n="tabPrep"></span><span class="Counter" id="cnt-prep"></span></span></button>
     <button class="tab" role="tab" data-view="notes" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></svg><span data-i18n="tabNotes"></span><span class="Counter" id="cnt-notes"></span></span></button>
     <button class="tab" role="tab" data-view="insights" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.28 9.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.25-3.25a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/></svg><span data-i18n="tabInsights"></span></span></button>
     <button class="tab tab-chat-btn" role="tab" data-view="chat" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg><span data-i18n="tabChat"></span></span></button>
@@ -679,6 +710,10 @@ body.own .cost{display:none}
     </section>
 
     <section class="view" id="view-profile" hidden><div class="pf-wrap" id="profile-body"></div></section>
+    <section class="view" id="view-prep" hidden>
+      <div class="page-title"><h2 data-i18n="prepTitle"></h2><span class="muted" data-i18n="prepSub"></span></div>
+      <div class="pr-wrap"><div class="grid" id="pr-main"></div><aside class="grid" id="pr-side"></aside></div>
+    </section>
     <section class="view" id="view-notes" hidden>
       <div class="page-title"><h2 data-i18n="notesTitle"></h2><span class="muted" data-i18n="notesSub"></span></div>
       <div class="notes-wrap">
@@ -814,7 +849,7 @@ const I18N = {
   chatHello:"Hi. Tell me what job you want and how you like it, and I change the search and sort the postings. I can also see your applications and calendar.",
   sugg:["Which new postings should I look at first?","What do I have this week and how should I prepare?","When is the best time for a 90-minute interview in the next 10 days? Give me the text for the recruiter.","Which follow-ups should I send now?","I want to look for a different kind of job."],
   proposal:"Proposal",apply:"Apply",discard:"Discard",appliedP:"Applied",discardedP:"Discarded",reading:"Reading",chatErr:"Claude Code failed",stopped:"(stopped)",copy:"Copy",
-  tabInsights:"Insights",tabNotes:"Notes",notesTitle:"Notes",notesSub:"your job-search journal: interviews, feedback, contacts, ideas",pin:"Pin",addNote:"Add note",notesHint:"#tags are picked up automatically · Ctrl+Enter saves",tags:"Tags",templates:"Templates",noNotes:"No notes yet. Write the first one above: what an interviewer asked, a recruiter's name, something to prepare.",pinned:"Pinned",unpin:"Unpin",editN:"Edit",deleteN:"Delete",linkedTo:"About",noApp:"— No application —",nqPh:"Search notes…",notesInApp:"From your notes",addNoteApp:"+ Note",
+  tabPrep:"Practice",prepTitle:"Interview practice",prepSub:"Practise, review and study what matters",tabInsights:"Insights",tabNotes:"Notes",notesTitle:"Notes",notesSub:"your job-search journal: interviews, feedback, contacts, ideas",pin:"Pin",addNote:"Add note",notesHint:"#tags are picked up automatically · Ctrl+Enter saves",tags:"Tags",templates:"Templates",noNotes:"No notes yet. Write the first one above: what an interviewer asked, a recruiter's name, something to prepare.",pinned:"Pinned",unpin:"Unpin",editN:"Edit",deleteN:"Delete",linkedTo:"About",noApp:"— No application —",nqPh:"Search notes…",notesInApp:"From your notes",addNoteApp:"+ Note",
   tpl:[["After the interview","After the interview with …\n- They asked: …\n- I answered well: …\n- To improve: …\n- Next step: …\n#interview"],["Recruiter call","Call with … (recruiter)\n- Role / team: …\n- Salary range: …\n- Process: …\n#recruiter"],["Feedback","Feedback from …: …\n#feedback"],["To prepare","To prepare for …:\n- [ ] …\n#prep"],["Idea / lead","Lead: … (company / contact / link)\n#lead"]],
   tabJobs:"Postings",jobsTitle:"Job postings",jmTop:"New",jmSearch:"History",scTitle:"Search for new postings",pkInteresting:"Really worth a look",pkMaybe:"Worth a calmer look",pkInterestingSub:"read and judged by Claude against your profile",pkWhat:"What it is",pkStrengths:"Why it fits",pkGaps:"What is missing",workBar:"Work mode: Claude Code can create and edit files in your folder",workExit:"Back to chat",workStarted:t=>`Claude Code is working on: ${t}`,workBusy:"Claude is still busy: wait or press Stop",toolLabel:{Bash:"Running",Write:"Writing",Edit:"Editing",MultiEdit:"Editing",Read:"Reading",Grep:"Searching",Glob:"Looking for",Agent:"Sub-agent",Task:"Sub-agent",WebFetch:"Fetching",WebSearch:"Searching the web",Skill:"Skill",TodoWrite:"Planning"},pkPrep:"Prepare application",pkFill:"Fill the form",markApplied:"Mark as applied",mailApplied:c=>`Application confirmation email found: ${c} marked as applied`,appliedDone:c=>`${c}: marked as applied and documents archived`,docCv:"CV",docCover:"Cover letter",redo:"Prepare again",redoTip:"This posting already has its CV and cover letter",redoConfirm:(c,r)=>`${c} · ${r} already has its CV and cover letter. Prepare them again from scratch?`,ffTitle:"Fill the application form",ffSteps:["Open the posting and click Apply.","When the company's form page opens, copy its address from the browser bar.","Paste it below. If this posting has no CV and cover letter yet, Claude prepares them first, then fills the form in a new window. You review it and submit it yourself."],ffFormLabel:"Form URL (the page where you apply)",ffStart:"Prepare and fill",ffBad:"Paste a full https:// address.",pkCopiedPrep:"Copied /apply: paste it into Claude Code",pkCopiedFill:"Copied /fill-form: paste it into Claude Code after /apply",pkAsk:"Ask Claude",pkNone:"Nothing really interesting yet. Search for new postings, or let Claude review the pending ones.",pkPending:n=>`${n} older postings not reviewed by Claude yet.`,pkReview:"Review them with Claude",pkSkipped:n=>`${n} filed as noise by Claude (see History).`,trReading:(r,t)=>`Reading the postings ${r}/${t}…`,trJudging:(j,t)=>`Claude is judging them ${j}/${t}…`,trDone:(i,m,s,c)=>`Claude reviewed them: ${i} really interesting, ${m} to look at calmly, ${s} noise${c?` · $${c.toFixed(2)}`:""}.`,levelL:{junior:"junior",mid:"mid",senior:"senior",unknown:""},scGo:"Search new postings",scCfg:"What I search for",scRunning:"Searching…",advSearch:"Not in the history? Search one portal right now",scSub:(rel,days,n)=>`Last search ${rel}. This looks at what was posted in the last ${days} day${days===1?"":"s"} with your ${n} searches.`,scNever:"No search yet",scProg:(d,t,raw)=>`${d}/${t} searches · ${raw} results so far`,scDone:(f,u)=>`Done: ${f} new posting${f===1?"":"s"} that fit what you look for (${u} new in total, the rest filed as not relevant).`,scNone:"Nothing new since last time.",scFresh:"just found",hPh:"Search all postings ever seen: title, company, place…",hHead:(n,shown)=>`${n} postings`+(n>shown?` (showing ${shown})`:""),hAll:"Any status",hSub:"newest first",cfgTitle:"What I search for",cfgQueries:"Searches (one per line)",cfgLocs:"LinkedIn places (one per line)",cfgPortals:"Portals",cfgInclude:"Only titles with these words (optional, separated by commas)",cfgExclude:"Leave out titles with these words (separated by commas)",cfgHint:"The places are LinkedIn places, for example: Madrid, Spain.",topJobs:"Top new postings",
   jf_new:"New",jf_star:"Shortlisted",jf_recent:"Recent",jf_applied:"Applied",
@@ -836,8 +871,8 @@ Give me: a score 0-100, the verdict, 3 strengths, the gaps, and whether I should
   yourWeek:"Your next 7 days",yourWeekSub:"free time for calls · click a day to open it",perWeek:"Applications sent per week",appsWeek:(n,w)=>`Week of ${w}: ${n} application${n===1?"":"s"}`,exportIcs:"Export .ics",board:"Board",table:"Table",
   f_open:"Open",f_interview:"Interviews",f_stale:"Quiet 30+ days",f_all:"All",quiet:"Days without news",nextCol:"Next",quietDays:n=>`${n} d quiet`,todoStale:n=>`${n} applications quiet for 30+ days`,todoStaleSub:"Mark them as no response, or send a follow-up",
   prepInterview:"Prepare with Claude",draftFollow:"Draft follow-up",markNoResp:"Mark no response",bulkNoResp:n=>`Mark all ${n} as no response`,bulkYes:"Yes, mark them",freeLeft:m=>m?`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`:"—",
-  remindOn:"Reminders on: you get a notification 60 and 15 minutes before each event while Radar is open.",remindOff:"Reminders off",remindDenied:"The browser blocked notifications for this page.",clickToAdd:"Click to add an event",
-  hints:["<b>1</b>–<b>6</b> views","<b>7</b> chat","<b>/</b> search","<b>n</b> new event","<b>Esc</b> close"],
+  clickToAdd:"Click to add an event",
+  hints:["<b>1</b>–<b>7</b> views","<b>8</b> chat","<b>/</b> search","<b>n</b> new event","<b>Esc</b> close"],
   promptPrep:(t,co,ro,when)=>`Prepare me for "${t}" (${co}, ${ro}) on ${when}. Read the archived posting and company research if they exist (documents/applications/, company_research/) and my profile. Give me: 1) what they are likely to look for and how I match, 2) 6 likely questions with a short answer angle using my real projects, 3) 4 good questions to ask them, 4) what to review tonight. Keep it tight.`,
   promptFollow:(co,ro)=>`Draft a short follow-up email, in the language of that process, for my application to ${co} (${ro}). Check the tracker notes for who I spoke with and when. Give a subject line and the body, nothing else.`,
   rel:(ms)=>relFmt(ms,"in %s","%s ago")},
@@ -861,7 +896,7 @@ Give me: a score 0-100, the verdict, 3 strengths, the gaps, and whether I should
   chatHello:"Hola. Dime qué trabajo quieres y cómo te gusta, y cambio la búsqueda y ordeno las ofertas. También veo tus candidaturas y tu calendario.",
   sugg:["¿Qué ofertas nuevas me recomiendas mirar primero?","¿Qué tengo esta semana y cómo me preparo?","¿Cuándo me viene mejor una entrevista de 90 min en los próximos 10 días? Dame el texto para el reclutador.","¿Qué seguimientos debería mandar ya?","Quiero buscar otro tipo de trabajo."],
   proposal:"Propuesta",apply:"Aplicar",discard:"Descartar",appliedP:"Aplicada",discardedP:"Descartada",reading:"Leyendo",chatErr:"Falló Claude Code",stopped:"(detenido)",copy:"Copiar",
-  tabInsights:"Estadísticas",tabNotes:"Notas",notesTitle:"Notas",notesSub:"tu diario de búsqueda: entrevistas, feedback, contactos, ideas",pin:"Fijar",addNote:"Añadir nota",notesHint:"las #etiquetas se detectan solas · Ctrl+Enter guarda",tags:"Etiquetas",templates:"Plantillas",noNotes:"Aún no hay notas. Escribe la primera arriba: qué te preguntaron en una entrevista, el nombre de un reclutador, algo que preparar.",pinned:"Fijadas",unpin:"Desfijar",editN:"Editar",deleteN:"Borrar",linkedTo:"Sobre",noApp:"— Sin candidatura —",nqPh:"Buscar en notas…",notesInApp:"De tus notas",addNoteApp:"+ Nota",
+  tabPrep:"Preparación",prepTitle:"Preparar entrevistas",prepSub:"Practica, repasa y estudia lo que importa",tabInsights:"Estadísticas",tabNotes:"Notas",notesTitle:"Notas",notesSub:"tu diario de búsqueda: entrevistas, feedback, contactos, ideas",pin:"Fijar",addNote:"Añadir nota",notesHint:"las #etiquetas se detectan solas · Ctrl+Enter guarda",tags:"Etiquetas",templates:"Plantillas",noNotes:"Aún no hay notas. Escribe la primera arriba: qué te preguntaron en una entrevista, el nombre de un reclutador, algo que preparar.",pinned:"Fijadas",unpin:"Desfijar",editN:"Editar",deleteN:"Borrar",linkedTo:"Sobre",noApp:"— Sin candidatura —",nqPh:"Buscar en notas…",notesInApp:"De tus notas",addNoteApp:"+ Nota",
   tpl:[["Tras la entrevista","Tras la entrevista con …\n- Me preguntaron: …\n- Respondí bien: …\n- A mejorar: …\n- Siguiente paso: …\n#entrevista"],["Llamada de reclutador","Llamada con … (reclutador)\n- Puesto / equipo: …\n- Rango salarial: …\n- Proceso: …\n#reclutador"],["Feedback","Feedback de …: …\n#feedback"],["Para preparar","Para preparar …:\n- [ ] …\n#preparar"],["Idea / contacto","Contacto: … (empresa / persona / enlace)\n#contacto"]],
   tabJobs:"Ofertas",jobsTitle:"Ofertas de empleo",jmTop:"Nuevas",jmSearch:"Historial",scTitle:"Buscar ofertas nuevas",pkInteresting:"Interesantes de verdad",pkMaybe:"Para mirar con calma",pkInterestingSub:"leídas y evaluadas por Claude con tu perfil",pkWhat:"Qué es",pkStrengths:"Por qué encaja",pkGaps:"Qué te falta",workBar:"Modo trabajo: Claude Code puede crear y editar archivos de tu carpeta",workExit:"Volver al chat",workStarted:t=>`Claude Code está trabajando en: ${t}`,workBusy:"Claude sigue trabajando: espera o pulsa Parar",toolLabel:{Bash:"Ejecutando",Write:"Escribiendo",Edit:"Editando",MultiEdit:"Editando",Read:"Leyendo",Grep:"Buscando",Glob:"Buscando",Agent:"Subagente",Task:"Subagente",WebFetch:"Descargando",WebSearch:"Buscando en la web",Skill:"Skill",TodoWrite:"Planificando"},pkPrep:"Preparar candidatura",pkFill:"Rellenar formulario",markApplied:"Marcar como aplicado",mailApplied:c=>`Correo de confirmación recibido: ${c} marcada como aplicada`,appliedDone:c=>`${c}: marcada como aplicada y documentos archivados`,docCv:"CV",docCover:"Carta",redo:"Rehacer",redoTip:"Esta oferta ya tiene su CV y su carta",redoConfirm:(c,r)=>`${c} · ${r} ya tiene su CV y su carta. ¿Prepararlos otra vez desde cero?`,ffTitle:"Rellenar el formulario",ffSteps:["Abre la oferta y pulsa Aplicar.","Cuando se abra la página del formulario de la empresa, copia su dirección de la barra del navegador.","Pégala aquí abajo. Si esta oferta aún no tiene CV y carta, Claude los prepara primero y luego rellena el formulario en una ventana nueva. Tú lo revisas y lo envías."],ffFormLabel:"Enlace del formulario (la página donde aplicas)",ffStart:"Preparar y rellenar",ffBad:"Pega una dirección completa que empiece por https://.",pkCopiedPrep:"Copiado /apply: pégalo en Claude Code",pkCopiedFill:"Copiado /fill-form: pégalo en Claude Code después de /apply",pkAsk:"Preguntar a Claude",pkNone:"Aún no hay nada interesante de verdad. Busca ofertas nuevas o deja que Claude revise las pendientes.",pkPending:n=>`${n} ofertas antiguas sin revisar por Claude.`,pkReview:"Revisarlas con Claude",pkSkipped:n=>`${n} archivadas como ruido por Claude (ver Historial).`,trReading:(r,t)=>`Leyendo las ofertas ${r}/${t}…`,trJudging:(j,t)=>`Claude las está evaluando ${j}/${t}…`,trDone:(i,m,s,c)=>`Claude las ha revisado: ${i} interesantes de verdad, ${m} para mirar con calma, ${s} ruido${c?` · $${c.toFixed(2)}`:""}.`,levelL:{junior:"junior",mid:"mid",senior:"senior",unknown:""},scGo:"Buscar ofertas nuevas",scCfg:"Qué busco",scRunning:"Buscando…",advSearch:"¿No está en el historial? Buscar ahora en una web de empleo",scSub:(rel,days,n)=>`Última búsqueda ${rel}. Busca lo publicado en ${days===1?"el último día":`los últimos ${days} días`} con tus ${n} búsquedas.`,scNever:"Aún no has buscado",scProg:(d,t,raw)=>`${d}/${t} búsquedas · ${raw} resultados hasta ahora`,scDone:(f,u)=>`Hecho: ${f} oferta${f===1?"":"s"} nueva${f===1?"":"s"} que encaja${f===1?"":"n"} con lo que buscas (${u} nuevas en total; el resto se archivan como no relevantes).`,scNone:"No hay nada nuevo desde la última vez.",scFresh:"recién encontrada",hPh:"Busca en todas las ofertas vistas: puesto, empresa, lugar…",hHead:(n,shown)=>`${n} ofertas`+(n>shown?` (mostrando ${shown})`:""),hAll:"Cualquier estado",hSub:"las más recientes primero",cfgTitle:"Qué busco",cfgQueries:"Búsquedas (una por línea)",cfgLocs:"Lugares en LinkedIn (uno por línea)",cfgPortals:"Portales",cfgInclude:"Solo títulos con estas palabras (opcional, separadas por comas)",cfgExclude:"Descartar títulos con estas palabras (separadas por comas)",cfgHint:"Los lugares son los de LinkedIn, por ejemplo: Madrid, España.",topJobs:"Top ofertas nuevas",
   jf_new:"Nuevas",jf_star:"Destacadas",jf_recent:"Recientes",jf_applied:"Aplicadas",
@@ -883,8 +918,8 @@ Dame: nota 0-100, veredicto, 3 puntos fuertes, los huecos y si debería aplicar.
   yourWeek:"Tus próximos 7 días",yourWeekSub:"tiempo libre para llamadas · pulsa un día para abrirlo",perWeek:"Candidaturas enviadas por semana",appsWeek:(n,w)=>`Semana del ${w}: ${n} candidatura${n===1?"":"s"}`,exportIcs:"Exportar .ics",board:"Tablero",table:"Tabla",
   f_open:"Abiertas",f_interview:"Entrevistas",f_stale:"Sin noticias 30+ días",f_all:"Todas",quiet:"Días sin noticias",nextCol:"Próximo",quietDays:n=>`${n} d sin noticias`,todoStale:n=>`${n} candidaturas sin noticias desde hace 30+ días`,todoStaleSub:"Márcalas como sin respuesta o manda un seguimiento",
   prepInterview:"Preparar con Claude",draftFollow:"Redactar seguimiento",markNoResp:"Marcar sin respuesta",bulkNoResp:n=>`Marcar las ${n} como sin respuesta`,bulkYes:"Sí, marcarlas",freeLeft:m=>m?`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`:"—",
-  remindOn:"Avisos activados: te llega una notificación 60 y 15 minutos antes de cada cita mientras Radar esté abierto.",remindOff:"Avisos desactivados",remindDenied:"El navegador ha bloqueado las notificaciones de esta página.",clickToAdd:"Pulsa para añadir una cita",
-  hints:["<b>1</b>–<b>6</b> vistas","<b>7</b> chat","<b>/</b> buscar","<b>n</b> nueva cita","<b>Esc</b> cerrar"],
+  clickToAdd:"Pulsa para añadir una cita",
+  hints:["<b>1</b>–<b>7</b> vistas","<b>8</b> chat","<b>/</b> buscar","<b>n</b> nueva cita","<b>Esc</b> cerrar"],
   promptPrep:(t,co,ro,when)=>`Prepárame para "${t}" (${co}, ${ro}) el ${when}. Lee la oferta archivada y la investigación de la empresa si existen (documents/applications/, company_research/) y mi perfil. Dame: 1) qué van a buscar y cómo encajo, 2) 6 preguntas probables con un enfoque de respuesta usando mis proyectos reales, 3) 4 buenas preguntas para hacerles, 4) qué repasar esta noche. Breve.`,
   promptFollow:(co,ro)=>`Redacta un correo de seguimiento corto, en el idioma de ese proceso, para mi candidatura a ${co} (${ro}). Mira en las notas del registro con quién hablé y cuándo. Dame asunto y cuerpo, nada más.`,
   rel:(ms)=>relFmt(ms,"en %s","hace %s")}
@@ -899,7 +934,6 @@ function applyI18n(){
   $("#lang").textContent=LANG.toUpperCase();
   document.title=T("appName"); $("#lang").title=L2("Cambiar a inglés","Switch to Spanish");
   const hn=$("#hints"); if(hn){ hn.innerHTML=T("hints").map(x=>`<span>${x.replace(/<b>/g,'<span class="kbd">').replace(/<\/b>/g,"</span>")}</span>`).join(""); }
-  const nb=$("#notify"); if(nb) nb.title=T(lsGet("radar.notify",false)?"remindOn":"remindOff");
 }
 function relFmt(ms,fut,past){
   const abs=Math.abs(ms), min=Math.round(abs/60000); let s;
@@ -1030,7 +1064,7 @@ async function load(){
     for(const a of state.apps.values()) if((a.followDue=followDue(a,[...evs.values()]))&&![...evs.values()].some(e=>e.appKey===a.key&&e.kind==="followup"&&e.status!=="done"))
       evs.set("fu:"+a.key,{id:"fu:"+a.key,appKey:a.key,kind:"followup",status:"scheduled",date:a.followUp,title:`${a.company} · ${T("k_followup").toLowerCase()}`,virtual:true});
     state.events=evs; state.notes=d.notes||[];
-    state.settings=d.settings||{}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
+    state.settings=d.settings||{}; state.practice=d.practice||{topics:[],reviews:{},mocks:[]}; state.reminders=d.reminders||{on:false,leads:[]}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
     state.avail={...DEFAULT_AVAIL,...(state.settings.availability||{})};
     const newTz=state.settings.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"; if(newTz!==TZ){ TZ=newTz; state.finder=null; }
     const wantLang=lsGet("radar.lang",null)||state.settings.language||((navigator.language||"en").toLowerCase().startsWith("es")?"es":"en");
@@ -1059,7 +1093,7 @@ function setView(v){
   try{ history.replaceState(null,"",v==="overview"?location.pathname:"#"+v); }catch{}
   for(const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected",String(t.dataset.view===v));
   if(v!=="chat") state.lastMain=v;
-  for(const id of ["overview","calendar","apps","jobs","notes","insights","profile"]) $("#view-"+id).hidden=(state.lastMain!==id);
+  for(const id of ["overview","calendar","apps","jobs","prep","notes","insights","profile"]) $("#view-"+id).hidden=(state.lastMain!==id);
   $("#shell").classList.toggle("chat-open",v==="chat");
   if(v==="chat") setTimeout(()=>$("#ch-input").focus(),50);
   renderAll();
@@ -1071,12 +1105,15 @@ function renderAll(){
   if(state.lastMain==="insights") renderInsights();
   if(state.lastMain==="jobs") renderJobs();
   if(state.lastMain==="notes") renderNotes();
+  if(state.lastMain==="prep") renderPrep();
   if(state.lastMain==="profile") renderProfile();
+  const cp=$("#cnt-prep"); if(cp) cp.textContent=state.loaded?String(openTopics().length||""):"";
   const cn=$("#cnt-notes"); if(cn) cn.textContent=state.notes.length?String(state.notes.length):"";
   const cj=$("#cnt-jobs"); if(cj) cj.textContent=state.jobsLoaded?String(openJobs().filter(isTop).length||""):"";
   const ca=$("#cnt-apps"); if(ca) ca.textContent=state.loaded?String([...state.apps.values()].filter(a=>OPEN_ST.includes(a.status)).length):"";
   const ce=$("#cnt-events"); if(ce) ce.textContent=state.loaded?String(upcoming().filter(e=>!e.virtual&&e.kind!=="followup").length||""):"";
   const ow=$("#rh-owner"); if(ow){ const n=(state.search?.name||state.profile?.name||"").split(" ")[0]; ow.replaceChildren(h("i",{text:(n[0]||"?").toUpperCase()}),n||L2("Tu perfil","Your profile")); ow.title=L2("Tu perfil","Your profile"); }
+  const nb=$("#notify"), bell=!!(state.reminders?.on||state.alerts?.on); nb.setAttribute("aria-pressed",String(bell)); nb.title=bell?L2("Notificaciones: encendidas","Notifications: on"):L2("Notificaciones: apagadas","Notifications: off"); nb.setAttribute("aria-label",nb.title);
   if(openDrawerApp) renderDrawer();
 }
 
@@ -1114,6 +1151,7 @@ function renderOverview(){
 
   const todo=[],t=todayYmd();
   for(const e of eventsList()) if(e.status==="pending") todo.push({ico:"?",cls:"st-interview",t:`${T("todoSchedule")}: ${evLabel(e)}`,s:e.notes||T("k_"+e.kind),go:()=>openEvent(e.id),o:0});
+  for(const e of toReview(7)) todo.push({ico:"?",cls:"st-interview",t:L2("¿Qué tal fue? ","How did it go? ")+evLabel(e),s:L2("Apunta lo que te preguntaron","Write down what they asked"),go:()=>openReview(e),o:0});
   for(const a of open){
     const hasNext=up.some(e=>e.appKey===a.key&&!e.virtual);
     if(a.status!=="drafted"&&!hasNext&&a.followDue&&a.followUp<=addDaysYmd(t,3)){ const late=a.followUp<t; todo.push({ico:late?"!":"→",cls:late?"st-rejected":"st-drafted",t:`${T(late?"todoLate":"todoFollow")}: ${a.company}`,s:`${a.role} · ${fmtYmd(a.followUp)}`,go:()=>openApp(a.key),o:late?1:2}); }
@@ -1415,9 +1453,8 @@ function jobScore(j){
 /** A posting that already has a tracker row (applied via /apply or by hand) is not "new" any more. */
 const normCo=s=>String(s||"").toLowerCase().replace(/\b(inc|ltd|llc|gmbh|s\.?l|s\.?a|ab|bv|ag|studios?|games|entertainment|interactive|software)\b\.?/g,"").replace(/[^a-z0-9]/g,"");
 const normT=s=>String(s||"").toLowerCase().replace(/\(.*?\)|\[.*?\]/g,"").replace(/[^a-z0-9]/g,"");
-/* a posting leaves Postings only once its application went past "prepared" (sent, interview, closed);
-   a drafted one stays so it can still be filled */
-function pastApp(j){ const a=preparedApp(j); return !!a&&!["new","drafted"].includes(a.status); }
+/* a posting leaves the list as soon as it has an application: from there it can be prepared, filled and sent */
+const pastApp=j=>!!preparedApp(j);
 function trackerAppFor(j){
   const c=normCo(j.company), t=normT(j.title); if(!c||!t) return null;
   for(const a of state.apps.values()){ const ac=normCo(a.company), at=normT(a.role); if(!ac||!at) continue;
@@ -1426,7 +1463,7 @@ function trackerAppFor(j){
 }
 function rankedJobs(filter){
   let list=state.jobs;
-  if(filter==="new") list=list.filter(j=>(j.status==="new"||j.status==="ranked")&&!pastApp(j));
+  if(filter==="new") list=list.filter(j=>(j.status==="new"||j.status==="ranked")&&!j.repeated&&!pastApp(j));
   else if(filter==="star") list=list.filter(j=>j.status!=="skipped"&&j.fit==="high");
   else if(filter==="applied") list=list.filter(j=>j.status==="applied"||trackerAppFor(j));
   else if(filter==="recent") list=list.filter(j=>daysSince(j.first_seen)!=null&&daysSince(j.first_seen)<=21);
@@ -1792,17 +1829,22 @@ function openPay(j,s){
 }
 /* ---- alerts ---- */
 function openAlerts(){
-  const A=state.alerts||{}, opt=(v,t)=>h("option",{value:v,selected:Number(A.every)===v},t), on=h("input",{type:"checkbox"}), at=h("input",{type:"time"}), mail=h("input",{type:"email",placeholder:L2("nombre@gmail.com","name@gmail.com"),autocomplete:"off"}), pass=h("input",{type:"password",placeholder:A.email?L2("Ya guardada","Already saved"):"xxxx xxxx xxxx xxxx",autocomplete:"new-password"}); on.checked=!!A.on; at.value=A.at||"09:00"; mail.value=A.email||"";
+  const A=state.alerts||{}, R=state.reminders||{on:false,leads:[]}, box=v=>{ const e=h("input",{type:"checkbox"}); e.checked=!!v; return e; }, opt=(v,t)=>h("option",{value:v,selected:Number(A.every)===v},t);
+  const meet=box(R.on), leads=[[1440,L2("El día antes","The day before")],[60,L2("1 hora antes","1 hour before")],[15,L2("15 minutos antes","15 minutes before")]].map(([v,t])=>[v,t,box(R.leads.includes(v))]);
+  const on=box(A.on), at=h("input",{type:"time"}), mail=h("input",{type:"email",placeholder:L2("nombre@gmail.com","name@gmail.com"),autocomplete:"off"}), pass=h("input",{type:"password",placeholder:A.email?L2("Ya guardada","Already saved"):"xxxx xxxx xxxx xxxx",autocomplete:"new-password"}); at.value=A.at||"09:00"; mail.value=mail.dataset.was=A.email||"";
   const every=h("select",{},opt(6,L2("Cada 6 horas","Every 6 hours")),opt(12,L2("Cada 12 horas","Every 12 hours")),opt(24,L2("Cada día","Every day")),opt(48,L2("Cada 2 días","Every 2 days")),opt(72,L2("Cada 3 días","Every 3 days")),opt(168,L2("Cada semana","Every week")));
   const f=(t,el)=>h("label",{class:"field"},h("span",{class:"label",text:t}),el), msg=h("div",{class:"muted",role:"status"}), say=(t,bad)=>{ msg.textContent=t; msg.style.color=bad?"var(--bad)":""; };
-  const save=async()=>{ say(L2("Guardando…","Saving…")); try{ await api("/api/alerts",posts({on:on.checked,every:every.value,at:at.value,email:mail.value,pass:pass.value})); pass.value=""; await load(); say(on.checked?L2("Guardado. Te avisaré cuando haya algo bueno.","Saved. I will tell you when there is something good."):L2("Avisos apagados.","Alerts are off.")); return true; }catch(e){ say(e.message,true); return false; } };
+  const dim=()=>{ for(const [,,c] of leads) c.disabled=!meet.checked; }; meet.onchange=()=>{ if(meet.checked&&!leads.some(l=>l[2].checked)) leads[0][2].checked=leads[1][2].checked=true; dim(); }; dim();
+  const save=async()=>{ say(L2("Guardando…","Saving…")); const picked=leads.filter(l=>l[2].checked).map(l=>l[0]);
+    try{ await api("/api/settings",posts({reminders:{on:meet.checked&&picked.length>0,leads:picked}})); await api("/api/alerts",posts({on:on.checked,every:every.value,at:at.value,email:mail.value,pass:pass.value})); pass.value=""; mail.dataset.was=mail.value; await load(); say(on.checked||meet.checked&&picked.length?L2("Guardado.","Saved."):L2("Guardado. Radar no te enviará ninguna notificación.","Saved. Radar will not send you any notifications.")); return true; }catch(e){ say(e.message,true); return false; } };
   const test=async()=>{ if(!await save()) return; say(L2("Enviando una prueba…","Sending a test…")); try{ await api("/api/alerts/test",posts({})); say(mail.value?L2("Enviada. Mira la notificación y tu correo.","Sent. Check the notification and your email."):L2("Enviada. Mira la esquina de la pantalla.","Sent. Check the corner of the screen.")); }catch(e){ say(L2("El correo no ha salido: ","The email was not sent: ")+e.message,true); } };
-  drawer(L2("Avisos de ofertas nuevas","Alerts for new postings"),null,h("p",{style:"margin:0",text:L2("Radar busca solo, aunque esté cerrado, y te avisa si sale algo que encaje contigo. El ordenador tiene que estar encendido.","Radar searches by itself, even when closed, and tells you if something suits you. The computer must be on.")}),
-    h("label",{class:"dv-chk"},on,L2("Avisarme de ofertas nuevas","Tell me about new postings")),h("div",{class:"row"},f(L2("Cada cuánto","How often"),every),f(L2("A partir de las","Starting at"),at)),
-    h("details",{class:"adv",open:!!A.email},h("summary",{text:L2("Recibirlos también por correo","Get them by email too")}),h("div",{class:"al-mail"},f(L2("Tu correo (Gmail o Yahoo)","Your email (Gmail or Yahoo)"),mail),f(L2("Contraseña de aplicación","App password"),pass),
-      h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte que creas en ","This is not your normal password: it is a separate key you create at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(". Se guarda en el almacén de contraseñas de tu ordenador. Radar solo la usa para enviarte los avisos a ti.",". It is kept in your computer's password store. Radar only uses it to send you the alerts.")))),
-    A.last?h("div",{class:"muted",text:L2("Última búsqueda automática: ","Last automatic search: ")+fmtShort(new Date(A.last))+" · "+(A.error||L2(`${A.lastFound||0} nuevas`,`${A.lastFound||0} new`))}):null,msg,
-    h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:test},L2("Guardar y probar","Save and test"))));
+  drawer(L2("Notificaciones","Notifications"),null,h("div",{class:"muted",text:L2("Llegan aunque Radar esté cerrado. El ordenador tiene que estar encendido.","They arrive even when Radar is closed. The computer must be on.")}),
+    h("div",{class:"nt-sec"},h("h3",{text:L2("Entrevistas","Interviews")}),h("label",{class:"dv-chk"},meet,L2("Avisarme de mis entrevistas","Remind me of my interviews")),h("div",{class:"nt-sub"},...leads.map(([,t,c])=>h("label",{class:"dv-chk"},c,t)))),
+    h("div",{class:"nt-sec"},h("h3",{text:L2("Ofertas nuevas","New postings")}),h("label",{class:"dv-chk"},on,L2("Buscar ofertas y avisarme si alguna encaja conmigo","Look for postings and tell me if one suits me")),h("div",{class:"row"},f(L2("Cada cuánto","How often"),every),f(L2("A partir de las","Starting at"),at)),
+      h("details",{class:"adv",open:!!A.email},h("summary",{text:L2("Recibirlas también por correo","Get them by email too")}),h("div",{class:"al-mail"},f(L2("Tu correo (Gmail o Yahoo)","Your email (Gmail or Yahoo)"),mail),f(L2("Contraseña de aplicación","App password"),pass),
+        h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte que creas en ","This is not your normal password: it is a separate key you create at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(". Se guarda en el almacén de contraseñas de tu ordenador. Radar solo la usa para enviarte los avisos a ti.",". It is kept in your computer's password store. Radar only uses it to send you the alerts.")))),
+      A.last?h("div",{class:"muted",text:L2("Última búsqueda automática: ","Last automatic search: ")+fmtShort(new Date(A.last))+" · "+(A.error||L2(`${A.lastFound||0} nuevas`,`${A.lastFound||0} new`))}):null),msg,
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:test},L2("Guardar y probar","Save and test")),h("button",{class:"btn",style:"margin-left:auto",onclick:()=>{ meet.checked=on.checked=false; dim(); save(); }},L2("Quitar todas","Turn all off"))));
 }
 /* ---- the same, written by hand ---- */
 function openProfile(){
@@ -1899,7 +1941,7 @@ function maybeRow(j){
       h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key:j.key,fit:"high",status:"new"}); }},T("star")),
       h("button",{class:"btn",onclick:()=>dismiss(j)},T("skip"))));
 }
-const openJobs=()=>state.jobs.filter(j=>!pastApp(j)&&!["skipped","applied","expired"].includes(j.status));
+const openJobs=()=>state.jobs.filter(j=>!j.repeated&&!pastApp(j)&&!["skipped","applied","expired"].includes(j.status));
 /** Judged interesting by Claude, or shortlisted by the person, who has the last word. */
 const isTop=j=>j.fit==="high"&&(!!j.rank_verdict||j.status!=="ranked");
 function renderPicks(){
@@ -1919,6 +1961,8 @@ function renderPicks(){
   if(tr.errors?.length) el.append(h("div",{class:"ins-note",style:"color:var(--bad)",text:(LANG==="es"?"Claude no pudo revisar algunas: ":"Claude could not review some: ")+say(tr.errors[0])}));
   const raw=open.filter(j=>j.status==="new"&&!j.rank_verdict&&j.fit!=="high");
   if(raw.length) el.append(h("details",{class:"adv",style:"margin-top:12px"},h("summary",{text:LANG==="es"?`Ver las ${raw.length} sin revisar`:`Show the ${raw.length} not reviewed`}),h("div",{class:"box",style:"margin-top:12px"},...sortJobs(raw,"fit").slice(0,100).map(x=>jobRow(x)))));
+  const live=state.jobs.filter(j=>["new","ranked"].includes(j.status)), twice=live.filter(j=>j.repeated).length, mine=live.filter(j=>!j.repeated&&pastApp(j)).length;
+  if(twice||mine) el.append(h("div",{class:"ins-note",text:L2("Ocultas: ","Hidden: ")+[mine?L2(`${mine} que ya ${mine>1?"están":"está"} en tus candidaturas`,`${mine} already in your applications`):"",twice?L2(`${twice} ${twice>1?"repetidas":"repetida"}`,`${twice} repeated`):""].filter(Boolean).join(L2(" y "," and "))+"."}));
   const skippedByAi=state.jobs.filter(j=>j.rank_verdict==="skip").length;
   if(skippedByAi) el.append(h("div",{class:"ins-note",text:T("pkSkipped",skippedByAi)}));
 }
@@ -1978,21 +2022,88 @@ function renderNotes(){
   }
 }
 
-/* ---- reminders ---- */
-function remindersOn(){ return !!lsGet("radar.notify",false)&&"Notification" in window&&Notification.permission==="granted"; }
-async function toggleReminders(){
-  if(!("Notification" in window)){ toast(T("remindDenied")); return; }
-  if(lsGet("radar.notify",false)){ lsSet("radar.notify",false); toast(T("remindOff")); }
-  else { const p=Notification.permission==="granted"?"granted":await Notification.requestPermission(); if(p!=="granted"){ toast(T("remindDenied")); return; } lsSet("radar.notify",true); toast(T("remindOn")); }
-  $("#notify").setAttribute("aria-pressed",String(remindersOn())); applyI18n();
+/* ---- interview practice: reviews, study list and practice interviews ---- */
+const MEET=["interview","test","call"];
+const openTopics=()=>(state.practice?.topics||[]).filter(t=>!t.done);
+/** Interviews that are over and nobody has written about yet. */
+const toReview=days=>eventsList().filter(e=>e.start&&MEET.includes(e.kind)&&!["cancelled","pending"].includes(e.status)&&evEnd(e)<=Date.now()&&evEnd(e)>Date.now()-days*864e5&&!state.practice?.reviews?.[e.id]).sort((a,b)=>evStart(b)-evStart(a));
+const practice=(path,body)=>api("/api/practice/"+path,posts(body));
+function openReview(e){
+  const done=state.notes.find(n=>n.id===`review-${e.id}`.slice(0,64));
+  if(done){ closeLayer(); setView("notes"); state.nedit=done.id; $("#n-text").value=done.text; $("#n-app").value=done.appKey||""; $("#n-pin").checked=!!done.pinned; $("#n-text").focus(); return; }
+  let how=""; const a=appOf(e), ta=(id,rows,ph)=>h("textarea",{id,rows,placeholder:ph}), asked=ta("rv-a",6,L2("Con tus palabras, aunque no te acuerdes de todo.","In your own words, even if you do not remember everything.")), stuck=ta("rv-s",4,L2("Una cosa por línea.","One thing per line."));
+  const seg=h("div",{class:"seg",role:"group"},...[["good",L2("Bien","Well")],["fair",L2("Regular","So-so")],["bad",L2("Mal","Badly")]].map(([v,t])=>h("button",{type:"button","aria-pressed":"false",onclick:ev=>{ how=v; for(const b of seg.children) b.setAttribute("aria-pressed",String(b===ev.currentTarget)); }},t)));
+  const go=h("button",{class:"btn primary",onclick:async()=>{
+    if(!how&&!asked.value.trim()&&!stuck.value.trim()) return toast(L2("Escribe algo primero","Write something first"));
+    go.disabled=true; go.textContent=stuck.value.trim()&&state.feat?.claude?L2("Preparando tu lista de estudio…","Preparing your study list…"):L2("Guardando…","Saving…");
+    try{ const r=await practice("review",{id:e.id,how,asked:asked.value,stuck:stuck.value}); closeLayer(); await load(); setView("prep"); toast(r.topics?L2(`Guardado. ${r.topics} ${r.topics>1?"temas":"tema"} para estudiar`,`Saved. ${r.topics} ${r.topics>1?"topics":"topic"} to study`):T("saved")); }
+    catch(err){ toast(err.message); go.disabled=false; go.textContent=T("save"); } }},T("save"));
+  const f=(id,t,el)=>h("div",{class:"field"},h("label",{class:"label",for:id},t),el);
+  drawer(L2("¿Qué tal fue?","How did it go?"),[evLabel(e),fmtShort(new Date(e.start))].join(" · "),seg,f("rv-a",L2("¿Qué te preguntaron?","What did they ask?"),asked),f("rv-s",L2("¿Qué no supiste explicar?","What could you not explain?"),stuck),
+    h("div",{class:"muted",text:L2("Lo que no supiste explicar pasa a tu lista de estudio. El resto se guarda en tus notas.","What you could not explain goes to your study list. The rest is kept in your notes.")}),
+    h("div",{class:"row"},go,h("button",{class:"btn",onclick:()=>{ closeLayer(); skipReview(e); }},L2("No preguntar por esta","Do not ask about this one"))));
 }
-function checkReminders(){
-  if(!remindersOn()) return;
-  const sent=lsGet("radar.notified",{}), now=Date.now();
-  for(const e of upcoming()){ if(!isTimed(e)) continue; const mins=(new Date(e.start).getTime()-now)/60000;
-    for(const lead of [60,15]){ const id=`${e.id}@${e.start}@${lead}`; if(mins<=lead&&mins>0&&!sent[id]){ sent[id]=now; try{ new Notification(`${evLabel(e)} · ${hm(new Date(e.start))}`,{body:`${T("rel",new Date(e.start)-now)}${e.where?" · "+e.where:""}${e.with?" · "+e.with:""}`,tag:id}); }catch{} } } }
-  for(const k of Object.keys(sent)) if(now-sent[k]>3*864e5) delete sent[k];
-  lsSet("radar.notified",sent);
+const skipReview=e=>write(()=>practice("review",{id:e.id,skip:true}));
+const MOCK_KIND=()=>({mixed:L2("Primera entrevista","First interview"),technical:L2("Técnica o práctica","Technical or practical"),hr:L2("Recursos humanos","Human resources")});
+const SCORES=()=>["",L2("Sin respuesta","No answer"),L2("Floja","Weak"),L2("Regular","Fair"),L2("Buena","Good"),L2("Excelente","Excellent")];
+function newMock(appKey){ if(!state.mkBusy) state.mock=null; state.mkForm={...state.mkForm,app:appKey}; setView("prep"); }
+async function mockDo(fn){ state.mkBusy=true; renderPrep(true); try{ await fn(); state.mkDraft=""; await load(); }catch(e){ toast(e.message); } finally{ state.mkBusy=false; renderPrep(true); const q=[...document.querySelectorAll(".mk-q")].pop(), ok=state.lastMain==="prep"&&state.view==="prep"; if(ok&&q){ (q.previousElementSibling||q).scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}); $("#mk-a")?.focus({preventScroll:true}); } } }
+const waiting=t=>h("div",{class:"muted",role:"status",style:"display:flex;gap:10px;align-items:center"},h("span",{class:"thinking"},h("i"),h("i"),h("i")),t);
+function mockTurn(t,i){
+  const out=[h("div",{class:"mk-q"},h("span",{text:String(i+1)}),h("div",{text:t.q}))];
+  if(t.score) out.push(h("div",{class:"mk-a",text:t.a||L2("No lo sé","I do not know")}),h("div",{class:"mk-f s"+t.score},h("span",{class:"lbl "+["","red","red","","blue","green"][t.score],text:t.a&&t.score===1?L2("Muy floja","Very weak"):SCORES()[t.score]}),t.good?h("p",{text:t.good}):null,t.better?h("p",{},h("b",{text:L2("A mejorar: ","To improve: ")}),t.better):null,
+    t.example?h("details",{class:"adv"},h("summary",{text:L2("Ver una respuesta mejor","See a better answer")}),h("p",{style:"margin-top:6px",text:t.example})):null));
+  return out;
+}
+function mockCard(m){
+  const n=m.turns.length, box=h("div",{class:"mk"}), back=h("button",{class:"btn small",style:"margin-left:auto",disabled:!!state.mkBusy,onclick:()=>{ state.mock=null; renderPrep(true); }},m.end?L2("Cerrar","Close"):L2("Seguir luego","Continue later"));
+  if(m.end) box.append(h("div",{class:"mk-end"},h("div",{class:"pscore "+(m.end.score>=70?"":m.end.score>=50?"mid":"low"),text:String(m.end.score)}),h("div",{},h("div",{text:m.end.summary}),
+    h("div",{class:"pcols"},h("div",{class:"ok"},h("div",{class:"label",text:L2("Lo que haces bien","What you do well")}),h("ul",{},...m.end.strengths.map(x=>h("li",{text:x})))),h("div",{class:"ko"},h("div",{class:"label",text:L2("Lo que puedes mejorar","What you can improve")}),h("ul",{},...m.end.improve.map(x=>h("li",{text:x}))))))));
+  m.turns.forEach((t,i)=>box.append(...mockTurn(t,i)));
+  if(!m.end){
+    const ta=h("textarea",{id:"mk-a",placeholder:L2("Contesta como lo dirías en voz alta…","Answer the way you would say it…"),"aria-label":L2("Tu respuesta","Your answer"),disabled:!!state.mkBusy}); ta.value=state.mkDraft||""; ta.oninput=()=>{ state.mkDraft=ta.value; };
+    const send=answer=>mockDo(()=>practice("answer",{id:m.id,answer})), go=()=>ta.value.trim()?send(ta.value):toast(L2("Escribe tu respuesta o pulsa «No lo sé»","Write your answer or press “I do not know”"));
+    ta.onkeydown=e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing){ e.preventDefault(); go(); } };
+    box.append(h("div",{class:"mk-t"},ta,state.mkBusy?waiting(L2("Claude está leyendo tu respuesta. Suele tardar menos de medio minuto.","Claude is reading your answer. It usually takes less than half a minute.")):h("div",{class:"row"},h("button",{class:"btn primary",onclick:go},L2("Responder","Answer")),h("button",{class:"btn",onclick:()=>send("")},L2("No lo sé","I do not know")))));
+  }
+  return h("div",{class:"card"},h("h2",{},h("span",{text:[m.role,m.company].filter(Boolean).join(" · ")}),h("span",{class:"count",text:m.end?MOCK_KIND()[m.kind]:L2(`Pregunta ${n} de ${m.total}`,`Question ${n} of ${m.total}`)}),back),box);
+}
+function mockForm(){
+  const next=upcoming().find(e=>isTimed(e)&&MEET.includes(e.kind)&&appOf(e)), F=state.mkForm={kind:"mixed",total:"6",lang:"",role:"",...state.mkForm}; F.app??=next?.appKey;
+  const apps=[...state.apps.values()].filter(a=>["interview","offer","applied","drafted"].includes(a.status)).sort((x,y)=>(y.key===next?.appKey)-(x.key===next?.appKey)||(y.status==="interview")-(x.status==="interview")||String(x.company).localeCompare(String(y.company)));
+  if(!apps.some(a=>a.key===F.app)) F.app=apps[0]?.key||"";
+  const sel=(id,opts,redraw)=>h("select",{id:"mk-"+id,onchange:e=>{ F[id]=e.target.value; if(redraw) renderPrep(true); }},...opts.map(([v,t])=>h("option",{value:v,selected:v===F[id]},t))), f=(id,t,el,c="")=>h("div",{class:"field "+c},h("label",{class:"label",for:"mk-"+id},t),el);
+  const role=h("input",{type:"text",id:"mk-role",placeholder:L2("p. ej. Recepcionista en un hotel","e.g. Hotel receptionist"),oninput:e=>{ F.role=e.target.value; }}); role.value=F.role;
+  const start=()=>F.app||F.role.trim()?mockDo(async()=>{ state.mock=(await practice("mock",{appKey:F.app,role:F.role,kind:F.kind,total:F.total,lang:F.lang})).id; }):toast(L2("Escribe el puesto","Write the job"));
+  return h("div",{class:"card"},h("h2",{},L2("Simulacro de entrevista","Practice interview")),
+    h("div",{text:L2("Claude hace de entrevistador con la oferta y tu perfil. Contestas por escrito y te corrige cada respuesta.","Claude plays the interviewer, with the posting and your profile. You answer in writing and get every answer corrected.")}),
+    next&&next.appKey===F.app?h("div",{class:"muted",style:"margin-top:6px",text:L2("Tu próxima entrevista: ","Your next interview: ")+`${fmtDay(new Date(next.start))}, ${hm(new Date(next.start))}`}):null,
+    !state.feat?.claude?h("div",{style:"margin-top:14px"},connectCard()):[h("div",{class:"pr-form"},f("app",L2("Candidatura","Application"),sel("app",[...apps.map(a=>[a.key,`${a.company} · ${a.role}`.slice(0,90)]),["",L2("Otro puesto…","Another job…")]],true),"wide"),F.app?null:f("role",L2("Puesto","Job"),role,"wide"),
+      f("kind",L2("Tipo","Type"),sel("kind",Object.entries(MOCK_KIND()))),f("total",L2("Preguntas","Questions"),sel("total",[["4","4"],["6","6"],["10","10"]])),f("lang",L2("Idioma","Language"),sel("lang",[["",L2("El de la oferta","The posting's")],["es","Español"],["en","English"]]))),
+      state.mkBusy?waiting(L2("Claude está leyendo la oferta y preparando las preguntas…","Claude is reading the posting and preparing the questions…")):h("div",{class:"row"},h("button",{class:"btn primary",onclick:start},L2("Empezar","Start")))]);
+}
+function topicRow(t){
+  const d=h("details",{class:"tp",open:state.tOpen===t.id},h("summary",{},h("span",{},t.title,t.from?h("small",{text:t.from}):null),t.times>1?h("span",{class:"lbl red",title:L2("Veces que ha salido","Times it came up"),text:"×"+t.times}):null),
+    h("div",{class:"tp-b"},t.why?h("p",{class:"muted",text:t.why}):null,t.tip?h("p",{text:t.tip}):null,h("div",{class:"row"},
+      h("button",{class:"btn small primary",onclick:()=>write(()=>practice("topic",{id:t.id,done:true}),L2("Aprendido","Learned"))},L2("Ya lo sé","I know it")),
+      h("button",{class:"btn small ai",onclick:()=>askClaude(L2(`Explícame paso a paso «${t.title}», como para poder contarlo en una entrevista. Empieza por la idea principal y hazme una pregunta al final para ver si lo he entendido.`,`Explain “${t.title}” step by step, so that I can tell it in an interview. Start with the main idea and end with a question to check I understood.`))},L2("Explícamelo","Explain it")),
+      h("button",{class:"btn small",onclick:()=>write(()=>practice("topic",{id:t.id,remove:true}),T("deleted"))},L2("Quitar","Remove")))));
+  d.addEventListener("toggle",()=>{ if(d.open) state.tOpen=t.id; else if(state.tOpen===t.id) state.tOpen=null; });
+  return d;
+}
+function renderPrep(force){
+  const now=document.activeElement; if(!force&&now&&$("#view-prep").contains(now)&&/^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName)) return; // someone is writing
+  const P=state.practice||{topics:[],mocks:[]}, m=P.mocks.find(x=>x.id===state.mock), main=$("#pr-main"), old=toReview(21), past=[...P.mocks].reverse().filter(x=>x!==m);
+  if(!state.loaded){ main.replaceChildren(h("div",{class:"empty",text:T("loading")})); return; }
+  main.replaceChildren(...[m?mockCard(m):mockForm(),
+    !m&&old.length?h("div",{class:"card"},h("h2",{},L2("¿Qué tal fueron?","How did they go?"),h("span",{class:"count",text:String(old.length)})),h("div",{class:"pr-rows"},...old.map(e=>h("div",{class:"pr-row"},h("div",{},h("b",{text:evLabel(e)}),h("span",{class:"muted",text:fmtShort(new Date(e.start))})),h("button",{class:"btn small",onclick:()=>openReview(e)},L2("Repasar","Review")),h("button",{class:"btn small",onclick:()=>skipReview(e)},L2("Omitir","Skip")))))):null,
+    !m&&past.length?h("div",{class:"card"},h("h2",{},L2("Simulacros anteriores","Earlier practice")),h("div",{class:"pr-rows"},...past.slice(0,12).map(x=>h("div",{class:"pr-row"},h("div",{},h("b",{text:[x.role,x.company].filter(Boolean).join(" · ")}),h("span",{class:"muted",text:`${fmtShort(new Date(x.at))} · ${MOCK_KIND()[x.kind]} · `+(x.end?`${x.end.score}/100`:L2(`pregunta ${x.turns.length} de ${x.total}`,`question ${x.turns.length} of ${x.total}`))})),
+      h("button",{class:"btn small"+(x.end?"":" primary"),onclick:()=>{ state.mock=x.id; state.mkDraft=""; renderPrep(true); scrollTo({top:0}); }},x.end?L2("Ver","See"):L2("Seguir","Continue")),h("button",{class:"btn small",onclick:()=>write(()=>api("/api/practice/mock/"+encodeURIComponent(x.id),{method:"DELETE"}),T("deleted"))},L2("Borrar","Delete")))))):null].filter(Boolean));
+  const todo=openTopics().sort((a,b)=>b.times-a.times||String(b.at).localeCompare(String(a.at))), known=P.topics.filter(t=>t.done), add=h("input",{type:"text",id:"tp-new",placeholder:L2("Añadir un tema…","Add a topic…"),"aria-label":L2("Añadir un tema","Add a topic")});
+  $("#pr-side").replaceChildren(h("div",{class:"card"},h("h2",{},L2("Para estudiar","To study"),h("span",{class:"count",text:todo.length?String(todo.length):""})),h("div",{class:"pr-rows"},
+    ...(todo.length?todo.map(topicRow):[h("div",{class:"empty",style:"padding:14px 16px",text:L2("Aquí aparece lo que se te resista en las entrevistas y en los simulacros.","What gives you trouble in interviews and practice appears here.")})]),
+    h("form",{class:"tp-add",onsubmit:e=>{ e.preventDefault(); const title=add.value.trim(); if(title){ add.blur(); write(()=>practice("topic",{title}),T("saved")); } }},add,h("button",{class:"btn",type:"submit"},L2("Añadir","Add"))),
+    known.length?h("details",{class:"tp"},h("summary",{},h("span",{class:"muted",text:L2(`Ya aprendidos (${known.length})`,`Learned (${known.length})`)})),...known.map(t=>h("div",{class:"pr-row"},h("div",{text:t.title}),h("button",{class:"btn small",onclick:()=>write(()=>practice("topic",{id:t.id,done:false}),T("saved"))},L2("Volver a estudiar","Study again"))))):null)));
 }
 
 /* drawers */
@@ -2047,6 +2158,7 @@ function renderDrawer(){
       ["new","drafted"].includes(a.status)?h("button",{class:"btn small primary",onclick:()=>markApplied(a)},T("markApplied")):null,
       ["new","drafted","applied"].includes(a.status)?h("button",{class:"btn small work-fill",onclick:()=>{ closeLayer(); fillFlow({title:a.role,company:a.company,url:a.source}); }},T("pkFill")):null,
       a.status==="interview"?h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); const ne=nextEventFor(a.key); askClaude(T("promptPrep",ne?evLabel(ne):a.role,a.company,a.role,ne&&ne.start?`${fmtDay(new Date(ne.start))} ${hm(new Date(ne.start))}`:T("tbd"))); }},T("prepInterview")):null,
+      ["applied","interview"].includes(a.status)?h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); newMock(a.key); }},L2("Hacer un simulacro","Do a practice interview")):null,
       isStale(a)?h("button",{class:"btn small",onclick:()=>updateApp(a.key,{status:"no_response",reason:T("quietDays",daysQuiet(a))})},T("markNoResp")):null),
     h("div",{class:"hr"}),h("div",{class:"row"},h("button",{class:"btn small",onclick:()=>editApp(a)},ic("edit"),L2("Corregir empresa, puesto o fecha","Correct company, job or date")),deleteControl(L2("Borrar candidatura","Delete application"),()=>write(()=>api("/api/apps/delete",posts({key:a.key})),T("deleted")).then(ok=>ok&&closeLayer()))));
   openDrawerApp=a.key; if(draft!=null) notes.value=draft; if(top) $("#layer .dr-b").scrollTop=top;
@@ -2068,6 +2180,7 @@ function openEvent(id){
     e.notes?h("div",{class:"notes-view",text:e.notes}):null,
     h("div",{class:"row"},h("button",{class:"btn",onclick:()=>openEventForm(e)},T("edit")),e.status!=="done"?h("button",{class:"btn",onclick:()=>saveEvent({...e,status:"done"}).then(closeLayer)},T("markDone")):null,e.status!=="cancelled"?h("button",{class:"btn",onclick:()=>saveEvent({...e,status:"cancelled"}).then(closeLayer)},T("cancelEv")):null),
     a&&["interview","test","call"].includes(e.kind)&&e.status!=="done"&&e.status!=="cancelled"?h("div",{class:"prep"},h("button",{class:"btn primary ai",onclick:()=>{ closeLayer(); askClaude(T("promptPrep",evLabel(e),a.company,a.role,s?`${fmtDay(s)} ${hm(s)}`:T("tbd"))); }},T("prepInterview"))):null,
+    e.start&&["interview","test","call"].includes(e.kind)&&e.status!=="cancelled"?h("div",{class:"prep"},evEnd(e)<=Date.now()?h("button",{class:"btn",onclick:()=>openReview(e)},L2("Repasar cómo fue","Review how it went")):a?h("button",{class:"btn ai",onclick:()=>{ closeLayer(); newMock(a.key); }},L2("Hacer un simulacro","Do a practice interview")):null):null,
     a&&e.kind==="followup"?h("div",{class:"prep"},h("button",{class:"btn primary ai",onclick:()=>{ closeLayer(); askClaude(T("promptFollow",a.company,a.role)); }},T("draftFollow"))):null,
     h("div",{class:"hr"}),deleteControl(T("deleteEv"),()=>deleteEvent(e.id).then(closeLayer)));
 }
@@ -2138,6 +2251,7 @@ function chatSummary(){
     "",`Availability (${TZ}): ${av}. Fixed: ${fx||"none"}. Buffer ${state.avail.bufferMin??15} min, notice ${state.avail.minNoticeHours??12} h.`,
     `Free start windows, next 14 days (MM-DD earliest-latest start), 60 min: ${slotLines(s60)}`,
     `90 min: ${slotLines(s90)}`,
+    ...(openTopics().length?["",`Study list (what they could not explain in past interviews; use it when preparing the next one): ${openTopics().slice(0,30).map(t=>t.title).join("; ")}`]:[]),
     ...(state.notes.length?["",`Recent journal notes (${Math.min(12,state.notes.length)} of ${state.notes.length}; radar/notes.json has all):`,...[...state.notes].sort((x,y)=>String(y.createdAt).localeCompare(String(x.createdAt))).slice(0,12).map(n=>`- ${String(n.createdAt).slice(0,10)}${n.appKey?` [${n.appKey}]`:""}: ${n.text.replace(/\s+/g," ").slice(0,220)}`)]:[]),
     ...(state.jobsLoaded?["",`Top new postings (${Math.min(10,rankedJobs("new").length)} of ${rankedJobs("new").length} new; key | title | company | fit | first seen):`,...rankedJobs("new").slice(0,10).map(j=>`- ${j.key} | ${j.title} | ${j.company} | ${j.fit} | ${j.first_seen}`)]:[])].join("\n");
 }
@@ -2326,7 +2440,7 @@ $("#sort").addEventListener("change",e=>{state.sort=e.target.value;renderBoard()
 $("#new-app").onclick=openNewApp;
 $("#mode-board").onclick=()=>{ state.appsMode="board"; lsSet("radar.appsmode","board"); renderBoard(); };
 $("#mode-table").onclick=()=>{ state.appsMode="table"; lsSet("radar.appsmode","table"); renderBoard(); };
-$("#notify").onclick=toggleReminders;
+$("#notify").onclick=openAlerts;
 $("#rh-owner").onclick=e=>{ e.preventDefault(); setView("profile"); };
 $("#jm-top").onclick=()=>{ state.jobsMode="top"; renderJobs(); };
 $("#jm-search").onclick=()=>{ state.jobsMode="search"; renderJobs(); setTimeout(()=>$("#hq").focus(),30); };
@@ -2346,13 +2460,12 @@ document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   const tag=(e.target.tagName||"").toLowerCase(); if(tag==="input"||tag==="textarea"||tag==="select"||e.target.isContentEditable) return;
   if($("#layer").children.length) return;
-  if(e.key==="1") setView("overview"); else if(e.key==="2") setView("calendar"); else if(e.key==="3") setView("apps"); else if(e.key==="4") setView("jobs"); else if(e.key==="5") setView("notes"); else if(e.key==="6") setView("insights");
-  else if(e.key==="7"){ setView("chat"); $("#ch-input").focus(); e.preventDefault(); }
+  if(e.key==="1") setView("overview"); else if(e.key==="2") setView("calendar"); else if(e.key==="3") setView("apps"); else if(e.key==="4") setView("jobs"); else if(e.key==="5") setView("prep"); else if(e.key==="6") setView("notes"); else if(e.key==="7") setView("insights");
+  else if(e.key==="8"){ setView("chat"); $("#ch-input").focus(); e.preventDefault(); }
   else if(e.key==="/"){ e.preventDefault(); setView("apps"); $("#q").focus(); }
   else if(e.key==="n"){ e.preventDefault(); openEventForm({}); }
 });
 const fitChat=()=>document.documentElement.style.setProperty("--off",Math.max(0,Math.round($(".repohead").getBoundingClientRect().top))+"px"); addEventListener("scroll",fitChat,{passive:true}); addEventListener("resize",fitChat); fitChat();
-setInterval(checkReminders,30000);
 $("#ch-form").addEventListener("submit",e=>{ e.preventDefault(); if(chat.busy) return toast(L2("Claude está respondiendo, espera un momento","Claude is answering, one moment")); const v=$("#ch-input").value; $("#ch-input").value=""; $("#ch-input").style.height=""; askClaude(v); });
 $("#ch-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); $("#ch-form").requestSubmit(); } });
 $("#ch-input").addEventListener("input",e=>{ e.target.style.height="auto"; e.target.style.height=Math.min(160,e.target.scrollHeight)+"px"; });
@@ -2375,10 +2488,9 @@ LANG=lsGet("radar.lang",null)||((navigator.language||"en").toLowerCase().startsW
 state.cal.mode=lsGet("radar.calmode",innerWidth<700?"month":"week");
 state.jobSort=lsGet("radar.jobsort","fit");
 state.appsMode=lsGet("radar.appsmode",innerWidth<700?"board":"board"); state.filter=lsGet("radar.filter","open");
-$("#notify").setAttribute("aria-pressed",String(remindersOn()));
 applyI18n(); setSync("",T("loading"));
-const hashView=location.hash.slice(1); const startView=["overview","calendar","apps","jobs","notes","insights","profile","chat"].includes(hashView)?hashView:lsGet("radar.view","overview"); setView(startView==="chat"&&innerWidth>1100?"overview":startView);
-renderChat(); load().then(()=>{ checkReminders(); checkMail(); });
+const hashView=location.hash.slice(1); const startView=["overview","calendar","apps","jobs","prep","notes","insights","profile","chat"].includes(hashView)?hashView:lsGet("radar.view","overview"); setView(startView==="chat"&&innerWidth>1100?"overview":startView);
+renderChat(); load().then(()=>checkMail());
 setInterval(poll,3000); setInterval(()=>{ if(state.lastMain==="overview"&&!document.hidden) renderOverview(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) poll(); });
 </script>

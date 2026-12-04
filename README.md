@@ -24,6 +24,8 @@ Le dices a Claude qué trabajo quieres y Radar te trae las ofertas que encajan c
 | **Te dice cuáles merecen la pena** | Claude lee cada oferta, le pone nota y explica por qué encaja contigo y qué te falta. |
 | **Escribe el CV y la carta** | Para cada oferta, solo con lo que hay en tu perfil. Los cambias dentro de Radar y los guardas en PDF, con foto o sin ella. |
 | **Te dice cuánto pagan** | El sueldo de la oferta o, si no lo pone, una estimación con sus fuentes. |
+| **Te prepara las entrevistas** | Haces un simulacro con Claude, que te corrige cada respuesta. Después de las de verdad apuntas lo que se te resistió y pasa a tu lista de estudio. |
+| **Te avisa** | El día antes y una hora antes de cada entrevista, aunque Radar esté cerrado. Se quita con un clic. |
 | **Lleva la cuenta** | Candidaturas, entrevistas, huecos libres y notas. |
 
 No hace falta saber de ordenadores: le hablas normal. «Ahora prefiero algo en remoto», «primero las de media jornada».
@@ -32,6 +34,9 @@ No hace falta saber de ordenadores: le hablas normal. «Ahora prefiero algo en r
 <tr>
 <td width="50%"><img src="assets/readme/cv.webp" alt="CV escrito para una oferta"><br><sub>Un CV para cada oferta</sub></td>
 <td width="50%"><img src="assets/readme/resumen.webp" alt="Resumen con la próxima entrevista y las candidaturas"><br><sub>Tu semana de un vistazo</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="assets/readme/preparacion.webp" alt="Simulacro de entrevista con la corrección de cada respuesta y la lista de estudio"><br><sub>Un simulacro antes de la entrevista de verdad</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="assets/readme/candidaturas.webp" alt="Tablero de candidaturas en modo oscuro"><br><sub>Tus candidaturas. Dos aspectos, Clásico y Cristal, en claro y en oscuro</sub></td>
@@ -86,7 +91,7 @@ Cuando una candidatura se marca como rechazada, sus documentos se borran una sem
 
 ## English
 
-Radar is a desktop app for your job search: it finds postings, Claude scores them against your profile, and it writes a CV and cover letter for each one. The app is in Spanish and English (button at the top right).
+Radar is a desktop app for your job search: it finds postings, Claude scores them against your profile, it writes a CV and cover letter for each one, and it helps you practise for interviews. The app is in Spanish and English (button at the top right).
 
 Download it from [Releases](../../releases/latest), open it, sign in with your own Claude account (paid plan or pay per use), and say what job you want. On Windows: **More info → Run anyway**. On a Mac, the first time: **System Settings → Privacy & Security → Open Anyway**. Radar stores your data only on your computer; what Claude reads is sent to Anthropic under your account.
 

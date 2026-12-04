@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
-import { busy, checkClaude, keepSchedule, locateMissing, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { busy, checkClaude, comparePostings, keepSchedule, locateMissing, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { runReminders, watchReminders } from "./reminders";
 import { checkUpdate } from "./update";
 import { COMPILED } from "./root";
 import { sharpIcon } from "./winicon";
@@ -29,6 +30,7 @@ function openWindow(url: string) {
 
 export async function launch(root: string) {
   mkdirSync(root, { recursive: true });
+  if (process.argv.includes("--remind")) { await runReminders(); process.exit(0); } // the scheduler, at the time of a reminder
   const port = Number(arg("--port")) || portFor(root), check = process.argv.includes("--check"), open = !check && !process.argv.includes("--no-open"); // --check: the scheduler looking for new postings
   const url = `http://127.0.0.1:${port}/`;
   let server: ReturnType<typeof startServer>;
@@ -40,10 +42,10 @@ export async function launch(root: string) {
   }
   const signedIn = checkClaude();
   if (check) signedIn.then(() => runAlerts()).catch(() => {});
-  else { tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
+  else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
   if (open) openWindow(`http://127.0.0.1:${server.port}/`);
   else { console.log(`Radar: http://127.0.0.1:${server.port}/`); if (!check && !process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
-  setTimeout(() => locateMissing().catch(() => {}), 4000);
+  setTimeout(() => locateMissing().then(() => comparePostings()).catch(() => {}), 4000);
 
   // Quit once the window is closed. A search already running is allowed to finish.
   let idle = 0; const started = Date.now();

@@ -20,25 +20,34 @@ export function times(every: number, at: string): string[] {
   const [h, m] = at.split(":").map(Number), n = every >= 24 ? 1 : Math.round(24 / every);
   return Array.from({ length: n }, (_, i) => `${String((h + i * every) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
 }
-export async function schedule(every: number, at: string) {
-  const args = [...SELF.slice(1), "--check", "--dir", ROOT], when = times(every, at);
+/** One scheduled task of the system: `win` are PowerShell triggers, `mac` the same times for launchd. */
+async function register(suffix: string, flag: string, win: string[], mac: Record<string, number>[]) {
+  const args = [...SELF.slice(1), flag, "--dir", ROOT];
   if (process.platform === "win32") return ps(`$a=New-ScheduledTaskAction -Execute ${q(SELF[0])} -Argument ${q(args.map(a => /\s/.test(a) ? `"${a}"` : a).join(" "))}; `
     + `$s=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1); `
-    + `Register-ScheduledTask -TaskName ${q(TASK)} -Action $a -Settings $s -Force -Trigger @(${when.map(t => `(New-ScheduledTaskTrigger -Daily -At ${q(t)})`).join(",")})`);
+    + `Register-ScheduledTask -TaskName ${q(TASK + suffix)} -Action $a -Settings $s -Force -Trigger @(${win.join(",")})`);
   if (process.platform !== "darwin") throw new Error("Alerts work on Windows and Mac");
-  const dir = join(homedir(), "Library/LaunchAgents"), file = join(dir, `${AGENT}.plist`); mkdirSync(dir, { recursive: true });
-  await unschedule();
-  writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>${AGENT}</string>`
-    + `<key>ProgramArguments</key><array>${[SELF[0], ...args].map(a => `<string>${xml(a)}</string>`).join("")}</array><key>StartCalendarInterval</key><array>${when.map(t => `<dict><key>Hour</key><integer>${+t.slice(0, 2)}</integer><key>Minute</key><integer>${+t.slice(3)}</integer></dict>`).join("")}</array></dict></plist>`);
+  const dir = join(homedir(), "Library/LaunchAgents"), name = AGENT + suffix.trim().replace(/^(?=.)/, "."), file = join(dir, `${name}.plist`); mkdirSync(dir, { recursive: true });
+  await unregister(suffix);
+  writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>${name}</string>`
+    + `<key>ProgramArguments</key><array>${[SELF[0], ...args].map(a => `<string>${xml(a)}</string>`).join("")}</array><key>StartCalendarInterval</key><array>${mac.map(t => `<dict>${Object.entries(t).map(([k, v]) => `<key>${k}</key><integer>${v}</integer>`).join("")}</dict>`).join("")}</array></dict></plist>`);
   await run(["launchctl", "bootstrap", `gui/${userInfo().uid}`, file]);
 }
-export async function unschedule() {
-  if (process.platform === "win32") return ps(`Get-ScheduledTask -TaskName ${q(TASK)} -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false`);
-  const file = join(homedir(), "Library/LaunchAgents", `${AGENT}.plist`);
-  if (existsSync(file)) { await run(["launchctl", "bootout", `gui/${userInfo().uid}/${AGENT}`]).catch(() => {}); await Bun.file(file).delete(); }
+async function unregister(suffix: string) {
+  if (process.platform === "win32") return ps(`Get-ScheduledTask -TaskName ${q(TASK + suffix)} -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false`);
+  const name = AGENT + suffix.trim().replace(/^(?=.)/, "."), file = join(homedir(), "Library/LaunchAgents", `${name}.plist`);
+  if (existsSync(file)) { await run(["launchctl", "bootout", `gui/${userInfo().uid}/${name}`]).catch(() => {}); await Bun.file(file).delete(); }
+}
+export const schedule = (every: number, at: string) => { const when = times(every, at); return register("", "--check", when.map(t => `(New-ScheduledTaskTrigger -Daily -At ${q(t)})`), when.map(t => ({ Hour: +t.slice(0, 2), Minute: +t.slice(3) }))); };
+export const unschedule = () => unregister("");
+/** Exact moments, once each: interview reminders. */
+export function scheduleAt(when: Date[]) {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return when.length ? register(" reminders", "--remind", when.map(d => `(New-ScheduledTaskTrigger -Once -At ${q(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:00`)})`),
+    when.map(d => ({ Month: d.getMonth() + 1, Day: d.getDate(), Hour: d.getHours(), Minute: d.getMinutes() }))) : unregister(" reminders");
 }
 /** Titles come from job sites: they travel as data, never as part of a command. */
-export async function notify(title: string, text: string) {
+export async function notify(title: string, text: string, action?: { label: string; url: string }) {
   if (process.platform === "darwin") return run(["osascript", "-e", "on run a", "-e", "display notification (item 2 of a) with title (item 1 of a)", "-e", "end run", title, text]);
   if (process.platform !== "win32") return;
   const icon = join(process.env.LOCALAPPDATA ?? homedir(), "Radar", "radar.ico"); mkdirSync(join(icon, ".."), { recursive: true }); await Bun.write(icon, Bun.file(ICON as unknown as string));
@@ -46,9 +55,9 @@ export async function notify(title: string, text: string) {
 $o='HKCU:\\Software\\Classes\\radar-open'; New-Item "$o\\shell\\open\\command" -Force|Out-Null; Set-ItemProperty $o '(default)' 'URL:Radar'; Set-ItemProperty $o 'URL Protocol' ''; Set-ItemProperty "$o\\shell\\open\\command" '(default)' $env:R_OPEN;
 [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null; [Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]|Out-Null;
 $e={param($s) [Security.SecurityElement]::Escape($s)}; $x=New-Object Windows.Data.Xml.Dom.XmlDocument;
-$x.LoadXml('<toast activationType="protocol" launch="radar-open:"><visual><binding template="ToastGeneric"><text>'+(& $e $env:R_TITLE)+'</text><text>'+(& $e $env:R_TEXT)+'</text></binding></visual></toast>');
+$x.LoadXml('<toast activationType="protocol" launch="radar-open:"><visual><binding template="ToastGeneric"><text>'+(& $e $env:R_TITLE)+'</text><text>'+(& $e $env:R_TEXT)+'</text></binding></visual>'+$(if($env:R_URL){'<actions><action activationType="protocol" content="'+(& $e $env:R_LABEL)+'" arguments="'+(& $e $env:R_URL)+'"/></actions>'})+'</toast>');
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Radar').Show([Windows.UI.Notifications.ToastNotification]::new($x)); Start-Sleep 1`,
-  { R_ICON: icon, R_TITLE: title, R_TEXT: text, R_OPEN: [...SELF, "--dir", ROOT].map(a => `"${a}"`).join(" ") });
+  { R_ICON: icon, R_TITLE: title, R_TEXT: text, R_URL: action?.url ?? "", R_LABEL: action?.label ?? "", R_OPEN: [...SELF, "--dir", ROOT].map(a => `"${a}"`).join(" ") });
 }
 
 /* ---- email: from the person's own mailbox to themselves. The app password lives in the system's password vault. ---- */
