@@ -18,19 +18,32 @@ def draw(n: int, margin: float = 0.0) -> Image.Image:
     im = im.resize((S, box)).crop((0, -m, S, S - m)).convert("RGBA")
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((m, m, S - m - 1, S - m - 1), box * 0.23, outline=EDGE, width=max(round(box * 0.014), S // n if n < 64 else 1))  # visible on dark bars
-    grow = 1.16 if n < 32 else 1.06 if n < 64 else 1  # the letter fills more of the small ones
-    at = lambda x, y: (m + box * (0.5 + (x - 50.5) / 100 * grow), m + box * (0.5 + (y - 50.5) / 100 * grow))
-    def dot(x, y, r, c):
-        (x, y), r = at(x, y), r / 100 * grow * box
-        d.ellipse((x - r, y - r, x + r, y + r), fill=c)
-    arc = [(51.5 + 16.5 * math.cos(math.radians(a)), 42.5 + 16.5 * math.sin(math.radians(a))) for a in range(-90, 91, 2)]
-    for path in ([(33, 75), (33, 26), *arc, (46, 59)], [(53, 60), (68, 75)]):
-        for (x1, y1), (x2, y2) in zip(path, path[1:]):
-            steps = max(1, int(math.hypot(x2 - x1, y2 - y1) * box / 100 / 2))
-            for i in range(steps + 1):
-                dot(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, 5.25, WHITE)
-    if n >= 24:
-        dot(50.5, 42.5, 5.6, HIT)
+    small = n < 32  # fewer and thicker lines
+    grow, w = (1.12 if small else 1.05 if n < 64 else 1) * box / 100, 8 if small else 6 if n < 64 else 4.5
+    c = S / 2
+    def ring(d, r, w, fill):
+        for x in (r + w / 2, r - w / 2):
+            d.ellipse((c - x * grow, c - x * grow, c + x * grow, c + x * grow), fill=fill if x > r else 0)
+    def paint(mask, color):
+        im.paste(Image.new("RGB", (S, S), color), (0, 0), mask)
+    sweep = Image.new("L", (S, S), 0)
+    e = ImageDraw.Draw(sweep)
+    for a in range(180):  # it fades away behind the needle
+        e.pieslice((c - 34 * grow, c - 34 * grow, c + 34 * grow, c + 34 * grow), -135 + a / 2, -134.4 + a / 2, fill=round(230 * a / 180))
+    paint(sweep, HIT)
+    if not small:
+        inner = Image.new("L", (S, S), 0)
+        ring(ImageDraw.Draw(inner), 18, 3, 128)
+        paint(inner, HIT)
+    lines = Image.new("L", (S, S), 0)
+    e = ImageDraw.Draw(lines)
+    ring(e, 34, w, 255)
+    end = c + 33 * grow * math.cos(math.radians(45)), c - 33 * grow * math.sin(math.radians(45))
+    e.line((c, c, *end), fill=255, width=round(w * grow))
+    e.ellipse((c - w * grow / 2, c - w * grow / 2, c + w * grow / 2, c + w * grow / 2), fill=255)
+    paint(lines, HIT)
+    x, y, q = c - 14 * grow, c + 10 * grow, (8 if small else 6) * grow
+    d.ellipse((x - q, y - q, x + q, y + q), fill=WHITE)
     im.putalpha(shape)
     return im.resize((n, n), Image.BOX if n < 256 else Image.LANCZOS)
 

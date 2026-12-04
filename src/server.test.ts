@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
-import { parseCsv, rowKeys, STATUSES, toCsv } from "./server";
+import { parseCsv, readUsage, rowKeys, STATUSES, toCsv } from "./server";
 
 describe("tracker CSV", () => {
   test("round-trips quoted fields, commas, quotes and newlines", () => {
@@ -221,6 +221,14 @@ describe("mailbox", () => {
     expect(mail.headers(d.split("\r\n\r\n")[0])).toMatchObject({ to: "r@acme.com", "in-reply-to": "<2@acme>", references: "<1@acme> <2@acme>" }); expect(mail.words(mail.headers(d).subject)).toBe("Re: Entrevista mañana"); expect(mail.mailText(d)).toBe("Hola:\nAllí estaré.\nAna");
     expect(d).not.toMatch(/radar|claude|x-mailer|user-agent/i);
     expect(mail.ownWords("Sí, me va bien.\nEl vie, 4 dic 2026 a las 10:00, Bo\n<b@x.com> escribió:\n> hola")).toBe("Sí, me va bien."); expect(mail.ownWords("On Friday I can.")).toBe("On Friday I can.");
+  });
+  test("what is left of the Claude plan", () => {
+    const u = readUsage(`You are...
+
+Current session: 75% used · resets 11:10pm (Europe/Berlin)
+Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
+`, new Date(2026, 11, 30, 20, 0));
+    expect(u.map(x => [x.week, x.used, +new Date(x.resets!)])).toEqual([[false, 75, +new Date(2026, 11, 30, 23, 10)], [true, 13, +new Date(2027, 0, 2, 12, 0)]]); expect(readUsage("Not a plan")).toEqual([]);
   });
   test("talks to a mail server without changing anything", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-imap-"));

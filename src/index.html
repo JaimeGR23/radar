@@ -629,13 +629,14 @@ dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt
 [data-look="glass"] .toast{border-radius:999px}
 @media (max-width:1100px){[data-look="glass"] .chatpanel{height:auto;margin:8px 12px}}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:root[data-look="glass"]{--surface:var(--solid);--glass:var(--solid);--card:var(--solid);--window:var(--solid);--btn:var(--solid);--edge:var(--line)}:root[data-look="glass"] .tabs{backdrop-filter:none!important}}
+.ch-use{display:flex;gap:16px;padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.ch-use>div{flex:1;min-width:0}.ch-use b{color:var(--fg);font-weight:600}.ch-use i{display:block;height:4px;border-radius:9px;margin-top:5px;background:linear-gradient(90deg,var(--c) var(--left),var(--surface-3) 0)}
 </style>
 </head>
 <body>
 <header class="gh-top">
   <div class="top-in">
     <div class="brand">
-      <svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="logo-bg" x2="0" y2="1"><stop stop-color="#2a2d35"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient></defs><rect x=".7" y=".7" width="98.6" height="98.6" rx="22.5" fill="url(#logo-bg)" stroke="#4a4f5b" stroke-width="1.4"/><g fill="none" stroke="#fff" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"><path d="M33 75V26H51.5a16.5 16.5 0 0 1 0 33H46"/><path d="M53 60 68 75"/></g><circle cx="50.5" cy="42.5" r="5.6" fill="#8fe3c0"/></svg>
+      <svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="logo-bg" x2="0" y2="1"><stop stop-color="#2a2d35"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient><linearGradient id="logo-sweep"><stop stop-color="#8fe3c0" stop-opacity="0"/><stop offset="1" stop-color="#8fe3c0" stop-opacity=".9"/></linearGradient></defs><rect x=".7" y=".7" width="98.6" height="98.6" rx="22.5" fill="url(#logo-bg)" stroke="#4a4f5b" stroke-width="1.4"/><path d="M50 50 26 26A34 34 0 0 1 74 26Z" fill="url(#logo-sweep)"/><g fill="none" stroke="#8fe3c0"><circle cx="50" cy="50" r="18" stroke-width="3" opacity=".5"/><circle cx="50" cy="50" r="34" stroke-width="4.5"/><path d="M50 50 73.3 26.7" stroke-width="4.5" stroke-linecap="round"/></g><circle cx="36" cy="60" r="6" fill="#fff"/></svg>
       <nav class="crumbs" aria-label="Breadcrumb"><a href="#profile" id="rh-owner" class="me-btn"></a><span class="sep">/</span><b data-i18n="repoName"></b><span class="gh-label" data-i18n="private"></span></nav>
     </div>
     <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text"></span><button class="ver" id="ver"></button>
@@ -823,6 +824,7 @@ dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt
       <h2 data-i18n="askClaude"></h2>
       <button class="btn small" id="ch-new" data-i18n="newChat"></button>
     </div>
+    <div class="ch-use" id="ch-use" hidden></div>
     <div class="workbar" id="workbar" hidden><span class="wdot"></span><span id="workbar-text"></span><button class="btn small" id="work-exit"></button></div>
     <div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>
     <div class="ch-sugg" id="ch-sugg"></div>
@@ -1094,6 +1096,12 @@ function updateSync(){
 }
 async function write(fn,msg){ try{ await fn(); if(msg) toast(msg); await load(); return true; }catch(e){ toast(T("saveFail")+": "+e.message); return false; } }
 /* applications whose "application received" email arrived are marked applied by the server; tell the user */
+/** How much of their Claude plan is left, as Claude Code itself says it. Asking costs nothing. */
+async function claudeUse(){
+  const box=$("#ch-use"); if(document.hidden||!state.feat?.claude) return; let U=[]; try{ U=(await api("/api/claude/usage")).usage; }catch{}
+  box.hidden=!U.length; box.replaceChildren(...U.map(u=>{ const left=100-u.used, at=u.resets?new Date(u.resets):null, day=at&&ymd(at)!==todayYmd()?fmtShort(at)+" ":"";
+    return h("div",{title:L2("Cuenta todo lo que haces con Claude, también fuera de Radar","Everything you do with Claude counts, also outside Radar")},u.week?L2("Esta semana queda ","Left this week: "):L2("Ahora te queda ","Left now: "),h("b",{text:left+"%"}),h("div",{text:at?L2("Se renueva: ","Renews: ")+day+hm(at):""}),h("i",{style:`--left:${left}%;--c:var(${left<=10?"--bad":left<=25?"--amber":"--good"})`})); }));
+}
 async function checkMail(force){ try{ const r=await api("/api/gmail/confirmations",{method:"POST",body:JSON.stringify({force:!!force})}); if(r.marked?.length){ toast(T("mailApplied",r.marked.map(m=>m.company).join(", "))); await load(); if(state.lastMain==="jobs") loadJobs(); } }catch{} }
 const markApplied=async(a)=>{ if(await write(()=>api("/api/apps/applied",{method:"POST",body:JSON.stringify({key:a.key})}),T("appliedDone",a.company))){ closeLayer(); if(state.lastMain==="jobs") loadJobs(); } };
 const updateApp=(key,patch,msg=T("saved"))=>write(()=>api("/api/apps/update",{method:"POST",body:JSON.stringify({key,patch})}),msg);
@@ -2534,7 +2542,7 @@ async function askClaude(text){
         if(ev.type==="TEXT_MESSAGE_START"){ if(acc&&!acc.endsWith("\n")) acc+="\n\n"; }
         else if(ev.type==="TEXT_MESSAGE_CONTENT"){ acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
         else if(ev.type==="TOOL_CALL_START"){ const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
-        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; if(ev.threadId) chat.sessionId=ev.threadId; }
+        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; claudeUse(); if(ev.threadId) chat.sessionId=ev.threadId; }
         else if(ev.type==="RUN_ERROR") err=ev.message; }
     }
   }catch(e){ err=e.name==="AbortError"?"stopped":e.message; }
@@ -2559,7 +2567,7 @@ if(navigator.userAgentData?.brands?.some(b=>b.brand==="Chromium")){
   new ResizeObserver(([e])=>{ const b=e.target.getBoundingClientRect(), w=Math.round(b.width), t=Math.round(b.height); if(!w||!t) return;
     img.setAttribute("width",w); img.setAttribute("height",t); img.setAttribute("href","data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="${ns}" width="${w}" height="${t}"><defs><linearGradient id="x"><stop stop-color="#000"/><stop offset="1" stop-color="#f00"/></linearGradient><linearGradient id="y" x2="0" y2="1"><stop stop-color="#000"/><stop offset="1" stop-color="#0f0"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="${w}" height="${t}" fill="url(#x)"/><rect width="${w}" height="${t}" fill="url(#y)" style="mix-blend-mode:screen"/><rect x="9" y="9" width="${w-18}" height="${t-18}" rx="${t/2-9}" fill="#808000" filter="url(#b)"/></svg>`)); document.documentElement.dataset.lens=""; }).observe($(".tabs"));
 }
-new EventSource("/api/alive"); // closing the window ends this stream, and Radar quits
+new EventSource("/api/alive"); setTimeout(claudeUse,1500); setInterval(claudeUse,3*60000); document.addEventListener("visibilitychange",claudeUse); // closing the window ends this stream, and Radar quits
 document.addEventListener("click",e=>{ const a=e.target.closest?.("a[href^='https:']"); if(!a) return; e.preventDefault(); api("/api/open",{method:"POST",body:JSON.stringify({url:a.href})}).catch(err=>toast(err.message)); },true);
 for(const t of document.querySelectorAll(".tab")) t.addEventListener("click",()=>{ const go=()=>setView(t.dataset.view); if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go); else go(); });
 $("#lang").onclick=()=>{ LANG=LANG==="es"?"en":"es"; lsSet("radar.lang",LANG); api("/api/settings",posts({language:LANG})).catch(()=>{}); applyI18n(); state.finder=null; renderAll(); renderChat(); };

@@ -1132,6 +1132,25 @@ export const docFile = (b: any) => join(DOCS, docKey(b) + ".json");
 const docKeys = () => { try { return Object.fromEntries(readdirSync(DOCS).filter(f => f.endsWith(".json")).map(f => [f.slice(0, -5), !!readJson<any>(join(DOCS, f), {}).cv])); } catch { return {}; } };
 const photoUri = () => existsSync(PHOTO) ? `data:image/jpeg;base64,${readFileSync(PHOTO).toString("base64")}` : null;
 function writeDoc(file: string, d: Doc) { mkdirSync(DOCS, { recursive: true }); writeJson(file, d); }
+/** "Current session: 75% used · resets Dec 4, 11:10pm (Europe/Berlin)": the lines Claude Code shows for /usage, with the time of this computer. */
+export function readUsage(text: string, now = new Date()): { week: boolean; used: number; resets: string | null }[] {
+  return [...text.matchAll(/^Current (session|week)( \(all models\))?: (\d+)% used(?: · resets (?:([A-Z][a-z]{2}) (\d+),? (?:at )?)?(\d+)(?::(\d+))?(am|pm))?/gm)].map(([, kind, , used, month, day, hour, min, half]) => {
+    let at: Date | null = null;
+    if (hour) {
+      at = new Date(now); at.setHours(Number(hour) % 12 + (half === "pm" ? 12 : 0), Number(min ?? 0), 0, 0);
+      if (month) { at.setMonth("JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3, Number(day)); if (+at < +now - 864e5) at.setFullYear(at.getFullYear() + 1); } else if (at < now) at.setDate(at.getDate() + 1);
+    }
+    return { week: kind === "week", used: Math.min(100, Number(used)), resets: at?.toISOString() ?? null };
+  });
+}
+let usage: { at: number; list: ReturnType<typeof readUsage> } = { at: 0, list: [] };
+async function claudeUsage() {
+  if (!claudeReady() || Date.now() - usage.at < 45000) return usage.list;
+  usage.at = Date.now();
+  const proc = Bun.spawn([...claudeCmd(), "-p", "/usage", "--output-format", "json", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"], { ...spawnQuiet, cwd: tmpdir(), stdin: "ignore", stdout: "pipe", stderr: "ignore" }), timer = setTimeout(() => proc.kill(), 20000);
+  try { const a = JSON.parse(await new Response(proc.stdout).text()); if (a.local_command === "usage" || !a.total_cost_usd) usage.list = readUsage(String(a.result)); } catch { /* an older Claude Code does not say it */ } finally { clearTimeout(timer); }
+  return usage.list;
+}
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
 export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false): Promise<any> {
   const t = Date.now();
@@ -1357,6 +1376,7 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/jobs/history") return json(jobHistory(String(url.searchParams.get("q") ?? "").slice(0, 200), String(url.searchParams.get("status") ?? ""), Math.max(1, Math.min(500, Number(url.searchParams.get("limit")) || 200))));
         if (m === "GET" && p === "/api/scrape") { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); }
         if (m === "GET" && p === "/api/jobs/detail") return json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400)));
+        if (m === "GET" && p === "/api/claude/usage") return json({ usage: await claudeUsage() });
         if (m === "GET" && p === "/api/mail/progress") return json({ progress });
         if (m !== "GET") checkWrite(req);
         if (m === "POST" && p === "/api/photo") { const d = Buffer.from(await req.arrayBuffer()); if (d.length > 2e6 || d.readUInt16BE(0) !== 0xffd8) throw new HttpError(400, "That picture could not be used."); mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(PHOTO, d); return json({ ok: true }); }
