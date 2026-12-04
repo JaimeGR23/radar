@@ -1092,10 +1092,11 @@ async function load(){
 }
 async function poll(){ if(document.hidden) return; try{ const r=await fetch("/api/version"); const {version}=await r.json(); setSync(state.loaded?"ok":"", null); if(version!==state.version) await load(); }catch{ setSync("err",T("syncOff")); } }
 function setSync(kind,text){ $("#sync-dot").className="dot "+(kind||""); if(text!=null) $("#sync-text").textContent=text; }
+async function restartRadar(){ try{ await api("/api/restart",posts({})); toast(L2("Reiniciando Radar…","Restarting Radar…")); }catch(e){ toast(e.message); } }
 function updateSync(){
   setSync("ok",state.trackerUpdatedAt?T("syncOk",relTime(state.trackerUpdatedAt)):"");
-  const v=$("#ver"), st=state.app?.update?.state; v.textContent="v"+(state.app?.version||"")+(st==="latest"?L2(" · al día"," · up to date"):st==="ready"?L2(" · nueva lista"," · new one ready"):st==="downloading"?L2(" · descargando"," · downloading"):""); v.title=L2("Buscar una versión nueva","Look for a new version");
-  const b=$("#banner"), u=state.app?.update; b.hidden=!["ready","move"].includes(u?.state); b.textContent=b.hidden?"":u.state==="move"?L2("Para que Radar se actualice solo, ciérralo y arrástralo a Aplicaciones.","For Radar to update by itself, close it and drag it to Applications."):L2(`Radar ${u.version} ya está listo. Se usará la próxima vez que abras la aplicación.`,`Radar ${u.version} is ready. It will be used next time you open the app.`);
+  const v=$("#ver"), st=state.app?.update?.state; v.textContent="v"+(state.app?.version||"")+(st==="latest"?L2(" · al día"," · up to date"):st==="ready"?(state.app.restarts?L2(" · actualizar"," · update"):L2(" · nueva lista"," · new one ready")):st==="downloading"?L2(" · descargando"," · downloading"):""); v.title=st==="ready"&&state.app.restarts?L2("Reiniciar Radar con la versión nueva","Restart Radar with the new version"):L2("Buscar una versión nueva","Look for a new version");
+  const b=$("#banner"), u=state.app?.update; b.hidden=!["ready","move"].includes(u?.state); const now=state.app?.restarts; if(!b.hidden) b.replaceChildren(...(u.state==="move"?[L2("Para que Radar se actualice solo, ciérralo y arrástralo a Aplicaciones.","For Radar to update by itself, close it and drag it to Applications.")]:[L2(`Radar ${u.version} ya está descargado. `,`Radar ${u.version} is downloaded. `),now?h("button",{class:"btn small primary",onclick:restartRadar},L2("Reiniciar y actualizar","Restart and update")):L2("Cierra Radar y vuelve a abrirlo para usarlo.","Close Radar and open it again to use it.")]));
 }
 async function write(fn,msg){ try{ await fn(); if(msg) toast(msg); await load(); return true; }catch(e){ toast(T("saveFail")+": "+e.message); return false; } }
 /* applications whose "application received" email arrived are marked applied by the server; tell the user */
@@ -2616,7 +2617,7 @@ $("#sort").addEventListener("change",e=>{state.sort=e.target.value;renderBoard()
 $("#new-app").onclick=openNewApp; $("#ml-check").onclick=startMail; $("#ml-boxes").onclick=openMailboxes; $("#ml-q").addEventListener("input",e=>{ ml.q=e.target.value; ml.max=30; renderMail(); });
 $("#mode-board").onclick=()=>{ state.appsMode="board"; lsSet("radar.appsmode","board"); renderBoard(); };
 $("#mode-table").onclick=()=>{ state.appsMode="table"; lsSet("radar.appsmode","table"); renderBoard(); };
-$("#notify").onclick=openAlerts; $("#ver").onclick=async()=>{ toast(L2("Buscando una versión nueva…","Looking for a new version…")); try{ await api("/api/update",posts({})); await load(); toast(updateLine().textContent); }catch(e){ toast(e.message); } };
+$("#notify").onclick=openAlerts; $("#ver").onclick=async()=>{ if(state.app?.update?.state==="ready"&&state.app.restarts) return restartRadar(); toast(L2("Buscando una versión nueva…","Looking for a new version…")); try{ await api("/api/update",posts({})); await load(); toast(updateLine().textContent); }catch(e){ toast(e.message); } };
 $("#rh-owner").onclick=e=>{ e.preventDefault(); setView("profile"); };
 $("#jm-top").onclick=()=>{ state.jobsMode="top"; renderJobs(); };
 $("#jm-search").onclick=()=>{ state.jobsMode="search"; renderJobs(); setTimeout(()=>$("#hq").focus(),30); };

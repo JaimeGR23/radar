@@ -3,9 +3,9 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
-import { busy, checkClaude, comparePostings, translateJobs, keepSchedule, locateMissing, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { busy, checkClaude, comparePostings, translateJobs, keepSchedule, locateMissing, onQuit, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
 import { runReminders, watchReminders } from "./reminders";
-import { checkUpdate } from "./update";
+import { VERSION, checkUpdate, newer, update } from "./update";
 import { COMPILED } from "./root";
 import { letOthersComeToFront, sharpIcon } from "./winicon";
 
@@ -29,12 +29,35 @@ function openWindow(url: string) {
   }
 }
 
+/** An older Radar is still running: it ends and this one takes its place. Null if it is busy. */
+async function replace(url: string, port: number, version?: string) {
+  if (version) { if (!await fetch(url + "api/quit", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) return null; }
+  else if (process.platform === "win32") await Bun.spawn(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" }).exited; // 1.5.1 and older cannot be asked
+  else return null;
+  for (let i = 0; i < 60; i++) { await Bun.sleep(250); try { const s = startServer(port); await Bun.sleep(700); return s; } catch { /* still closing */ } }
+  return null;
+}
+/** Ends with its window closed properly, so that the next one opens well. */
+async function end() {
+  if (windowProc && windowProc.exitCode === null && process.platform === "win32") {
+    Bun.spawn(["taskkill", "/PID", String(windowProc.pid)], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    await Promise.race([windowProc.exited, Bun.sleep(6000)]);
+  }
+  process.exit(0);
+}
+/** Through PowerShell: Windows ends the programs this one starts itself when this one ends. */
+function restart() {
+  letOthersComeToFront();
+  const args = process.argv.slice(2).map(a => /\s/.test(a) ? `"${a}"` : a).join(" ");
+  Bun.spawn(["powershell.exe", "-NoProfile", "-Command", "if ($env:R_ARGS) { Start-Process $env:R_EXE -ArgumentList $env:R_ARGS } else { Start-Process $env:R_EXE }"], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, R_EXE: process.execPath, R_ARGS: args } });
+}
+
 export async function launch(root: string) {
   mkdirSync(root, { recursive: true });
   if (process.argv.includes("--remind")) { await runReminders(); process.exit(0); } // the scheduler, at the time of a reminder
   const port = Number(arg("--port")) || portFor(root), check = process.argv.includes("--check"), open = !check && !process.argv.includes("--no-open"); // --check: the scheduler looking for new postings
   const url = `http://127.0.0.1:${port}/`;
-  let server: ReturnType<typeof startServer>;
+  let server: ReturnType<typeof startServer> | null = null;
   try { server = startServer(port); }
   catch {
     const other: any = await fetch(url + "api/ping", { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null);
@@ -42,16 +65,17 @@ export async function launch(root: string) {
       if (!open) { console.log(`Radar: ${url}`); process.exit(0); }
       // The Radar that is already running opens the window: Windows closes a program's windows when that program ends, and this one ends now.
       letOthersComeToFront();
-      if (await fetch(url + "api/window", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) process.exit(0);
+      if (newer(VERSION, other.version ?? "0")) server = await replace(url, port, other.version);
+      if (!server && await fetch(url + "api/window", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) process.exit(0);
     }
-    try { server = startServer(port); } catch { server = startServer(0); } // it was just closing
+    if (!server) try { server = startServer(port); } catch { server = startServer(0); } // it was just closing
   }
-  onWindow(() => openWindow(`http://127.0.0.1:${server.port}/`));
+  const here = `http://127.0.0.1:${server.port}/`; onWindow(() => openWindow(here)); onQuit(end, restart);
   const signedIn = checkClaude();
   if (check) signedIn.then(() => runAlerts()).catch(() => {});
   else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
-  if (open) openWindow(`http://127.0.0.1:${server.port}/`);
-  else { console.log(`Radar: http://127.0.0.1:${server.port}/`); if (!check && !process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
+  if (open) openWindow(here);
+  else { console.log(`Radar: ${here}`); if (!check && !process.argv.includes("--managed")) return; } // --managed: the Mac app shows the window
   setTimeout(() => locateMissing().then(() => comparePostings()).then(() => translateJobs()).catch(() => {}), 4000);
 
   // Quit once the window is closed. A search already running is allowed to finish.
@@ -60,6 +84,6 @@ export async function launch(root: string) {
     const windowOpen = !!windowProc && windowProc.exitCode === null;
     if (windowOpen && COMPILED && process.platform === "win32") sharpIcon(windowProc!.pid);
     idle = openPages() || busy() || windowOpen || Date.now() - started < 60000 ? 0 : idle + 1;
-    if (idle >= 5) process.exit(0);
+    if (idle >= (update.state === "ready" ? 1 : 5)) process.exit(0);
   }, 2000);
 }

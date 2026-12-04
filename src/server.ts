@@ -247,7 +247,7 @@ function snapshot() {
     search: currentProfile(),
     topics: topics(), portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
-    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
+    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
 }
 
@@ -1384,6 +1384,10 @@ function checkWrite(req: Request) {
 
 let serverPort = 0, pages = 0, showWindow = () => {};
 export const onWindow = (fn: () => void) => { showWindow = fn; };
+let quit = async () => {}, again = () => {};
+/** How this program ends itself, and how it starts the version that was downloaded. */
+export const onQuit = (end: () => Promise<void>, restart: () => void) => { quit = end; again = restart; };
+const notBusy = () => { if (busy()) throw new HttpError(409, inLang("Radar está terminando algo. Prueba en un momento.", "Radar is finishing something. Try again in a moment.")); };
 /** Windows currently open, and work that should finish even if the window is closed. */
 export const openPages = () => pages > 0;
 export const busy = () => !!scrape.running || !!triage.running || connect.state === "installing" || alerting || asking > 0 || progress.running || update.state === "downloading";
@@ -1410,7 +1414,7 @@ export function startServer(port: number) {
         const url = new URL(req.url); const p = url.pathname; const m = req.method;
         if (m === "GET" && (p === "/" || p === "/index.html")) return new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'" } });
         if (m === "GET" && p === "/icon.ico") return new Response(Bun.file(ICON as unknown as string), { headers: { "content-type": "image/x-icon" } });
-        if (m === "GET" && p === "/api/ping") return json({ app: "radar", dir: ROOT });
+        if (m === "GET" && p === "/api/ping") return json({ app: "radar", dir: ROOT, version: VERSION });
         if (m === "GET" && p === "/api/alive") return alive(req.signal);
         if (m === "GET" && p === "/api/data") return json(snapshot());
         if (m === "GET" && p === "/api/version") return json({ version: version() });
@@ -1459,6 +1463,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/claude/check") { await checkClaude(); return json({ connect }); }
         if (m === "POST" && p === "/api/apps") { const key = addApp(body); keepPosting({ company: body.company, title: body.role, url: body.source }).catch(() => {}); return json({ key }); }
         if (m === "POST" && p === "/api/apps/applied") { const r = readTracker().rows.find((_, i, all) => rowKeys(all)[i] === String(body.key)); if (r) keepPosting({ company: r.company, title: r.role, url: r.source }).catch(() => {}); return json(markApplied(String(body.key))); }
+        if (m === "POST" && p === "/api/quit") { notBusy(); setTimeout(quit, 100); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/restart") { notBusy(); again(); return json({ ok: true }); } // the new version asks this one to quit
         if (m === "POST" && p === "/api/window") { showWindow(); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/add") { await addMailbox(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/remove") { await removeMailbox(String(body.email)); return json({ ok: true }); }
