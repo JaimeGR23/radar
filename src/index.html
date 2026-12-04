@@ -5,7 +5,7 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
-<link rel="icon" href="/icon.ico" sizes="16x16 32x32 48x48 256x256">
+<link rel="icon" href="/icon.ico?dark" sizes="16x16 32x32 48x48 256x256">
 <script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const e=document.documentElement.dataset, t=get("radar.theme","auto"); e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t; }; paintLook(); q.addEventListener("change",paintLook); })();</script>
 <style>
 /* Layout: GitHub-style app header, repository header with underline nav (sticky), main column + chat side panel (like a Copilot panel). Tokens follow GitHub Primer's light/dark palettes. */
