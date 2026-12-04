@@ -837,12 +837,14 @@ const WORDS = ["radar_lang", "radar_what", "radar_why", "strengths", "gaps"];
 export function reword(v: any, words: any) { v.radar_other = Object.fromEntries(WORDS.map(k => [k, v[k]])); for (const k of WORDS) v[k] = words[k]; }
 function newLanguage(was: string) {
   forgetWords();
-  const doc = readSeen(); for (const v of Object.values<any>(doc.seen)) if (v.status === "ranked") v.radar_lang ??= was;
+  const doc = readSeen(), judged = Object.values<any>(doc.seen).filter(v => v.status === "ranked"); if (!judged.length) return;
+  for (const v of judged) v.radar_lang ??= was;
   writeSeen(doc); translateJobs().catch(e => console.error("Translation:", e?.message));
 }
 let translating = false;
-async function translateJobs() {
-  if (translating) return; translating = true;
+/** Also runs when Radar opens and when Claude connects: what could not be translated before is tried again. */
+export async function translateJobs() {
+  if (translating || !claudeReady()) return; translating = true;
   try {
     for (let to = ""; to !== inLang("es", "en"); ) { // again if they changed their mind meanwhile
       to = inLang("es", "en"); const doc = readSeen(), other = Object.entries<any>(doc.seen).filter(([, v]) => v.status === "ranked" && v.radar_lang && v.radar_lang !== to);
@@ -960,7 +962,7 @@ function connectClaude(body: any) {
       loginProc = null;
     }
     await checkClaude();
-    if (connect.state === "ready") runTriage("fresh").catch(() => {}); // judge what was found before connecting
+    if (connect.state === "ready") translateJobs().catch(() => {}), runTriage("fresh").catch(() => {}); // judge what was found before connecting
   })().catch(e => { connect = { state: CLAUDE_CMD ? "out" : "missing", error: String(e?.message ?? e).slice(0, 300) }; });
 }
 function chatSystemPrompt(ctx: any) {
@@ -1297,6 +1299,29 @@ type Alerts = { on: boolean; every: number; at: string; email?: string; last?: n
 const readAlerts = (): Alerts => ({ on: false, every: 24, at: "09:00", ...readJson<any>(SETTINGS, {}).alerts });
 const writeAlerts = (a: Alerts) => writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), alerts: a });
 const VAULT = "Radar email";
+/** What people may read when something does not work. */
+const SPANISH: Record<string, string> = {
+  "Your applications file is open in another program, such as Excel. Close it and try again.": "El archivo de candidaturas está abierto en otro programa, como Excel. Ciérralo y prueba otra vez.",
+  "Write at least one job": "Escribe al menos un puesto",
+  "Use a PDF, a Word document (.docx), a photo or a text file.": "Usa un PDF, un documento de Word (.docx), una foto o un archivo de texto.",
+  "That file is empty or too big (20 MB at most).": "Ese archivo está vacío o es demasiado grande (20 MB como máximo).",
+  "That document could not be read. Save it as PDF and try again.": "No se ha podido leer ese documento. Guárdalo como PDF y prueba otra vez.",
+  "There is no ai-job-search data in that folder.": "En esa carpeta no hay datos de ai-job-search.",
+  "Application not found (the tracker may have changed; reload).": "No encuentro esa candidatura. Puede que haya cambiado: vuelve a abrir Radar.",
+  "company and role are required": "Faltan la empresa y el puesto",
+  "title and company are required": "Faltan el puesto y la empresa",
+  "Write something first": "Escribe algo primero",
+  "Write what to search for": "Escribe qué quieres buscar",
+  "Posting not found": "No encuentro esa oferta",
+  "Posting without a title": "La oferta no tiene título",
+  "Not found": "No lo encuentro",
+  "Nothing to search yet: set what you are looking for in “What I search for”.": "Aún no hay nada que buscar: di qué trabajo quieres en «Qué busco».",
+  "Claude is not connected": "Claude no está conectado",
+  "Claude's answer was not complete. Try again.": "La respuesta de Claude ha llegado incompleta. Prueba otra vez.",
+  "No form is being filled right now": "Ahora mismo no se está rellenando ningún formulario",
+  "Empty message": "El mensaje está vacío",
+  "That picture could not be used.": "No se ha podido usar esa imagen.",
+};
 export const inLang = (es: string, en: string) => readJson<any>(SETTINGS, {}).language === "en" ? en : es;
 const topNew = () => {
   const all = Object.entries<any>(readSeen().seen), hide = repeated(all.map(([, v]) => v).filter(v => OPEN_JOB.includes(v.status)));
@@ -1470,7 +1495,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/chat") return streamChat(body, req.signal);
         return json({ error: "Not found" }, 404);
       } catch (e: any) {
-        return json({ error: e?.message ?? "Server error" }, e instanceof HttpError ? e.status : 500);
+        return json({ error: inLang(SPANISH[e?.message] ?? e?.message, e?.message) ?? "Server error" }, e instanceof HttpError ? e.status : 500);
       }
     },
   });
