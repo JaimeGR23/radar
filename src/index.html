@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}
 .jacts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .jacts .btn{height:28px;padding:0 8px;font-size:12px}
 @media (max-width:700px){.jrow{grid-template-columns:20px minmax(0,1fr)}.jacts{grid-column:2;justify-content:flex-start}.jobs-toolbar input[type=search]{margin-left:0!important;max-width:none}}
-.score{font-family:var(--f-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;line-height:18px}
+.score{font-family:var(--f-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;line-height:18px;white-space:nowrap}
 .lbl{display:inline-flex;align-items:center;font-size:12px;font-weight:500;line-height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .lbl.green{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)} .lbl.blue{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .lbl.red{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)} .lbl.purple{color:var(--done);border-color:color-mix(in srgb,var(--done) 45%,transparent)}
@@ -434,7 +434,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}
 .searchstatus{padding:10px 16px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
 .searchstatus:empty{display:none}
 .mini-jobs{display:flex;flex-direction:column;margin:-16px}
-.mini-jobs button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 16px;color:inherit}
+.mini-jobs button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 16px;color:inherit}
 .mini-jobs button:first-child{border-top:0}
 .mini-jobs button:hover{background:var(--surface-2)}
 .mini-jobs .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -965,6 +965,12 @@ const todayYmd=()=>ymd(new Date());
 const tzCity=tz=>tz.split("/").pop().replace(/_/g," ");
 
 /* ---------------- derived data ---------------- */
+// No follow-up is due while the next interview is booked, or once there was contact on or after its date.
+function followDue(a,evs){
+  if(!a.followUp||!["applied","interview","offer"].includes(a.status)) return false;
+  return !evs.some(e=>e.appKey===a.key&&!e.virtual&&e.status!=="cancelled"&&(e.kind==="followup"?e.status==="done":["interview","test","call"].includes(e.kind))&&(e.start||e.date)&&
+    ((e.status!=="done"&&evEnd(e).getTime()>=Date.now())||(e.date||ymd(evStart(e)))>=a.followUp));
+}
 function followUpOf(notes){ let last=null; const re=/(Follow-up cleared)|Follow-up ~(\d{4}-\d{2}-\d{2})/gi; let m; while((m=re.exec(notes||""))) last=m[1]?null:m[2]; return last; }
 function datedNotes(notes){ const out=[]; const re=/(\d{4}-\d{2}-\d{2}):\s*([\s\S]*?)(?=\s\d{4}-\d{2}-\d{2}:|$)/g; let m; while((m=re.exec(notes||""))) out.push({date:m[1],text:m[2].trim()}); return out; }
 const eventsList=()=>[...state.events.values()];
@@ -1021,7 +1027,7 @@ async function load(){
     state.apps=new Map(d.apps.map(a=>[a.key,{...a,followUp:followUpOf(a.notes)}]));
     const evs=new Map((d.events||[]).map(e=>[e.id,e]));
     // Follow-up dates written in tracker notes ("Follow-up ~YYYY-MM-DD") show on the calendar too.
-    for(const a of state.apps.values()) if(a.followUp&&["applied","interview","offer"].includes(a.status)&&![...evs.values()].some(e=>e.appKey===a.key&&e.kind==="followup"&&e.status!=="done"))
+    for(const a of state.apps.values()) if((a.followDue=followDue(a,[...evs.values()]))&&![...evs.values()].some(e=>e.appKey===a.key&&e.kind==="followup"&&e.status!=="done"))
       evs.set("fu:"+a.key,{id:"fu:"+a.key,appKey:a.key,kind:"followup",status:"scheduled",date:a.followUp,title:`${a.company} · ${T("k_followup").toLowerCase()}`,virtual:true});
     state.events=evs; state.notes=d.notes||[];
     state.settings=d.settings||{}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
@@ -1110,7 +1116,7 @@ function renderOverview(){
   for(const e of eventsList()) if(e.status==="pending") todo.push({ico:"?",cls:"st-interview",t:`${T("todoSchedule")}: ${evLabel(e)}`,s:e.notes||T("k_"+e.kind),go:()=>openEvent(e.id),o:0});
   for(const a of open){
     const hasNext=up.some(e=>e.appKey===a.key&&!e.virtual);
-    if(a.status!=="drafted"&&!hasNext&&a.followUp&&a.followUp<=addDaysYmd(t,3)){ const late=a.followUp<t; todo.push({ico:late?"!":"→",cls:late?"st-rejected":"st-drafted",t:`${T(late?"todoLate":"todoFollow")}: ${a.company}`,s:`${a.role} · ${fmtYmd(a.followUp)}`,go:()=>openApp(a.key),o:late?1:2}); }
+    if(a.status!=="drafted"&&!hasNext&&a.followDue&&a.followUp<=addDaysYmd(t,3)){ const late=a.followUp<t; todo.push({ico:late?"!":"→",cls:late?"st-rejected":"st-drafted",t:`${T(late?"todoLate":"todoFollow")}: ${a.company}`,s:`${a.role} · ${fmtYmd(a.followUp)}`,go:()=>openApp(a.key),o:late?1:2}); }
     if(a.status==="drafted") todo.push({ico:"✎",cls:"st-drafted",t:`${T("todoDraft")}: ${a.company}`,s:a.role,go:()=>openApp(a.key),o:3});
     if(a.deadline&&a.deadline>=t&&a.deadline<=addDaysYmd(t,10)) todo.push({ico:"⏳",cls:"st-rejected",t:`${T("todoDeadline")}: ${a.company}`,s:fmtYmd(a.deadline),go:()=>openApp(a.key),o:1});
   }
@@ -2119,7 +2125,7 @@ function chatSummary(){
   const active=apps.filter(a=>["interview","offer","drafted"].includes(a.status)||(a.status==="applied"&&!isStale(a)));
   const quiet=apps.filter(a=>a.status==="applied"&&isStale(a));
   const closedCounts={}; for(const a of apps) if(!OPEN_ST.includes(a.status)) closedCounts[a.status]=(closedCounts[a.status]||0)+1;
-  const line=a=>`- key=${a.key} | ${a.company} | ${a.role} | ${a.status} | sent ${a.date||"?"}${a.fit!=null?` | fit ${a.fit}`:""}${a.followUp?` | follow-up ${a.followUp}`:""}${["interview","offer"].includes(a.status)?` | ${clip(a.notes,220)}`:""}`;
+  const line=a=>`- key=${a.key} | ${a.company} | ${a.role} | ${a.status} | sent ${a.date||"?"}${a.fit!=null?` | fit ${a.fit}`:""}${a.followDue?` | follow-up ${a.followUp}`:""}${["interview","offer"].includes(a.status)?` | ${clip(a.notes,220)}`:""}`;
   const evs=eventsList().filter(e=>!e.virtual&&e.status!=="cancelled"&&(e.status==="pending"||(evEnd(e)?.getTime()??0)>=weekAgo)).sort((x,y)=>(evStart(x)||0)-(evStart(y)||0));
   const fmtEv=e=>{ const a=appOf(e),s=e.start?new Date(e.start):null; return `- id=${e.id} | ${e.kind} | ${e.status||"scheduled"} | ${s?`${ymd(s)} ${hm(s)}-${hm(evEnd(e))}`:e.date||"no date"} | ${evLabel(e)}${a?` [key=${a.key}]`:""}${e.with?` with ${e.with}`:""}${e.notes?` | ${clip(e.notes,140)}`:""}`; };
   const s60=findSlots({durationMin:60,from:t,to:addDaysYmd(t,14)}), s90=findSlots({durationMin:90,from:t,to:addDaysYmd(t,14)});

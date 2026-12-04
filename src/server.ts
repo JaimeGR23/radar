@@ -1073,7 +1073,8 @@ function streamChat(body: any, signal: AbortSignal): Response {
               send({ type: "TOOL_CALL_ARGS", toolCallId: c.id, delta: JSON.stringify(c.input ?? {}).slice(0, 2000) });
               send({ type: "TOOL_CALL_END", toolCallId: c.id });
             }
-            else if (m.type === "result") { endMsg(); ended = true; const id = m.session_id ?? sessionId, all = m.total_cost_usd ?? 0, cost = !sid ? all : spent.has(sid) ? all - spent.get(sid)! : null; spent.set(id, all); // Claude Code gives the total of the conversation finalText = m.result || (m.errors ?? []).join(" ");
+            else if (m.type === "result") { endMsg(); ended = true; const id = m.session_id ?? sessionId, all = m.total_cost_usd ?? 0, cost = !sid ? all : spent.has(sid) ? all - spent.get(sid)! : null; spent.set(id, all); // Claude Code gives the total of the conversation
+              finalText = m.result || (m.errors ?? []).join(" ");
               if (m.is_error && /log ?in|authenticat|401/i.test(finalText)) checkClaude();
               if (m.is_error) send({ type: "RUN_ERROR", message: finalText || "Claude Code reported an error" });
               else if (data) told.set(m.session_id ?? sessionId, data.mark);
