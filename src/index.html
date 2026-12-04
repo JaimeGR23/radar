@@ -1937,10 +1937,10 @@ function followMail(){
 async function startMail(){ try{ const d=await api("/api/mail/check",posts({})); state.mail={...state.mail,progress:d.progress}; renderMail(); }catch(e){ toast(e.message); } }
 const talkGroup=()=>mailGroups().find(g=>g.items.some(i=>i.id===ml.sel));
 async function openTalk(id,answer){
-  Object.assign(ml,{sel:id,talk:null,err:""}); const g=talkGroup(); if(!g) return;
+  Object.assign(ml,{sel:id,talk:null,err:"",url:null}); const g=talkGroup(); if(!g) return;
   drawer(g.name,g.role,h("div",{id:"ml-read"})); $("#layer dialog").classList.add("ml-dlg"); renderTalk();
   const ids=g.items.filter(i=>!i.seen).map(i=>i.id); if(ids.length) api("/api/mail/mark",posts({ids,seen:true})).catch(()=>{});
-  try{ const d=await api("/api/mail/talk",posts({id})); if(ml.sel===id) ml.talk=d.msgs; }catch(e){ if(ml.sel===id) ml.err=e.message; }
+  try{ const d=await api("/api/mail/talk",posts({id})); if(ml.sel===id){ ml.talk=d.msgs; ml.url=d.url; } }catch(e){ if(ml.sel===id) ml.err=e.message; }
   if(ml.sel!==id) return; renderTalk(); const last=$("#ml-read .tl li:last-child"); last?.scrollIntoView({block:"start"});
   if(answer&&ml.talk&&!ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
 }
@@ -1954,7 +1954,7 @@ function renderTalk(){
     return h("li",{class:m.mine?"mine":"",style:i?`--k:var(${MK()[i.kind][1]})`:""},h("div",{class:"tl-h"},h("b",{text:m.mine?L2("Tú","You"):sender(m.from)}),i?kindTag(i.kind):null,h("time",{text:new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ})})),body,
       body.classList.contains("cut")?h("button",{class:"lnk",onclick:e=>{ body.classList.remove("cut"); e.target.remove(); }},L2("Ver entero","Show all")):null,
       i?.to||i?.ev?h("div",{class:"tl-c"},[i.to?`${stLabel(i.was)} → ${stLabel(i.to)}`:"",i.ev?L2("Entrevista en tu calendario","Interview in your calendar"):""].filter(Boolean).join(" · ")," ",h("button",{class:"lnk",onclick:act(()=>api("/api/mail/undo",posts({id:i.id})),L2("Deshecho","Undone"))},L2("Deshacer","Undo"))):null); }));
-  const foot=h("div",{class:"ml-reply"}); box.replaceChildren(...[g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
+  const foot=h("div",{class:"ml-reply"}), web=ml.url?h("button",{class:"btn small",style:"float:right",onclick:()=>api("/api/open",posts({url:ml.url})).catch(e=>toast(e.message))},ic("mail"),ml.url.includes("google")?L2("Abrir en Gmail","Open in Gmail"):L2("Abrir en mi correo","Open in my mail")):null; box.replaceChildren(...[web,g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
   if(ml.talk) renderReply(foot,g);
 }
 /** First what only the person can decide, then the text, and at the end their own mail. What they write stays if they close the window. */

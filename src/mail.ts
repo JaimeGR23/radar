@@ -393,6 +393,11 @@ export function draftText(d: { name: string; from: string; to: string; subject: 
     ...(d.id ? [`In-Reply-To: ${one(d.id)}`, `References: ${`${one(d.refs)} ${one(d.id)}`.trim().split(/\s+/).slice(-15).join("\r\n ")}`] : []),
     "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(d.text.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64").replace(/.{76}/g, "$&\r\n")].join("\r\n");
 }
+/** The conversation in the person's own mail page. */
+export function webMail(box: string, thread: string): string | null {
+  const host = boxes().find(x => x.email === box)?.host ?? "";
+  return /gmail/.test(host) ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(box)}#${thread[0] === "g" ? `all/${BigInt(thread.slice(1)).toString(16)}` : "drafts"}` : /yahoo/.test(host) ? "https://mail.yahoo.com/" : /mail\.me/.test(host) ? "https://www.icloud.com/mail" : null;
+}
 /** Leaves the answer in the person's own drafts, inside the conversation. They read it and send it from their mail. */
 export async function saveDraft(b: any): Promise<{ url: string | null }> {
   const { msgs, m } = await toAnswer(String(b.id)), body = text(b.text, 20000), to = address(m.answerTo); if (!body || !to) throw new HttpError(400, inLang("No hay texto.", "There is no text."));
@@ -402,6 +407,6 @@ export async function saveDraft(b: any): Promise<{ url: string | null }> {
     const msg = draftText({ name: own || currentProfile().name || profileName(), from: m.box, to, subject: answerSubject(m.subject), id: m.id, refs: m.refs, text: body });
     await c.run(`APPEND ${c.drafts} (\\Draft \\Seen) {${Buffer.byteLength(msg)}}`, msg);
   } finally { c.close(); }
-  talks.clear(); const host = boxes().find(x => x.email === m.box)?.host ?? "";
-  return { url: /gmail/.test(host) ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(m.box)}#${m.thread[0] === "g" ? `all/${BigInt(m.thread.slice(1)).toString(16)}` : "drafts"}` : /yahoo/.test(host) ? "https://mail.yahoo.com/" : /mail\.me/.test(host) ? "https://www.icloud.com/mail" : null };
+  talks.clear(); 
+  return { url: webMail(m.box, m.thread) };
 }

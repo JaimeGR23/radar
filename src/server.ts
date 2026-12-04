@@ -16,7 +16,7 @@ import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo 
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
-import { addMailbox, adoptMail, brief, checkMailboxes, conversation, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail } from "./mail";
+import { addMailbox, adoptMail, brief, checkMailboxes, conversation, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd } from "./repeats";
@@ -1393,7 +1393,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/mark") { markMail(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/undo") { undoMail(String(body.id)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
-        if (m === "POST" && p === "/api/mail/talk") return json({ msgs: (await conversation(String(body.id))).map(x => ({ at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) });
+        if (m === "POST" && p === "/api/mail/talk") { const t = await conversation(String(body.id)), z = t[t.length - 1]; return json({ url: z ? webMail(z.box, z.thread) : null, msgs: t.map(x => ({ at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) }); }
         if (m === "POST" && p === "/api/mail/reply") return json(await reply(body));
         if (m === "POST" && p === "/api/mail/draft") { const d = await saveDraft(body); if (d.url) openExternal(d.url); return json(d); }
         if (m === "POST" && p === "/api/gmail/confirmations") return json(await checkConfirmations(!!body.force));
