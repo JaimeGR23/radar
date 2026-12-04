@@ -16,13 +16,14 @@ import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo 
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
+import { addMailbox, adoptMail, checkMailboxes, conversation, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail } from "./mail";
 import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd } from "./repeats";
 import { COMPILED, ROOT, SELF } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 
-const TRACKER = join(ROOT, "job_search_tracker.csv");
+export const TRACKER = join(ROOT, "job_search_tracker.csv");
 export const DATA_DIR = join(ROOT, "radar");
 const EVENTS = join(DATA_DIR, "events.json");
 const SETTINGS = join(DATA_DIR, "settings.json");
@@ -79,7 +80,7 @@ function writeTracker(header: string[], rows: Row[]) {
 function relink(before: string[], after: (string | null)[], name = "") {
   const to = new Map(before.map((k, i) => [k, after[i]]).filter(([k, v]) => k !== v) as [string, string | null][]); if (!to.size) return;
   const fix = (x: any) => to.has(x.appKey) ? { ...x, appKey: to.get(x.appKey), ...(to.get(x.appKey) === null && x.kind && !x.title ? { title: name } : {}) } : x;
-  const events = readEvents(), notes = readNotes();
+  relinkMail(to); const events = readEvents(), notes = readNotes();
   if (events.some(e => to.has(e.appKey))) writeEvents(events.map(fix));
   if (notes.some(n => to.has(n.appKey))) writeJson(NOTES, { version: 1, notes: notes.map(fix) });
 }
@@ -92,7 +93,7 @@ export function rowKeys(rows: Row[]): string[] {
     return n === 1 ? base : `${base}#${n}`;
   });
 }
-const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
+export const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 
 /* ---------------- JSON stores ---------------- */
 export function readJson<T>(file: string, fallback: T): T {
@@ -109,8 +110,8 @@ const writeEvents = (events: any[]) => writeJson(EVENTS, { version: 1, events })
 
 /* ---------------- data snapshot ---------------- */
 const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
-const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(ROOT, "job_scraper", "seen_jobs.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
-function profileName(): string {
+const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(join(ROOT, "job_scraper", "seen_jobs.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
+export function profileName(): string {
   try { const m = /\*\*Name:\*\*[^\S\n]*([^\n]+)/.exec(readFileSync(join(ROOT, "CLAUDE.md"), "utf8")); return m ? m[1].trim() : ""; } catch { return ""; }
 }
 // The compiled PDF behind a tracker cv_file / cover_letter_file entry (which may name the .tex, or a draft
@@ -132,7 +133,7 @@ function features() {
 const PROFILE_MARK = "<!-- written by Radar: edit it from the app -->";
 type Profile = { name: string; jobs: string[]; places: string[]; remote: boolean; tech: boolean; avoid: string; about: string; facts: Record<string, string> };
 /** What this person is looking for right now: what the form and the chat show and change. */
-function currentProfile(): Profile {
+export function currentProfile(): Profile {
   const cfg = readScrapeCfg(), li = cfg.sources.linkedin ?? {}, own = features().ownProfile;
   return { name: profileName(), about: "", facts: {}, ...readJson<any>(SETTINGS, {}).profile, jobs: li.queries ?? [], places: li.locations ?? [], remote: !!li.remote, tech: cfg.sources.freehire?.enabled === true, avoid: own ? cfg.exclude ?? "" : String(readJson<any>(SETTINGS, {}).profile?.avoid ?? "") };
 }
@@ -240,20 +241,20 @@ function snapshot() {
       notes: r.notes, cvFile: r.cv_file, coverFile: r.cover_letter_file, source: r.source, deadline: r.deadline,
       cvPdf: docPdf(r.cv_file, "cv"), coverPdf: docPdf(r.cover_letter_file, "cover"), docKey: docKey({ company: r.company, title: r.role, url: r.source }),
     })),
-    events: readEvents(),
+    events: readEvents(), mail: mailState(),
     notes: readNotes(),
     settings: readJson<any>(SETTINGS, {}),
     search: currentProfile(),
     topics: topics(), portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
-    docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
+    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
 }
 
 /* ---------------- writes ---------------- */
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; // local: after midnight it is already today
 const today = () => ymd(new Date());
-function updateApp(key: string, patch: any) {
+export function updateApp(key: string, patch: any) {
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
   if (i < 0) throw new HttpError(404, "Application not found (the tracker may have changed; reload).");
   const r = rows[i];
@@ -291,7 +292,7 @@ function deleteApp(key: string) {
  * verified byte-identical, then the working copies and LaTeX leftovers removed from cv/ and cover_letters/),
  * an outcome.md, and the matching posting in seen_jobs.json marked applied. Returns the row's new key. */
 export const folderName = (company: string, role: string) => `${company}_${role}`.toLowerCase().replace(/\s+/g, "_").replace(/[^\p{L}\p{N}_]/gu, "").replace(/_+/g, "_").replace(/^_|_$/g, "");
-function markApplied(key: string, how = "radar"): { key: string; archived: string[] } {
+export function markApplied(key: string, how = "radar"): { key: string; archived: string[] } {
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
   if (i < 0) throw new HttpError(404, "Application not found (the tracker may have changed; reload).");
   const r = rows[i]; const archived: string[] = [];
@@ -339,7 +340,7 @@ function markApplied(key: string, how = "radar"): { key: string; archived: strin
   return { key: rowKeys(rows)[i], archived };
 }
 function appendNote(notes: string, text: string) { const t = `${today()}: ${text.trim()}`; return notes?.trim() ? `${notes.trim()} ${t}` : t; }
-function addApp(body: any) {
+export function addApp(body: any) {
   const company = String(body.company || "").trim(), role = String(body.role || "").trim();
   if (!company || !role) throw new HttpError(400, "company and role are required");
   const status = normStatus(String(body.status || "applied"));
@@ -374,7 +375,7 @@ export function upsertEvent(ev: any) {
   if (i >= 0) events[i] = clean; else events.push(clean);
   writeEvents(events); return clean.id;
 }
-function deleteEvent(id: string) { writeEvents(readEvents().filter(e => e.id !== id)); }
+export function deleteEvent(id: string) { writeEvents(readEvents().filter(e => e.id !== id)); }
 
 /* ---------------- notes journal (radar/notes.json) ---------------- */
 const NOTES = join(DATA_DIR, "notes.json");
@@ -1132,13 +1133,13 @@ const docKeys = () => { try { return Object.fromEntries(readdirSync(DOCS).filter
 const photoUri = () => existsSync(PHOTO) ? `data:image/jpeg;base64,${readFileSync(PHOTO).toString("base64")}` : null;
 function writeDoc(file: string, d: Doc) { mkdirSync(DOCS, { recursive: true }); writeJson(file, d); }
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
-export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object): Promise<any> {
+export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false): Promise<any> {
   const t = Date.now();
-  try { return await askOnce(system, prompt, tools, schema); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, 140000); }
+  try { return await askOnce(system, prompt, tools, schema, undefined, secret); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, 140000, secret); }
 }
-async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000): Promise<any> {
+async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
   const base = claudeCmd(), file = promptFile(system);
-  const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
+  const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(secret ? ["--no-session-persistence"] : []), ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
     { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
@@ -1307,10 +1308,11 @@ function checkWrite(req: Request) {
   if (req.headers.get("x-radar") !== "1") throw new HttpError(403, "Missing X-Radar header");
 }
 
-let serverPort = 0, pages = 0;
+let serverPort = 0, pages = 0, showWindow = () => {};
+export const onWindow = (fn: () => void) => { showWindow = fn; };
 /** Windows currently open, and work that should finish even if the window is closed. */
 export const openPages = () => pages > 0;
-export const busy = () => !!scrape.running || !!triage.running || connect.state === "installing" || alerting || asking > 0 || update.state === "downloading";
+export const busy = () => !!scrape.running || !!triage.running || connect.state === "installing" || alerting || asking > 0 || progress.running || update.state === "downloading";
 /** Each open window holds this stream; when the last one ends, the program can quit. */
 function alive(signal: AbortSignal): Response {
   let beat: ReturnType<typeof setInterval>, open = true; pages++;
@@ -1355,6 +1357,7 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/jobs/history") return json(jobHistory(String(url.searchParams.get("q") ?? "").slice(0, 200), String(url.searchParams.get("status") ?? ""), Math.max(1, Math.min(500, Number(url.searchParams.get("limit")) || 200))));
         if (m === "GET" && p === "/api/scrape") { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); }
         if (m === "GET" && p === "/api/jobs/detail") return json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400)));
+        if (m === "GET" && p === "/api/mail/progress") return json({ progress });
         if (m !== "GET") checkWrite(req);
         if (m === "POST" && p === "/api/photo") { const d = Buffer.from(await req.arrayBuffer()); if (d.length > 2e6 || d.readUInt16BE(0) !== 0xffd8) throw new HttpError(400, "That picture could not be used."); mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(PHOTO, d); return json({ ok: true }); }
         if (m === "POST" && p === "/api/upload") return json(await saveDocument(req, String(url.searchParams.get("name") ?? "")));
@@ -1381,6 +1384,17 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/claude/check") { await checkClaude(); return json({ connect }); }
         if (m === "POST" && p === "/api/apps") { const key = addApp(body); keepPosting({ company: body.company, title: body.role, url: body.source }).catch(() => {}); return json({ key }); }
         if (m === "POST" && p === "/api/apps/applied") { const r = readTracker().rows.find((_, i, all) => rowKeys(all)[i] === String(body.key)); if (r) keepPosting({ company: r.company, title: r.role, url: r.source }).catch(() => {}); return json(markApplied(String(body.key))); }
+        if (m === "POST" && p === "/api/window") { showWindow(); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/add") { await addMailbox(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/remove") { await removeMailbox(String(body.email)); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/check") { checkMailboxes(); return json({ progress }); }
+        if (m === "POST" && p === "/api/mail/load") { await loadMail(); return json(mailState()); }
+        if (m === "POST" && p === "/api/mail/mark") { markMail(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/undo") { undoMail(String(body.id)); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
+        if (m === "POST" && p === "/api/mail/talk") return json({ msgs: (await conversation(String(body.id))).map(x => ({ at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) });
+        if (m === "POST" && p === "/api/mail/reply") return json(await reply(body));
+        if (m === "POST" && p === "/api/mail/draft") { const d = await saveDraft(body); if (d.url) openExternal(d.url); return json(d); }
         if (m === "POST" && p === "/api/gmail/confirmations") return json(await checkConfirmations(!!body.force));
         if (m === "POST" && p === "/api/gmail/code") return json(await loginCode());
         if (m === "POST" && p === "/api/apps/update") return json({ key: updateApp(String(body.key), body.patch ?? {}) });

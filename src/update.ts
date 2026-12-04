@@ -5,7 +5,7 @@ import pkg from "../package.json";
 import { COMPILED } from "./root";
 
 export const VERSION: string = pkg.version;
-export let update: { state: "idle" | "checking" | "downloading" | "ready" | "latest" | "private" | "error"; version?: string; error?: string } = { state: "idle" };
+export let update: { state: "idle" | "checking" | "downloading" | "ready" | "latest" | "private" | "move" | "error"; version?: string; error?: string } = { state: "idle" };
 export const newer = (a: string, b: string) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 const mac = process.platform === "darwin";
 const target = mac ? join(dirname(process.execPath), "..", "..") : process.execPath; // Radar.app or Radar.exe
@@ -13,6 +13,7 @@ const old = target + ".old";
 /** `from` is only changed by the tests. */
 export async function checkUpdate(from = process.env.RADAR_TEST_UPDATES || "https://api.github.com/repos/JaimeGR23/radar/releases/latest") {
   if (!COMPILED || ["checking", "downloading", "ready"].includes(update.state) || (mac && !target.endsWith(".app"))) return;
+  if (target.includes("/AppTranslocation/") || target.startsWith("/Volumes/")) { update = { state: "move" }; return; } // a Mac runs an app that was never moved from a read-only copy
   let dir = "";
   try {
     if (existsSync(old)) try { rmSync(old, { recursive: true }); } catch {}

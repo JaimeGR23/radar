@@ -197,3 +197,50 @@ test("a study topic that comes up again counts twice and returns to the list", (
   const one = mergeTopics([], [{ title: "Primeros auxilios", tip: "x" }, { title: " " }], "A"), two = mergeTopics(one.map((t: any) => ({ ...t, done: true })), [{ title: "primeros  AUXILIOS" }], "B");
   expect(two).toHaveLength(1); expect(two[0]).toMatchObject({ times: 2, done: false, tip: "x", from: "B" });
 });
+
+describe("mailbox", () => {
+  const mail = require("./mail");
+  test("only job emails are opened", () => {
+    const { aboutJobs } = mail;
+    expect(aboutJobs("Ana <ana@acme-robots.com>", "Re: hola", ["Acme Robots"])).toBe(true); expect(aboutJobs("x@eu.greenhouse.io", "Hello", [])).toBe(true);
+    expect(aboutJobs("x@y.com", "Tu candidatura", [])).toBe(true); expect(aboutJobs("Banco <a@banco.es>", "Tu extracto", ["King", "Games Studio"])).toBe(false);
+    expect(aboutJobs("jobs@x.com", "Job alert: 5 new jobs", [])).toBe(false); expect(aboutJobs("a@b.com", "looking good", ["King"])).toBe(false);
+  });
+  test("reads encoded subjects, parts and invitations", () => {
+    expect(mail.words("=?utf-8?B?" + Buffer.from("Selección").toString("base64") + "?= =?iso-8859-1?Q?_ma=F1ana?=")).toBe("Selección mañana");
+    const t = mail.mailText(["Content-Type: multipart/alternative; boundary=\"b\"", "", "--b", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: quoted-printable", "", "<p>Entrevista ma=C3=B1ana <a href=3D\"https://meet.x/1\">aqu=C3=AD</a></p>", "--b", "Content-Type: text/calendar", "", "BEGIN:VEVENT", "DTSTART:20261216T120000Z", "END:VEVENT", "--b--"].join("\r\n"));
+    expect(t).toContain("Entrevista mañana aquí (https://meet.x/1)"); expect(t).toContain("DTSTART:20261216T120000Z");
+  });
+  test("an email never takes an application backwards", () => {
+    const { changes } = mail;
+    expect(changes("received", "drafted")).toBe("applied"); expect(changes("received", "interview")).toBe(null); expect(changes("interview", "offer")).toBe(null);
+    expect(changes("rejected", "interview")).toBe("rejected"); expect(changes("interview", "rejected")).toBe(null); expect(changes("info", "applied")).toBe(null); expect(changes("received", null)).toBe("applied");
+  });
+  test("an answer is an ordinary draft, and quoted emails are left out", () => {
+    const d = mail.draftText({ name: "Ana Peña", from: "a@x.com", to: "r@acme.com", subject: "Re: Entrevista mañana", id: "<2@acme>", refs: "<1@acme>", text: "Hola:\nAllí estaré.\nAna" });
+    expect(mail.headers(d.split("\r\n\r\n")[0])).toMatchObject({ to: "r@acme.com", "in-reply-to": "<2@acme>", references: "<1@acme> <2@acme>" }); expect(mail.words(mail.headers(d).subject)).toBe("Re: Entrevista mañana"); expect(mail.mailText(d)).toBe("Hola:\nAllí estaré.\nAna");
+    expect(d).not.toMatch(/radar|claude|x-mailer|user-agent/i);
+    expect(mail.ownWords("Sí, me va bien.\nEl vie, 4 dic 2026 a las 10:00, Bo\n<b@x.com> escribió:\n> hola")).toBe("Sí, me va bien."); expect(mail.ownWords("On Friday I can.")).toBe("On Friday I can.");
+  });
+  test("talks to a mail server without changing anything", async () => {
+    const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-imap-"));
+    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    expect(Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).exitCode).toBe(0);
+    const ca = readFileSync(join(dir, "c.pem"), "utf8"), said: string[] = [], head = (s: string) => `From: rrhh@acme.com\r\nSubject: ${s}\r\n\r\n`, full = head("Tu candidatura") + "Hola, ma\u00f1ana {5}\r\nr3 OK no\r\n";
+    const lit = (uid: number, t: string) => `* 1 FETCH (UID ${uid} INTERNALDATE "04-Dec-2026 10:00:00 +0000" BODY[] {${Buffer.byteLength(t)}}\r\n${t})\r\n`;
+    const server = require("node:tls").createServer({ key: readFileSync(join(dir, "k.pem")), cert: ca }, (s: any) => {
+      s.on("error", () => {}); s.write("* OK hi\r\n");
+      s.on("data", (d: Buffer) => { for (const l of d.toString().split("\r\n").filter(Boolean)) { said.push(l); const [tag, ...c] = l.split(" "), cmd = c.join(" "), ok = `${tag} OK done\r\n`;
+        if (cmd.startsWith("LOGIN")) s.write(cmd.includes("good") ? ok : `${tag} NO bad\r\n`); else if (cmd.startsWith("LIST")) s.write(`* LIST (\\HasNoChildren \\All) "/" "[Gmail]/Todos"\r\n${ok}`);
+        else if (cmd.startsWith("EXAMINE")) s.write(`* OK [UIDVALIDITY 7] x\r\n${ok}`); else if (cmd.startsWith("UID SEARCH")) s.write(`* SEARCH 5 6 9\r\n${ok}`);
+        else if (cmd.includes("HEADER")) s.write(lit(6, head("Tu candidatura")) + lit(8, head("Entrevista")) + lit(9, head("Factura")) + ok);
+        else if (cmd.startsWith("UID FETCH")) { const b = Buffer.from(lit(6, full) + ok); if (cmd.includes(" 8 ")) s.write(b); else { s.write(b.subarray(0, 90)); setTimeout(() => s.write(b.subarray(90)), 20); } } } });
+    });
+    await new Promise<void>(ok => server.listen(0, "127.0.0.1", ok));
+    const m = { host: "localhost", port: server.address().port, user: "me@x.com", ca, validity: 7, uid: 5 };
+    const r = await mail.newMail({ ...m, pass: "good" }, []);
+    expect(r.mails.length).toBe(2); expect(r.mails[0].text).toContain("mañana {5}"); expect(r.mark).toEqual({ validity: 7, uid: 9 });
+    expect(said.join("\n")).toContain('EXAMINE "[Gmail]/Todos"'); expect(said.join("\n")).not.toMatch(/STORE|SELECT|DELETE|EXPUNGE|BODY\[/);
+    await expect(mail.newMail({ ...m, pass: "wrong" }, [])).rejects.toThrow("NO bad"); server.close();
+  }, 60000);
+});

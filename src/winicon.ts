@@ -4,6 +4,10 @@ import { dlopen, FFIType as T, ptr } from "bun:ffi";
 const wide = (s: string) => Buffer.from(s + String.fromCharCode(0), "utf16le");
 let u: any, icon = 0n;
 
+/** The person just double-clicked this program: let the Radar already running put its new window in front. */
+export function letOthersComeToFront() {
+  if (process.platform === "win32") try { dlopen("user32.dll", { AllowSetForegroundWindow: { args: [T.u32], returns: T.i32 } }).symbols.AllowSetForegroundWindow(0xffffffff); } catch { /* it may open behind */ }
+}
 export function sharpIcon(pid: number) {
   try {
     u ??= dlopen("user32.dll", {

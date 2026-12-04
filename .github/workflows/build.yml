@@ -18,6 +18,12 @@ jobs:
       - name: A computer without Claude can install it and reach the sign-in
         shell: bash
         run: bash test/connect.sh ./dist/Radar.exe
+      - name: An older version updates itself
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          mkdir old && cp dist/Radar.exe keep.exe && sed -i 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bun run build && mv dist/Radar.exe old/ && mv keep.exe dist/Radar.exe && git checkout package.json
+          bash test/update.sh ./old/Radar.exe
       - uses: actions/upload-artifact@v4
         with: { name: Radar-Windows, path: "dist/Radar.exe\ndist/cv.pdf" }
   mac:
@@ -58,6 +64,12 @@ jobs:
           cat intel.log; curl -fs http://127.0.0.1:47995/api/ping; pkill -f radar-engine
       - name: A computer without Claude can install it and reach the sign-in
         run: bash test/connect.sh dist/Radar.app/Contents/MacOS/radar-engine
+      - name: An older version updates itself
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          cp -R dist keep && sed -i '' 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bash mac/build.sh && mkdir old && mv dist/Radar.app old/ && rm -rf dist && mv keep dist && git checkout package.json
+          bash test/update.sh old/Radar.app/Contents/MacOS/radar-engine
+          codesign --verify --deep --strict old/Radar.app && defaults read "$PWD/old/Radar.app/Contents/Info" CFBundleShortVersionString
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Radar-Mac, path: "dist/Radar-Mac.zip\ndist/screen.png\ndist/cv.pdf" }

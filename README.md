@@ -4,113 +4,109 @@
 
 # Radar
 
-**Tu búsqueda de trabajo en una sola ventana.**<br>
-Le dices a Claude qué trabajo quieres y Radar te trae las ofertas que encajan contigo, te prepara el CV y te lleva las entrevistas.
+**Your whole job search in one window.**<br>
+Tell Claude what job you want. Radar finds the postings that fit you, writes your CV for each one, reads the answers and gets you ready for the interviews.
 
-[![Windows](https://img.shields.io/badge/Descargar-Windows-0969da?style=for-the-badge)](../../releases/latest)
-[![Mac](https://img.shields.io/badge/Descargar-Mac-1f2328?style=for-the-badge)](../../releases/latest)
+[![Windows](https://img.shields.io/badge/Download-Windows-0969da?style=for-the-badge)](../../releases/latest)
+[![Mac](https://img.shields.io/badge/Download-Mac-1f2328?style=for-the-badge)](../../releases/latest)
 
-[Instalar](#instalar) · [Cómo funciona](#cómo-funciona) · [Tus datos](#tus-datos) · [English](#english)
+[Install](#install) · [How it works](#how-it-works) · [Your data](#your-data)
 
-<img src="assets/readme/ofertas.webp" width="900" alt="Ofertas ordenadas por cuánto encajan contigo, con los motivos de cada una">
+<img src="assets/readme/postings.webp" width="900" alt="Job postings sorted by how well they fit you, with the reasons for each one">
 
 </div>
 
-## Qué hace
+## What it does
 
 | | |
 |---|---|
-| **Busca por ti** | En LinkedIn, en EURES (empleo público europeo, todos los oficios) y en webs de informática y videojuegos. También con Radar cerrado, si quieres, y te avisa. |
-| **Te dice cuáles merecen la pena** | Claude lee cada oferta, le pone nota y explica por qué encaja contigo y qué te falta. |
-| **Escribe el CV y la carta** | Para cada oferta, solo con lo que hay en tu perfil. Los cambias dentro de Radar y los guardas en PDF, con foto o sin ella. |
-| **Te dice cuánto pagan** | El sueldo de la oferta o, si no lo pone, una estimación con sus fuentes. |
-| **Te prepara las entrevistas** | Haces un simulacro con Claude, que te corrige cada respuesta. Después de las de verdad apuntas lo que se te resistió y pasa a tu lista de estudio. |
-| **Te avisa** | El día antes y una hora antes de cada entrevista, aunque Radar esté cerrado. Se quita con un clic. |
-| **Lleva la cuenta** | Candidaturas, entrevistas, huecos libres y notas. |
+| **Searches for you** | On LinkedIn, on EURES (the European public job service, every trade) and on software and games sites. It can also search while it is closed and tell you. |
+| **Says which ones are worth it** | Claude reads each posting, scores it and explains why it fits you and what you are missing. |
+| **Writes the CV and the letter** | For each posting, using only what is in your profile. Edit them in Radar and save them as PDF. |
+| **Tells you what it pays** | The pay in the posting or, if there is none, an estimate with its sources. |
+| **Reads the answers** | Connect your mailbox if you want. Interviews, rejections and confirmations update your applications on their own. |
+| **Helps you reply** | Claude asks you what only you can decide, writes the email and leaves it in your drafts. You send it. |
+| **Gets you ready** | Practise the interview with Claude, which corrects every answer, and keep a study list. |
+| **Reminds you** | The day before and an hour before each interview, even when Radar is closed. |
 
-No hace falta saber de ordenadores: le hablas normal. «Ahora prefiero algo en remoto», «primero las de media jornada».
+You talk to it normally: "I'd rather work from home now", "show me part-time jobs first". The app is in English and Spanish.
 
 <table>
 <tr>
-<td width="50%"><img src="assets/readme/cv.webp" alt="CV escrito para una oferta"><br><sub>Un CV para cada oferta</sub></td>
-<td width="50%"><img src="assets/readme/resumen.webp" alt="Resumen con la próxima entrevista y las candidaturas"><br><sub>Tu semana de un vistazo</sub></td>
+<td width="50%"><img src="assets/readme/email.webp" alt="Email tab: what needs an answer, what is new and the conversation with one company"><br><sub>Every conversation, next to its application</sub></td>
+<td width="50%"><img src="assets/readme/answer.webp" alt="Questions to confirm before an answer is written"><br><sub>You confirm, Claude writes, you send</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="assets/readme/preparacion.webp" alt="Simulacro de entrevista con la corrección de cada respuesta y la lista de estudio"><br><sub>Un simulacro antes de la entrevista de verdad</sub></td>
+<td><img src="assets/readme/cv.webp" alt="A CV written for one posting"><br><sub>One CV for each posting</sub></td>
+<td><img src="assets/readme/insights.webp" alt="Charts of applications sent, answers and interviews"><br><sub>What is working and what is not</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="assets/readme/candidaturas.webp" alt="Tablero de candidaturas en modo oscuro"><br><sub>Tus candidaturas. Dos aspectos, Clásico y Cristal, en claro y en oscuro</sub></td>
+<td colspan="2"><img src="assets/readme/applications.webp" alt="Board of applications in dark mode"><br><sub>Two looks, Classic and Glass, in light and dark</sub></td>
 </tr>
 </table>
 
-<sub>Las personas, empresas y ofertas de las imágenes son inventadas.</sub>
+<sub>The people, companies and postings in the pictures are invented.</sub>
 
-## Instalar
+## Install
 
-Descárgalo desde [Releases](../../releases/latest).
+Download it from [Releases](../../releases/latest).
 
-**Windows:** abre `Radar.exe`. Si Windows avisa de que no lo conoce, pulsa **Más información → Ejecutar de todas formas**.
+**Windows:** open `Radar.exe`. If Windows says it does not know it, press **More info → Run anyway**.
 
-**Mac:** abre `Radar-Mac.zip` y arrastra **Radar** a Aplicaciones. La primera vez el Mac lo bloqueará: ve a **Ajustes del Sistema → Privacidad y seguridad**, baja del todo y pulsa **Abrir igualmente**.
+**Mac:** open `Radar-Mac.zip` and drag **Radar** to Applications. The first time, the Mac blocks it: go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 
-Los avisos salen porque la aplicación no está firmada (firmarla es de pago).
+You see these warnings because the app is not signed (signing costs money). After that, Radar updates itself. The version you have is at the top of the window; press it to look for a newer one.
 
-## Primeros pasos
+## First steps
 
-1. **Conecta Claude.** Pulsa **Iniciar sesión**. Radar instala Claude Code, el programa oficial de Anthropic, y abre su página para que entres con tu cuenta. Radar no ve tu contraseña.
-2. **Cuéntale quién eres.** Elige una forma:
-   - **Hazme preguntas:** Claude pregunta y rellena tu perfil. Unos 10 minutos.
-   - **Tengo un CV:** lo lee y solo pregunta lo que falte.
-   - **Ya usaba ai-job-search:** copia tu perfil, candidaturas y documentos.
-3. **Pulsa «Buscar ofertas nuevas».**
+1. **Connect Claude.** Press **Sign in**. Radar installs Claude Code, Anthropic's official program, and opens its page so that you can sign in with your account. Radar never sees your password.
+2. **Say who you are.** Answer some questions (about 10 minutes), give it your CV, or bring your data from ai-job-search.
+3. **Press "Search new postings".**
 
 > [!NOTE]
-> Claude necesita un plan de pago (Pro o superior) o una cuenta de pago por uso; lo que gastes va a tu cuenta. Sin Claude, Radar también busca, pero no ordena las ofertas a tu gusto.
+> Claude needs a paid plan (Pro or higher) or a pay-per-use account, and what you use counts on your account. Without Claude, Radar still searches, but it does not sort the postings for you.
 
-## Cómo funciona
+## How it works
 
 ```mermaid
 flowchart LR
-  P[Tu perfil] --> R((Radar))
-  W[Webs de empleo] -->|ofertas nuevas| R
-  R <-->|lee, puntúa y escribe| C[Claude, con tu cuenta]
-  R --> O[Ofertas con nota]
-  R --> D[CV, carta y PDF]
-  R --> E[Candidaturas y entrevistas]
+  P[Your profile] --> R((Radar))
+  W[Job sites] -->|new postings| R
+  M[Your mailbox, optional] -->|answers| R
+  R <-->|reads, scores, writes| C[Claude, your account]
+  R --> O[Scored postings]
+  R --> D[CV, letter, replies]
+  R --> E[Applications and interviews]
 ```
 
-Radar es un programa pequeño que funciona en tu ordenador y se ve en su propia ventana. Guarda todo en archivos normales; las candidaturas puedes abrirlas con Excel.
+Radar is a small program that runs on your computer, in its own window. It keeps everything in ordinary files; the applications open in Excel.
 
-## Tus datos
+## Your data
 
-Radar guarda tus datos solo en tu ordenador, en la carpeta `Radar` de tu usuario. No tiene cuentas ni servidores. Para empezar de cero, borra esa carpeta.
+Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers. To start again, delete that folder.
 
-Cuando usas Claude, tu perfil, tus candidaturas y el texto de las ofertas se envían a Anthropic con tu cuenta. Las webs de empleo solo reciben el trabajo y el lugar que buscas.
+When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for.
 
-Cuando una candidatura se marca como rechazada, sus documentos se borran una semana después.
+**Email is optional.** If you connect a mailbox, Claude reads the emails that look like they are about jobs. Do not connect one that holds anything confidential: a mailbox used only for your job search is best. Radar never sends or deletes email and does not keep its text on your computer. If you ask for help with a reply, it leaves a draft in your mailbox.
 
-## English
+When an application is marked as rejected, its documents are deleted a week later.
 
-Radar is a desktop app for your job search: it finds postings, Claude scores them against your profile, it writes a CV and cover letter for each one, and it helps you practise for interviews. The app is in Spanish and English (button at the top right).
+## Development
 
-Download it from [Releases](../../releases/latest), open it, sign in with your own Claude account (paid plan or pay per use), and say what job you want. On Windows: **More info → Run anyway**. On a Mac, the first time: **System Settings → Privacy & Security → Open Anyway**. Radar stores your data only on your computer; what Claude reads is sent to Anthropic under your account.
-
-## Desarrollo
-
-Con [Bun](https://bun.sh):
+With [Bun](https://bun.sh):
 
 ```sh
 bun install
-bun start          # abrir sin compilar
-bun test src       # pruebas
+bun start          # run without building
+bun test src       # tests
 bun run build      # dist/Radar.exe
-bash mac/build.sh  # en un Mac
+bash mac/build.sh  # on a Mac
 ```
 
-Para usar directamente una carpeta de [ai-job-search](https://github.com/MadsLorentzen/ai-job-search), con sus plantillas: `Radar.exe --dir "C:\ruta\ai-job-search"`.
+To use an [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) folder directly, with its templates: `Radar.exe --dir "C:\path\to\ai-job-search"`.
 
-## Créditos
+## Credits
 
-Los buscadores de LinkedIn y freehire vienen de [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (MIT) y el visor de PDF es [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). Solo para uso personal: respeta las condiciones de cada portal. Radar es un proyecto independiente, sin relación con Anthropic.
+The LinkedIn and freehire searchers come from [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (MIT) and the PDF viewer is [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). For personal use only: respect the terms of each site. Radar is an independent project, not related to Anthropic.
 
-Hecho por [JaimeGR23](https://github.com/JaimeGR23).
+Made by [JaimeGR23](https://github.com/JaimeGR23).
