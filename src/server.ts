@@ -16,7 +16,7 @@ import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo 
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
-import { addMailbox, adoptMail, checkMailboxes, conversation, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail } from "./mail";
+import { addMailbox, adoptMail, brief, checkMailboxes, conversation, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail } from "./mail";
 import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd } from "./repeats";
@@ -1389,6 +1389,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/remove") { await removeMailbox(String(body.email)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/check") { checkMailboxes(); return json({ progress }); }
         if (m === "POST" && p === "/api/mail/load") { await loadMail(); return json(mailState()); }
+        if (m === "POST" && p === "/api/mail/brief") { await brief(); return json(mailState()); }
         if (m === "POST" && p === "/api/mail/mark") { markMail(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/undo") { undoMail(String(body.id)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));

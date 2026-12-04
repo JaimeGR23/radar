@@ -20,6 +20,7 @@ jobs:
         run: bash test/connect.sh ./dist/Radar.exe
       - name: An older version updates itself
         if: github.event_name == 'workflow_dispatch'
+        env: { GH_TOKEN: '${{ github.token }}' }
         shell: bash
         run: |
           mkdir old && cp dist/Radar.exe keep.exe && sed -i 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bun run build && mv dist/Radar.exe old/ && mv keep.exe dist/Radar.exe && git checkout package.json
@@ -66,6 +67,7 @@ jobs:
         run: bash test/connect.sh dist/Radar.app/Contents/MacOS/radar-engine
       - name: An older version updates itself
         if: github.event_name == 'workflow_dispatch'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp -R dist keep && sed -i '' 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bash mac/build.sh && mkdir old && mv dist/Radar.app old/ && rm -rf dist && mv keep dist && git checkout package.json
           bash test/update.sh old/Radar.app/Contents/MacOS/radar-engine

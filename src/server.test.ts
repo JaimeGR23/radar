@@ -234,7 +234,7 @@ describe("mailbox", () => {
         if (cmd.startsWith("LOGIN")) s.write(cmd.includes("good") ? ok : `${tag} NO bad\r\n`); else if (cmd.startsWith("LIST")) s.write(`* LIST (\\HasNoChildren \\All) "/" "[Gmail]/Todos"\r\n${ok}`);
         else if (cmd.startsWith("EXAMINE")) s.write(`* OK [UIDVALIDITY 7] x\r\n${ok}`); else if (cmd.startsWith("UID SEARCH")) s.write(`* SEARCH 5 6 9\r\n${ok}`);
         else if (cmd.includes("HEADER")) s.write(lit(6, head("Tu candidatura")) + lit(8, head("Entrevista")) + lit(9, head("Factura")) + ok);
-        else if (cmd.startsWith("UID FETCH")) { const b = Buffer.from(lit(6, full) + ok); if (cmd.includes(" 8 ")) s.write(b); else { s.write(b.subarray(0, 90)); setTimeout(() => s.write(b.subarray(90)), 20); } } } });
+        else if (cmd.startsWith("UID FETCH")) { const b = Buffer.from(lit(6, full) + lit(8, full) + ok); s.write(b.subarray(0, 90)); setTimeout(() => s.write(b.subarray(90)), 20); } } });
     });
     await new Promise<void>(ok => server.listen(0, "127.0.0.1", ok));
     const m = { host: "localhost", port: server.address().port, user: "me@x.com", ca, validity: 7, uid: 5 };

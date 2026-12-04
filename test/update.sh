@@ -2,6 +2,8 @@
 # An older Radar updates itself from the published releases. usage: update.sh <Radar.exe | Radar.app/Contents/MacOS/radar-engine>, built with version 0.0.1
 set -e
 D=$(mktemp -d); [ -n "$WINDIR" ] && D=$(cygpath -m "$D")
+# asked with the token of the workflow: GitHub limits questions without one, and its machines share the limit
+curl -fsS -H "authorization: Bearer $GH_TOKEN" https://api.github.com/repos/JaimeGR23/radar/releases/latest > "$D/latest.json"; export RADAR_TEST_UPDATES="file:///${D#/}/latest.json"
 "$1" --no-open --port 47993 --dir "$D" > "$D/log" 2>&1 & P=$!
 for i in $(seq 1 90); do sleep 2; S=$(curl -fs http://127.0.0.1:47993/api/data | grep -o '"update":{[^}]*}' || true); case "$S" in *ready*|*error*|*move*|*private*|*latest*) break;; esac; done
 kill $P || true; echo "$S"; sleep 2

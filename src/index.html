@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
 <link rel="icon" href="/icon.ico" sizes="16x16 32x32 48x48 256x256">
-<script id="look">try{ document.documentElement.dataset.look=JSON.parse(localStorage.getItem("radar.look"))||"classic"; }catch{}</script>
+<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const e=document.documentElement.dataset, t=get("radar.theme","auto"); e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t; }; paintLook(); q.addEventListener("change",paintLook); })();</script>
 <style>
 /* Layout: GitHub-style app header, repository header with underline nav (sticky), main column + chat side panel (like a Copilot panel). Tokens follow GitHub Primer's light/dark palettes. */
 :root{
@@ -31,25 +31,6 @@
   --f-mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
   --r:6px; --navh:48px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0d1117; --surface:#0d1117; --surface-2:#151b23; --surface-3:#212830;
-  --fg:#f0f6fc; --muted:#9198a1; --faint:#656c76; --line:#3d444d; --line-soft:#3d444db3;
-  --header:#010409;
-  --accent:#4493f8; --accent-soft:#132339; --accent-fg:#ffffff;
-  --btn-primary:#238636; --btn-primary-hover:#29903b; --btn-primary-fg:#ffffff;
-  --btn:#212830; --btn-hover:#262c36;
-  --good:#3fb950; --good-soft:#12261e;
-  --amber:#d29922; --amber-soft:#272115;
-  --bad:#f85149; --bad-soft:#25171c;
-  --done:#ab7df8; --done-soft:#211a33;
-  --slate:#9198a1; --slate-soft:#212830;
-  --avail:#12261e; --avail-line:#1c4428; --busy:#151b23;
-  --chart:#2ea043;
-  --heat0:#151b23; --heat1:#033a16; --heat2:#196c2e; --heat3:#2ea043; --heat4:#56d364;
-  --s-interview:#338ced; --s-rejected:#e76624; --s-applied:#00a888; --s-drafted:#d28e05; --s-other:#e24d8b; --s-offer:#0aac23; --f1:#1757ac; --f2:#2370cd; --f3:#519ced; --f4:#9dc8f7;
-  --shadow:0 0 transparent; --shadow-lg:0 8px 24px rgba(1,4,9,.75),0 0 0 1px #3d444d;
-  color-scheme:dark;
-}}
 :root[data-theme="dark"]{
   --bg:#0d1117; --surface:#0d1117; --surface-2:#151b23; --surface-3:#212830;
   --fg:#f0f6fc; --muted:#9198a1; --faint:#656c76; --line:#3d444d; --line-soft:#3d444db3;
@@ -599,22 +580,21 @@ body.own .cost{display:none}
 .ver{border:1px solid var(--line);background:none;border-radius:999px;padding:1px 9px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}.ver:hover{color:var(--fg)}@media (max-width:760px){.ver{display:none}}
 
 /* ---------- email ---------- */
-#view-mail{container-type:inline-size}.ml-btns{display:flex;gap:8px;margin-left:auto}
+#ch-input:placeholder-shown{overflow:hidden;white-space:nowrap}
+.ml-btns{display:flex;gap:8px;margin-left:auto}.Counter.hot{background:var(--amber);color:var(--surface)}[data-look="glass"] .Counter.hot{color:var(--solid)}
 .ml-prog{margin-bottom:16px;font-size:13px;color:var(--muted)}.ml-prog.bad{color:var(--bad)}.ml-bar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--s-interview) 20%,transparent);overflow:hidden;margin-bottom:6px}.ml-bar i{display:block;height:100%;border-radius:999px;background:var(--s-interview);transition:width .5s}
 .ml-none{padding:40px 24px;text-align:center}.ml-none h2{border:0;background:none;justify-content:center;font-size:18px}.ml-none p{max-width:46ch;margin:8px auto 18px}
-.ml{display:grid;grid-template-columns:minmax(280px,5fr) minmax(0,8fr);gap:16px;align-items:start}.ml-list .chips{margin:10px 0 4px}.ml-list .chips .lnk{margin-left:4px}
-.ml-sec{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 8px}.ml-sec span{font-weight:500}.ml-sec.hot{color:var(--fg);font-size:15px}
-.ml-row{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:1px solid transparent;border-radius:var(--r);background:none;padding:10px 12px;color:var(--fg);cursor:pointer}.ml-row:hover{background:var(--surface-3)}
-.ml-row.new,.ml-row.wait{border-color:var(--line);background:var(--surface);margin-bottom:8px}.ml-row.wait{border-left:4px solid var(--amber)}.ml-row.new:not(.wait){border-left:4px solid var(--accent)}.ml-row[aria-current=true]{background:var(--accent-soft);border-color:var(--accent)}
-.ml-top{display:flex;gap:8px;align-items:center}.ml-top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-row:not(.new):not(.wait) .ml-top b{font-weight:500}.ml-top time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}.ml-n{font-size:11px;background:var(--surface-3);border-radius:999px;padding:0 7px;line-height:18px}
-.ml-role{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-say{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ml-tags{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}.ml-kind{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}.ml-kind i{width:8px;height:8px;border-radius:50%}.ml-wait{font-weight:600;color:var(--amber)}
-.ml-read{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);position:sticky;top:calc(var(--navh) + 16px);max-height:calc(100vh - var(--navh) - 32px);overflow:auto}
-.ml-h{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.ml-h h2{margin:0;font-size:17px}.ml-back{display:none}.ml-read>.empty{padding:40px 18px;text-align:center}.ml-h .btn .pill{border:0}
-.ml-adopt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}.ml-adopt span{width:100%}.ml-adopt input{flex:1}
-.tl{list-style:none;margin:0;padding:18px 18px 4px 40px;position:relative}.tl li{position:relative;padding-bottom:22px}.tl li::before{content:"";position:absolute;left:-22px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--k,var(--faint))}.tl li::after{content:"";position:absolute;left:-18px;top:20px;bottom:0;width:2px;background:var(--line)}.tl li:last-child::after{display:none}
+.ml{max-width:980px}.ml-now{padding:16px 18px}.ml-now header{display:flex;gap:14px;align-items:center;margin-bottom:6px}.ml-now h3{margin:0 auto 0 0;font-size:16px}.ml-now p{margin:8px 0 2px}.ml-now ul{list-style:none;margin:0;padding:0}
+.ml-top{display:flex;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line-soft)}.ml-top:first-child{border-top:0}.ml-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;background:none;color:inherit;cursor:pointer;padding:0}.ml-open:hover b{text-decoration:underline}
+.ml-who{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ml-who b{font-size:15px}.ml-who time,.ml-row time{font-size:12px;color:var(--muted);white-space:nowrap}.ml-say{font-size:14px}.ml-wait{font-size:12px;font-weight:600;color:var(--amber);background:var(--amber-soft);border-radius:999px;padding:1px 9px}
+.ml-kind{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}.ml-kind i{width:8px;height:8px;border-radius:50%}
+.ml-hist{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin:28px 0 8px}.ml-hist h3{margin:0;font-size:15px}.ml-hist input{flex:1;min-width:200px;max-width:360px}
+.ml-row{display:grid;grid-template-columns:112px minmax(90px,180px) minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:8px 10px;color:var(--fg);cursor:pointer}.ml-row:hover{background:var(--surface-3)}.ml-row b{font-weight:500}.ml-row b,.ml-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-sub{color:var(--muted);font-size:13px}
+dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt summary{cursor:pointer;color:var(--muted)}.ml-adopt .row{margin-top:8px}.ml-adopt input{flex:1}
+.tl{list-style:none;margin:18px 0 0;padding:0 0 0 24px;position:relative}.tl li{position:relative;padding-bottom:22px}.tl li::before{content:"";position:absolute;left:-22px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--k,var(--faint))}.tl li::after{content:"";position:absolute;left:-18px;top:20px;bottom:0;width:2px;background:var(--line)}.tl li:last-child::after{display:none}
 .tl-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.tl-h time{margin-left:auto;font-size:12px;color:var(--muted)}.tl-b{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.tl-b.cut{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tl .mine .tl-b{background:var(--accent-soft);border-radius:10px;padding:10px 12px}.tl-c{margin-top:8px;font-size:13px;color:var(--muted)}
-.ml-reply{padding:16px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}.ml-reply h3{margin:0;font-size:15px}.ml-q{display:flex;flex-direction:column;gap:8px}.ml-q label{display:flex;flex-direction:column;gap:6px}.ml-q .chipf{height:auto;min-height:28px;text-align:left;padding:4px 10px}.ml-draft{line-height:1.55;padding:12px 14px}.ml-reply .dv-ask{padding:0;border:0}
-@container (max-width:720px){.ml{grid-template-columns:minmax(0,1fr)}.ml-read{display:none;position:static;max-height:none}.ml.reading .ml-read{display:block}.ml.reading .ml-list{display:none}.ml-back{display:inline-flex}}
+.ml-reply{padding:16px 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}.ml-reply h3{margin:0;font-size:15px}.ml-q{display:flex;flex-direction:column;gap:8px}.ml-q label{display:flex;flex-direction:column;gap:6px}.ml-q .chipf{height:auto;min-height:28px;text-align:left;padding:4px 10px}.ml-draft{line-height:1.55;padding:12px 14px}.ml-reply .dv-ask{padding:0;border:0}
+@media (max-width:700px){.ml-top{flex-wrap:wrap}.ml-open{flex-basis:100%}.ml-row{grid-template-columns:minmax(0,1fr) auto}.ml-row .ml-kind{display:none}.ml-sub{grid-column:1/-1;grid-row:2}}
 
 /* ---------- Glass look (profile page): clear glass over a coloured background. The bars, the chat and the windows on top bend and blur what is behind them ---------- */
 :root[data-look="glass"]{
@@ -622,11 +602,11 @@ body.own .cost{display:none}
   --amber:#7a4700; --accent:#0055b8; --accent-soft:rgba(0,104,224,.13); --btn-primary:#0060cc; --btn-primary-hover:#0053b3; --btn:rgba(255,255,255,.4); --btn-hover:rgba(255,255,255,.65); --r:20px; --navh:48px;
   --glass:rgba(255,255,255,.2); --card:rgba(255,255,255,.34); --window:rgba(246,249,255,.6); --edge:rgba(255,255,255,.6); --shine:rgba(255,255,255,.95); --drop:0 8px 32px rgba(31,52,96,.13); --g1:#7db4ff; --g2:#c3a2ff; --g3:#86e3cb; --g4:#ffc7dd;
 }
-@media (prefers-color-scheme:dark){:root[data-look="glass"]{
+:root[data-look="glass"][data-theme="dark"]{
   --solid:#1a202c; --bg:#080b12; --surface:rgba(255,255,255,.07); --surface-2:rgba(255,255,255,.05); --surface-3:rgba(255,255,255,.11); --fg:#f5f8fd; --muted:#b9c3d3; --faint:#99a5b8; --line:rgba(255,255,255,.15); --line-soft:rgba(255,255,255,.1);
   --amber:#e3b341; --accent:#86bfff; --accent-soft:rgba(90,160,255,.2); --btn-primary:#0a66d6; --btn-primary-hover:#1a73e0; --btn:rgba(255,255,255,.1); --btn-hover:rgba(255,255,255,.18);
   --glass:rgba(20,26,40,.24); --card:rgba(255,255,255,.065); --window:rgba(18,23,35,.62); --edge:rgba(255,255,255,.17); --shine:rgba(255,255,255,.42); --drop:0 10px 36px rgba(0,0,0,.36); --g1:#1c4f9c; --g2:#50308f; --g3:#0e6358; --g4:#6a2450;
-}}
+}
 [data-look="glass"] body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(52vw 60vh at 6% 2%,var(--g1),transparent 70%),radial-gradient(48vw 58vh at 96% 10%,var(--g2),transparent 70%),radial-gradient(56vw 55vh at 62% 104%,var(--g3),transparent 70%),radial-gradient(38vw 44vh at 12% 92%,var(--g4),transparent 70%)}
 [data-look="glass"] :is(.tabs,.chatpanel,dialog.drawer,dialog.dv){-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);border:1px solid var(--edge);box-shadow:inset 1px 1px 1px -.5px var(--shine),inset -1px -1px 1px -.5px var(--shine),inset 0 0 14px color-mix(in srgb,var(--shine) 22%,transparent),var(--drop)}
 [data-look="glass"] :is(.tabs,.chatpanel){background:var(--glass)}
@@ -639,7 +619,7 @@ body.own .cost{display:none}
 [data-look="glass"] .tab[aria-selected="true"]>.tab-in{background:var(--btn-hover);box-shadow:inset 1px 1px 1px -.5px var(--shine),0 1px 5px rgba(20,40,80,.16)}
 [data-look="glass"] .chatpanel{border-radius:26px;overflow:clip;top:68px;height:calc(100vh - 84px - var(--off,0px));margin:8px 12px 12px 0}
 [data-look="glass"] .ch-resize{left:0}[data-look="glass"] .ch-h{background:none}
-[data-look="glass"] :is(.card,.tile,.next,.kpi,.pick,.pf-hero,.pf-sec,.scrape-card,.composer,.note,.box,.lane,.empty-picks,.connect,.ml-read){background:var(--card);border-color:var(--edge);box-shadow:inset 1px 1px 0 -.5px var(--shine),var(--drop)}
+[data-look="glass"] :is(.card,.tile,.next,.kpi,.pick,.pf-hero,.pf-sec,.scrape-card,.composer,.note,.box,.lane,.empty-picks,.connect){background:var(--card);border-color:var(--edge);box-shadow:inset 1px 1px 0 -.5px var(--shine),var(--drop)}
 [data-look="glass"] .next{border-left:4px solid var(--accent)}[data-look="glass"] :is(.card>h2,.box-head,.note-h,.composer .bar,.dr-h){background:none}
 [data-look="glass"] :is(.btn,.icon-btn,.chipf,.docbtns a,.seg,.ver){border-radius:999px}[data-look="glass"] :is(.btn:not(.primary),.icon-btn,.chipf){border-color:var(--edge);box-shadow:inset 1px 1px 1px -.5px var(--shine)}[data-look="glass"] :is(.pf-hero,.pf-sec,dialog.dv){border-radius:24px}
 [data-look="glass"] :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:12px}[data-look="glass"] .composer textarea{border-radius:0}[data-look="glass"] option{background:var(--solid);color:var(--fg)}[data-look="glass"] :is(th,.tbl thead){background-color:transparent}
@@ -741,7 +721,8 @@ body.own .cost{display:none}
       <div class="page-title"><h2 data-i18n="tabMail"></h2><span class="muted" id="ml-when"></span><span class="ml-btns"><button class="btn" id="ml-boxes"></button><button class="btn primary" id="ml-check"></button></span></div>
       <div id="ml-prog" class="ml-prog" hidden><div class="ml-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div role="status"></div></div>
       <div id="ml-none" class="card ml-none" hidden></div>
-      <div class="ml" id="ml"><div class="ml-list"><input type="search" id="ml-q"><div class="chips" id="ml-f"></div><div id="ml-items"></div></div><article class="ml-read" id="ml-read"></article></div>
+      <div class="ml" id="ml"><section class="card ml-now" id="ml-now"></section>
+        <div class="ml-hist"><h3 data-i18n="mailHist"></h3><input type="search" id="ml-q"><div class="chips" id="ml-f"></div></div><div id="ml-items"></div></div>
     </section>
 
     <section class="view" id="view-notes" hidden>
@@ -880,7 +861,7 @@ const I18N = {
   chatHello:"Hi. Tell me what job you want and how you like it, and I change the search and sort the postings. I can also see your applications and calendar.",
   sugg:["Which new postings should I look at first?","What do I have this week and how should I prepare?","When is the best time for a 90-minute interview in the next 10 days? Give me the text for the recruiter.","Which follow-ups should I send now?","I want to look for a different kind of job."],
   proposal:"Proposal",apply:"Apply",discard:"Discard",appliedP:"Applied",discardedP:"Discarded",reading:"Reading",chatErr:"Claude Code failed",stopped:"(stopped)",copy:"Copy",
-  tabPrep:"Practice",prepTitle:"Interview practice",prepSub:"Practise, review and study what matters",tabInsights:"Insights",tabMail:"Email",tabNotes:"Notes",notesTitle:"Notes",notesSub:"your job-search journal: interviews, feedback, contacts, ideas",pin:"Pin",addNote:"Add note",notesHint:"#tags are picked up automatically · Ctrl+Enter saves",tags:"Tags",templates:"Templates",noNotes:"No notes yet. Write the first one above: what an interviewer asked, a recruiter's name, something to prepare.",pinned:"Pinned",unpin:"Unpin",editN:"Edit",deleteN:"Delete",linkedTo:"About",noApp:"— No application —",nqPh:"Search notes…",notesInApp:"From your notes",addNoteApp:"+ Note",
+  tabPrep:"Practice",prepTitle:"Interview practice",prepSub:"Practise, review and study what matters",tabInsights:"Insights",mailHist:"History",tabMail:"Email",tabNotes:"Notes",notesTitle:"Notes",notesSub:"your job-search journal: interviews, feedback, contacts, ideas",pin:"Pin",addNote:"Add note",notesHint:"#tags are picked up automatically · Ctrl+Enter saves",tags:"Tags",templates:"Templates",noNotes:"No notes yet. Write the first one above: what an interviewer asked, a recruiter's name, something to prepare.",pinned:"Pinned",unpin:"Unpin",editN:"Edit",deleteN:"Delete",linkedTo:"About",noApp:"— No application —",nqPh:"Search notes…",notesInApp:"From your notes",addNoteApp:"+ Note",
   tpl:[["After the interview","After the interview with …\n- They asked: …\n- I answered well: …\n- To improve: …\n- Next step: …\n#interview"],["Recruiter call","Call with … (recruiter)\n- Role / team: …\n- Salary range: …\n- Process: …\n#recruiter"],["Feedback","Feedback from …: …\n#feedback"],["To prepare","To prepare for …:\n- [ ] …\n#prep"],["Idea / lead","Lead: … (company / contact / link)\n#lead"]],
   tabJobs:"Postings",jobsTitle:"Job postings",jmTop:"New",jmSearch:"History",scTitle:"Search for new postings",pkInteresting:"Really worth a look",pkMaybe:"Worth a calmer look",pkInterestingSub:"read and judged by Claude against your profile",pkWhat:"What it is",pkStrengths:"Why it fits",pkGaps:"What is missing",workBar:"Work mode: Claude Code can create and edit files in your folder",workExit:"Back to chat",workStarted:t=>`Claude Code is working on: ${t}`,workBusy:"Claude is still busy: wait or press Stop",toolLabel:{Bash:"Running",Write:"Writing",Edit:"Editing",MultiEdit:"Editing",Read:"Reading",Grep:"Searching",Glob:"Looking for",Agent:"Sub-agent",Task:"Sub-agent",WebFetch:"Fetching",WebSearch:"Searching the web",Skill:"Skill",TodoWrite:"Planning"},pkPrep:"Prepare application",pkFill:"Fill the form",markApplied:"Mark as applied",mailApplied:c=>`Application confirmation email found: ${c} marked as applied`,appliedDone:c=>`${c}: marked as applied and documents archived`,docCv:"CV",docCover:"Cover letter",redo:"Prepare again",redoTip:"This posting already has its CV and cover letter",redoConfirm:(c,r)=>`${c} · ${r} already has its CV and cover letter. Prepare them again from scratch?`,ffTitle:"Fill the application form",ffSteps:["Open the posting and click Apply.","When the company's form page opens, copy its address from the browser bar.","Paste it below. If this posting has no CV and cover letter yet, Claude prepares them first, then fills the form in a new window. You review it and submit it yourself."],ffFormLabel:"Form URL (the page where you apply)",ffStart:"Prepare and fill",ffBad:"Paste a full https:// address.",pkCopiedPrep:"Copied /apply: paste it into Claude Code",pkCopiedFill:"Copied /fill-form: paste it into Claude Code after /apply",pkAsk:"Ask Claude",pkNone:"Nothing really interesting yet. Search for new postings, or let Claude review the pending ones.",pkPending:n=>`${n} older postings not reviewed by Claude yet.`,pkReview:"Review them with Claude",pkSkipped:n=>`${n} filed as noise by Claude (see History).`,trReading:(r,t)=>`Reading the postings ${r}/${t}…`,trJudging:(j,t)=>`Claude is judging them ${j}/${t}…`,trDone:(i,m,s,c)=>`Claude reviewed them: ${i} really interesting, ${m} to look at calmly, ${s} noise${c?` · $${c.toFixed(2)}`:""}.`,levelL:{junior:"junior",mid:"mid",senior:"senior",unknown:""},scGo:"Search new postings",scCfg:"What I search for",scRunning:"Searching…",advSearch:"Not in the history? Search one portal right now",scSub:(rel,days,n)=>`Last search ${rel}. This looks at what was posted in the last ${days} day${days===1?"":"s"} with your ${n} searches.`,scNever:"No search yet",scProg:(d,t,raw)=>`${d}/${t} searches · ${raw} results so far`,scDone:(f,u)=>`Done: ${f} new posting${f===1?"":"s"} that fit what you look for (${u} new in total, the rest filed as not relevant).`,scNone:"Nothing new since last time.",scFresh:"just found",hPh:"Search all postings ever seen: title, company, place…",hHead:(n,shown)=>`${n} postings`+(n>shown?` (showing ${shown})`:""),hAll:"Any status",hSub:"newest first",cfgTitle:"What I search for",cfgQueries:"Searches (one per line)",cfgLocs:"LinkedIn places (one per line)",cfgPortals:"Portals",cfgInclude:"Only titles with these words (optional, separated by commas)",cfgExclude:"Leave out titles with these words (separated by commas)",cfgHint:"The places are LinkedIn places, for example: Madrid, Spain.",topJobs:"Top new postings",
   jf_new:"New",jf_star:"Shortlisted",jf_recent:"Recent",jf_applied:"Applied",
@@ -927,7 +908,7 @@ Give me: a score 0-100, the verdict, 3 strengths, the gaps, and whether I should
   chatHello:"Hola. Dime qué trabajo quieres y cómo te gusta, y cambio la búsqueda y ordeno las ofertas. También veo tus candidaturas y tu calendario.",
   sugg:["¿Qué ofertas nuevas me recomiendas mirar primero?","¿Qué tengo esta semana y cómo me preparo?","¿Cuándo me viene mejor una entrevista de 90 min en los próximos 10 días? Dame el texto para el reclutador.","¿Qué seguimientos debería mandar ya?","Quiero buscar otro tipo de trabajo."],
   proposal:"Propuesta",apply:"Aplicar",discard:"Descartar",appliedP:"Aplicada",discardedP:"Descartada",reading:"Leyendo",chatErr:"Falló Claude Code",stopped:"(detenido)",copy:"Copiar",
-  tabPrep:"Preparación",prepTitle:"Preparar entrevistas",prepSub:"Practica, repasa y estudia lo que importa",tabInsights:"Estadísticas",tabMail:"Correo",tabNotes:"Notas",notesTitle:"Notas",notesSub:"tu diario de búsqueda: entrevistas, feedback, contactos, ideas",pin:"Fijar",addNote:"Añadir nota",notesHint:"las #etiquetas se detectan solas · Ctrl+Enter guarda",tags:"Etiquetas",templates:"Plantillas",noNotes:"Aún no hay notas. Escribe la primera arriba: qué te preguntaron en una entrevista, el nombre de un reclutador, algo que preparar.",pinned:"Fijadas",unpin:"Desfijar",editN:"Editar",deleteN:"Borrar",linkedTo:"Sobre",noApp:"— Sin candidatura —",nqPh:"Buscar en notas…",notesInApp:"De tus notas",addNoteApp:"+ Nota",
+  tabPrep:"Preparación",prepTitle:"Preparar entrevistas",prepSub:"Practica, repasa y estudia lo que importa",tabInsights:"Estadísticas",mailHist:"Historial",tabMail:"Correo",tabNotes:"Notas",notesTitle:"Notas",notesSub:"tu diario de búsqueda: entrevistas, feedback, contactos, ideas",pin:"Fijar",addNote:"Añadir nota",notesHint:"las #etiquetas se detectan solas · Ctrl+Enter guarda",tags:"Etiquetas",templates:"Plantillas",noNotes:"Aún no hay notas. Escribe la primera arriba: qué te preguntaron en una entrevista, el nombre de un reclutador, algo que preparar.",pinned:"Fijadas",unpin:"Desfijar",editN:"Editar",deleteN:"Borrar",linkedTo:"Sobre",noApp:"— Sin candidatura —",nqPh:"Buscar en notas…",notesInApp:"De tus notas",addNoteApp:"+ Nota",
   tpl:[["Tras la entrevista","Tras la entrevista con …\n- Me preguntaron: …\n- Respondí bien: …\n- A mejorar: …\n- Siguiente paso: …\n#entrevista"],["Llamada de reclutador","Llamada con … (reclutador)\n- Puesto / equipo: …\n- Rango salarial: …\n- Proceso: …\n#reclutador"],["Feedback","Feedback de …: …\n#feedback"],["Para preparar","Para preparar …:\n- [ ] …\n#preparar"],["Idea / contacto","Contacto: … (empresa / persona / enlace)\n#contacto"]],
   tabJobs:"Ofertas",jobsTitle:"Ofertas de empleo",jmTop:"Nuevas",jmSearch:"Historial",scTitle:"Buscar ofertas nuevas",pkInteresting:"Interesantes de verdad",pkMaybe:"Para mirar con calma",pkInterestingSub:"leídas y evaluadas por Claude con tu perfil",pkWhat:"Qué es",pkStrengths:"Por qué encaja",pkGaps:"Qué te falta",workBar:"Modo trabajo: Claude Code puede crear y editar archivos de tu carpeta",workExit:"Volver al chat",workStarted:t=>`Claude Code está trabajando en: ${t}`,workBusy:"Claude sigue trabajando: espera o pulsa Parar",toolLabel:{Bash:"Ejecutando",Write:"Escribiendo",Edit:"Editando",MultiEdit:"Editando",Read:"Leyendo",Grep:"Buscando",Glob:"Buscando",Agent:"Subagente",Task:"Subagente",WebFetch:"Descargando",WebSearch:"Buscando en la web",Skill:"Skill",TodoWrite:"Planificando"},pkPrep:"Preparar candidatura",pkFill:"Rellenar formulario",markApplied:"Marcar como aplicado",mailApplied:c=>`Correo de confirmación recibido: ${c} marcada como aplicada`,appliedDone:c=>`${c}: marcada como aplicada y documentos archivados`,docCv:"CV",docCover:"Carta",redo:"Rehacer",redoTip:"Esta oferta ya tiene su CV y su carta",redoConfirm:(c,r)=>`${c} · ${r} ya tiene su CV y su carta. ¿Prepararlos otra vez desde cero?`,ffTitle:"Rellenar el formulario",ffSteps:["Abre la oferta y pulsa Aplicar.","Cuando se abra la página del formulario de la empresa, copia su dirección de la barra del navegador.","Pégala aquí abajo. Si esta oferta aún no tiene CV y carta, Claude los prepara primero y luego rellena el formulario en una ventana nueva. Tú lo revisas y lo envías."],ffFormLabel:"Enlace del formulario (la página donde aplicas)",ffStart:"Preparar y rellenar",ffBad:"Pega una dirección completa que empiece por https://.",pkCopiedPrep:"Copiado /apply: pégalo en Claude Code",pkCopiedFill:"Copiado /fill-form: pégalo en Claude Code después de /apply",pkAsk:"Preguntar a Claude",pkNone:"Aún no hay nada interesante de verdad. Busca ofertas nuevas o deja que Claude revise las pendientes.",pkPending:n=>`${n} ofertas antiguas sin revisar por Claude.`,pkReview:"Revisarlas con Claude",pkSkipped:n=>`${n} archivadas como ruido por Claude (ver Historial).`,trReading:(r,t)=>`Leyendo las ofertas ${r}/${t}…`,trJudging:(j,t)=>`Claude las está evaluando ${j}/${t}…`,trDone:(i,m,s,c)=>`Claude las ha revisado: ${i} interesantes de verdad, ${m} para mirar con calma, ${s} ruido${c?` · $${c.toFixed(2)}`:""}.`,levelL:{junior:"junior",mid:"mid",senior:"senior",unknown:""},scGo:"Buscar ofertas nuevas",scCfg:"Qué busco",scRunning:"Buscando…",advSearch:"¿No está en el historial? Buscar ahora en una web de empleo",scSub:(rel,days,n)=>`Última búsqueda ${rel}. Busca lo publicado en ${days===1?"el último día":`los últimos ${days} días`} con tus ${n} búsquedas.`,scNever:"Aún no has buscado",scProg:(d,t,raw)=>`${d}/${t} búsquedas · ${raw} resultados hasta ahora`,scDone:(f,u)=>`Hecho: ${f} oferta${f===1?"":"s"} nueva${f===1?"":"s"} que encaja${f===1?"":"n"} con lo que buscas (${u} nuevas en total; el resto se archivan como no relevantes).`,scNone:"No hay nada nuevo desde la última vez.",scFresh:"recién encontrada",hPh:"Busca en todas las ofertas vistas: puesto, empresa, lugar…",hHead:(n,shown)=>`${n} ofertas`+(n>shown?` (mostrando ${shown})`:""),hAll:"Cualquier estado",hSub:"las más recientes primero",cfgTitle:"Qué busco",cfgQueries:"Búsquedas (una por línea)",cfgLocs:"Lugares en LinkedIn (uno por línea)",cfgPortals:"Portales",cfgInclude:"Solo títulos con estas palabras (opcional, separadas por comas)",cfgExclude:"Descartar títulos con estas palabras (separadas por comas)",cfgHint:"Los lugares son los de LinkedIn, por ejemplo: Madrid, España.",topJobs:"Top ofertas nuevas",
   jf_new:"Nuevas",jf_star:"Destacadas",jf_recent:"Recientes",jf_applied:"Aplicadas",
@@ -960,7 +941,7 @@ const T=(k,...a)=>{ const v=(I18N[LANG]&&I18N[LANG][k])??I18N.en[k]; return type
 function applyI18n(){
   document.documentElement.lang=LANG;
   for(const el of document.querySelectorAll("[data-i18n]")) el.textContent=T(el.dataset.i18n);
-  $("#q").placeholder=T("searchPh"); $("#jq").placeholder=LANG==="es"?"Filtrar ofertas…":"Filter postings…"; $("#ch-input").placeholder=LANG==="es"?"Pregunta por tus procesos, huecos, correos…":"Ask about your processes, free slots, emails…";
+  $("#q").placeholder=T("searchPh"); $("#jq").placeholder=LANG==="es"?"Filtrar ofertas…":"Filter postings…"; $("#ch-input").placeholder=LANG==="es"?"Escribe a Claude…":"Write to Claude…";
   $("#sort").replaceChildren(...[["date","sortDate"],["fit","sortFit"],["company","sortCo"]].map(([v,k])=>h("option",{value:v,selected:state.sort===v},T(k))));
   $("#lang").textContent=LANG.toUpperCase();
   document.title=T("appName"); $("#lang").title=L2("Cambiar a inglés","Switch to Spanish");
@@ -1139,7 +1120,7 @@ function renderAll(){
   if(state.lastMain==="jobs") renderJobs();
   if(state.lastMain==="notes") renderNotes();
   if(state.lastMain==="mail") renderMail();
-  const cm=$("#cnt-mail"); if(cm) cm.textContent=String(mailGroups().filter(g=>g.wait||g.fresh).length||"");
+  const cm=$("#cnt-mail"), tm=topMail(); if(cm){ cm.textContent=String(tm.length||""); cm.classList.toggle("hot",tm.some(g=>g.wait)); }
   if(state.lastMain==="prep") renderPrep();
   if(state.lastMain==="profile") renderProfile();
   const cp=$("#cnt-prep"); if(cp) cp.textContent=state.loaded?String(openTopics().length||""):"";
@@ -1195,6 +1176,7 @@ function renderOverview(){
   }
   const staleN=apps.filter(isStale).length;
   if(staleN) todo.push({ico:"…",cls:"st-withdrawn",t:T("todoStale",staleN),s:T("todoStaleSub"),go:()=>{ state.filter="stale"; state.appsMode="table"; setView("apps"); },o:4});
+  for(const g of topMail().filter(g=>g.wait)) todo.push({ico:"@",cls:"st-drafted",t:L2(`Responder a ${g.name}`,`Answer ${g.name}`),s:g.say,go:()=>openTalk(g.wait.id),o:-1});
   todo.sort((x,y)=>x.o-y.o);
   $("#todo-count").textContent=todo.length?String(todo.length):"";
   $("#todo").replaceChildren(...(todo.length?todo.slice(0,14).map(x=>h("button",{class:"todo-item",onclick:x.go},h("span",{class:"todo-ico "+x.cls,text:x.ico}),h("span",{style:"min-width:0"},h("div",{style:"font-weight:600",text:x.t}),h("div",{class:"ag-sub clamp2",text:x.s})))):[h("div",{class:"empty",text:T("nothingTodo")})]));
@@ -1785,10 +1767,9 @@ function photoCard(){
   return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Foto en los CV","Picture on CVs")})),h("label",{class:"dv-chk",for:"cv-photo"},c,L2("Poner mi foto en los CV","Put my picture on my CVs")),
     h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Vale para los CV nuevos. En España ayuda en hostelería, tiendas y trato con clientes. En informática, Reino Unido o Estados Unidos, mejor sin foto. En cada CV verás qué aconseja Claude y podrás cambiarlo.","Applies to new CVs. In Spain it helps in hospitality, shops and work with customers. In software, the UK or the US, better without. Each CV shows what Claude advises, and you can change it there.")}));
 }
-const setLook=v=>{ lsSet("radar.look",v); document.documentElement.dataset.look=v; };
-function lookCard(){ const now=document.documentElement.dataset.look||"classic";
-  return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Aspecto","Look")})),h("div",{class:"chips",role:"group","aria-label":L2("Aspecto","Look")},...[["classic",L2("Clásico","Classic")],["glass",L2("Cristal","Glass")]].map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(k===now),onclick:e=>{ setLook(k); for(const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed",String(b===e.currentTarget)); }},t))),
-    h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Claro u oscuro, según tu ordenador.","Light or dark, as your computer is set.")})); }
+function lookCard(){
+  const row=(t,k,d,all)=>h("div",{style:"margin-top:10px"},h("div",{class:"label",style:"margin-bottom:6px",text:t}),h("div",{class:"chips",role:"group","aria-label":t},...all.map(([v,n])=>h("button",{class:"chipf","aria-pressed":String(v===lsGet(k,d)),onclick:e=>{ lsSet(k,v); paintLook(); for(const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed",String(b===e.currentTarget)); }},n))));
+  return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Aspecto","Look")})),row(L2("Estilo","Style"),"radar.look","classic",[["classic",L2("Clásico","Classic")],["glass",L2("Cristal","Glass")]]),row(L2("Modo noche","Night mode"),"radar.theme","auto",[["auto",L2("Como el ordenador","Like the computer")],["light",L2("Nunca","Never")],["dark",L2("Siempre","Always")]])); }
 function updateLine(){ const u=state.app?.update||{}, t={checking:L2("buscando una versión nueva","looking for a new version"),downloading:L2("descargando la versión nueva","downloading the new version"),ready:L2("la versión nueva se usará al volver a abrir Radar","the new version starts when you open Radar again"),latest:L2("es la última","it is the latest"),private:L2("todavía no hay versiones publicadas","no published versions yet"),move:L2("para que se actualice sola, cierra Radar y arrástralo a Aplicaciones","to update by itself, close Radar and drag it to Applications"),error:L2("no se ha podido actualizar","it could not update")}[u.state];
   return h("div",{class:"muted pf-small",text:`${L2("Versión","Version")} ${state.app?.version||""}${t?": "+t:""}`}); }
 
@@ -1902,48 +1883,50 @@ function openMailboxes(){
       h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte. En Gmail se crea en ","This is not your normal password: it is a separate key. For Gmail, create it at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(" (pide tener la verificación en dos pasos). Se guarda en el almacén de contraseñas de tu ordenador. Si ya la pusiste para los avisos, déjalo vacío."," (it needs 2-step verification). It is kept in your computer's password store. If you already gave it for the alerts, leave this empty.")),
       h("details",{class:"adv"},h("summary",{text:L2("Otro servidor","Another server")}),f(L2("Servidor IMAP, si no es Gmail, Yahoo ni iCloud","IMAP server, if it is not Gmail, Yahoo or iCloud"),host)),msg,h("div",{class:"row"},go)));
 }
-/* ---- email: one conversation per application ---- */
-const ml={q:"",f:"all",sel:null,talk:null,err:"",reply:null,asked:false,timer:null};
+/* ---- email: what matters first, the rest in the history ---- */
+const ml={q:"",f:"all",max:30,sel:null,talk:null,err:"",replies:new Map(),asked:false,timer:null,busy:false};
 const MK=()=>({received:[L2("Recibida","Received"),"--s-applied"],rejected:[L2("Rechazo","Rejection"),"--s-rejected"],interview:[L2("Entrevista","Interview"),"--s-interview"],test:[L2("Prueba","Test"),"--s-interview"],offer:[L2("Oferta","Offer"),"--s-offer"],info:[L2("Mensaje","Message"),"--faint"]});
 const kindTag=k=>{ const [t,c]=MK()[k]||MK().info; return h("span",{class:"ml-kind"},h("i",{style:`background:var(${c})`}),t); };
 const sender=s=>(s||"").replace(/<.*/,"").replace(/"/g,"").trim()||(s||"").replace(/[<>]/g,"");
+const norm=s=>String(s||"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const waits=i=>i.reply&&!i.done;
 function mailGroups(){
-  const by=new Map(); for(const i of state.mail?.items||[]){ const k=i.appKey||`${i.box} ${i.thread}`; by.set(k,[...(by.get(k)||[]),i]); }
-  return [...by.values()].map(items=>{ items.sort((a,b)=>b.at.localeCompare(a.at)); const last=items[0], app=state.apps.get(last.appKey), known=items.find(i=>i.company);
-    return {items,last,app,name:app?.company||known?.company||sender(last.from)||L2("Correo","Email"),role:app?.role||known?.role||"",wait:items.find(waits),fresh:items.some(i=>!i.seen)}; }).sort((a,b)=>b.last.at.localeCompare(a.last.at));
+  const by=new Map(), brief=state.mail?.briefing?.lines; for(const i of state.mail?.items||[]){ const k=i.appKey||`${i.box} ${i.thread}`; by.set(k,[...(by.get(k)||[]),i]); }
+  return [...by.values()].map(items=>{ items.sort((a,b)=>b.at.localeCompare(a.at)); const last=items[0], app=state.apps.get(last.appKey), known=items.find(i=>i.company), wait=items.find(waits), line=brief?.find(l=>items.some(i=>i.id===l.id));
+    const fresh=items.some(i=>!i.seen&&Date.now()-new Date(i.at)<14*864e5);
+    return {items,last,app,name:app?.company||known?.company||sender(last.from)||L2("Correo","Email"),role:app?.role||known?.role||"",wait,fresh,say:line?.say||(wait||last).say||(wait||last).subject||"",top:!!wait||fresh&&(brief?!!line:["interview","test","offer","rejected"].includes(last.kind)),n:line?brief.indexOf(line):99}; }).sort((a,b)=>b.last.at.localeCompare(a.last.at));
 }
-const mailDate=at=>{ const d=new Date(at), days=(Date.now()-d)/864e5; return days<1&&ymd(d)===todayYmd()?hm(d):fmtShort(d); };
-function mailRow(g){
-  const i=g.wait||g.last, n=g.items.length, sel=g.items.some(x=>x.id===ml.sel);
-  return h("button",{class:"ml-row"+(g.fresh?" new":"")+(g.wait?" wait":""),"aria-current":String(sel),onclick:()=>openTalk(i.id)},
-    h("span",{class:"ml-top"},h("b",{text:g.name}),n>1?h("span",{class:"ml-n",text:String(n),title:L2(`${n} correos`,`${n} emails`)}):null,h("time",{text:mailDate(i.at)})),
-    g.role?h("span",{class:"ml-role",text:g.role}):null,h("span",{class:"ml-say",text:i.say||i.subject||""}),
-    h("span",{class:"ml-tags"},kindTag(i.kind),g.wait?h("span",{class:"ml-wait",text:L2("Esperan tu respuesta","Waiting for your answer")}):null,g.items.some(x=>x.to)&&g.fresh&&g.app?h("span",{class:"muted",text:L2("Estado actualizado","Status updated")}):null));
+const topMail=()=>mailGroups().filter(g=>g.top).sort((a,b)=>!!b.wait-!!a.wait||a.n-b.n);
+const mailDate=at=>{ const d=new Date(at); return ymd(d)===todayYmd()?hm(d):fmtShort(d); };
+const setMail=(ids,p)=>write(()=>api("/api/mail/mark",posts({ids,...p})));
+/** Nothing is deleted: it goes to the history, and comes back if they write again. */
+async function dropMail(gs){ const ids=gs.flatMap(g=>g.items.filter(i=>!i.seen||waits(i)).map(i=>i.id)), open=gs.flatMap(g=>g.items.filter(waits).map(i=>i.id));
+  if(await setMail(ids,{done:true,seen:true})) toast(L2("Descartado. Sigue en el historial.","Dismissed. It is still in the history."),async()=>{ await setMail(ids,{seen:false}); if(open.length) await setMail(open,{done:false}); }); }
+function topRow(g){ const i=g.wait||g.last;
+  return h("li",{class:"ml-top"+(g.wait?" wait":"")},h("button",{class:"ml-open",onclick:()=>openTalk(i.id)},h("span",{class:"ml-who"},h("b",{text:g.name}),g.wait?h("span",{class:"ml-wait",text:L2("Te toca a ti","Your turn")}):kindTag(i.kind),h("time",{text:mailDate(i.at)})),h("span",{class:"ml-say",text:g.say})),
+    g.wait&&state.feat?.claude?h("button",{class:"btn small primary",onclick:()=>openTalk(i.id,true)},L2("Responder","Answer")):null,
+    h("button",{class:"btn small",title:L2("Ya está hecho o no me interesa","It is done, or I am not interested"),onclick:()=>dropMail([g])},L2("Descartar","Dismiss")));
 }
 function renderMail(){
-  const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), go=$("#ml-check");
+  const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
   $("#ml-boxes").textContent=L2("Correos conectados","Connected mailboxes"); $("#ml-boxes").hidden=!boxes.length; go.hidden=!boxes.length; go.disabled=!!P.running; go.textContent=P.running?L2("Revisando…","Checking…"):L2("Revisar correo","Check email");
   $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P);
   $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
   if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
-  const F=[["all",L2("Todo","All"),()=>true],["wait",L2("Por responder","To answer"),g=>g.wait],["interview",L2("Entrevistas","Interviews"),g=>g.items.some(i=>i.kind==="interview"||i.kind==="test"||i.kind==="offer")],["rejected",L2("Rechazos","Rejections"),g=>g.items.some(i=>i.kind==="rejected")],["received",L2("Confirmaciones","Confirmations"),g=>g.items.some(i=>i.kind==="received")]];
-  $("#ml-f").replaceChildren(...F.map(([k,t,fn])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; renderMail(); }},`${t} · ${all.filter(fn).length}`)),all.some(g=>g.fresh)?h("button",{class:"lnk",onclick:()=>write(()=>api("/api/mail/mark",posts({all:true,seen:true})))},L2("Marcar todo como visto","Mark all as seen")):"");
-  const q=norm(ml.q), list=all.filter(F.find(f=>f[0]===ml.f)[2]).filter(g=>!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say,MK()[i.kind]?.[0]])].join(" ")).includes(q));
-  const out=[], sec=(t,l,cls="")=>{ if(l.length) out.push(h("h3",{class:"ml-sec "+cls},t,h("span",{text:String(l.length)})),...l.map(mailRow)); };
-  sec(L2("Por responder","To answer"),list.filter(g=>g.wait),"hot"); sec(L2("Nuevo","New"),list.filter(g=>!g.wait&&g.fresh),"hot");
-  const months=new Map(); for(const g of list.filter(g=>!g.wait&&!g.fresh)){ const k=new Date(g.last.at).toLocaleDateString(LOC(),{month:"long",year:"numeric"}); months.set(k,[...(months.get(k)||[]),g]); }
-  for(const [k,l] of months) sec(k[0].toUpperCase()+k.slice(1),l);
-  $("#ml-items").replaceChildren(...(out.length?out:[h("div",{class:"empty",text:L2("Nada con esa búsqueda.","Nothing matches.")})]));
-  if(!ml.sel&&!$("#ml-read").children.length) $("#ml-read").replaceChildren(h("div",{class:"empty",text:L2("Elige una conversación","Choose a conversation")}));
-  if(!ml.asked&&boxes.length&&(state.mail?.items||[]).some(i=>i.from===undefined)){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderMail(); }).catch(e=>toast(e.message)); }
+  $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
+    top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
+  const F=[["all",L2("Todo","All"),()=>true],["interview",L2("Entrevistas","Interviews"),["interview","test","offer"]],["rejected",L2("Rechazos","Rejections"),["rejected"]],["received",L2("Confirmaciones","Confirmations"),["received"]]], pass=F.find(f=>f[0]===ml.f)[2], q=norm(ml.q);
+  $("#ml-f").replaceChildren(...F.map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; ml.max=30; renderMail(); }},t)));
+  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)));
+  $("#ml-items").replaceChildren(...(rest.length?rest.slice(0,ml.max).map(g=>h("button",{class:"ml-row",onclick:()=>openTalk(g.last.id)},kindTag(g.last.kind),h("b",{text:g.name}),h("span",{class:"ml-sub",text:g.last.say||g.last.subject||g.role}),h("time",{text:mailDate(g.last.at)}))):[h("div",{class:"empty",text:q?L2("Nada con esa búsqueda.","Nothing matches."):L2("Nada por aquí.","Nothing here.")})]),rest.length>ml.max?h("button",{class:"btn small",style:"margin-top:10px",onclick:()=>{ ml.max+=60; renderMail(); }},L2(`Ver más (${rest.length-ml.max})`,`Show more (${rest.length-ml.max})`)):"");
+  if(!ml.asked&&boxes.length&&all.length&&!P.running){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderAll(); }).catch(e=>toast(e.message)); }
   if(P.running) followMail();
 }
-const norm=s=>String(s||"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+async function sumMail(){ ml.busy=true; renderMail(); try{ state.mail=await api("/api/mail/brief",posts({})); }catch(e){ toast(e.message); } ml.busy=false; renderAll(); }
 function mailProgress(P){
   const box=$("#ml-prog"), n=P.total?` ${P.done} ${L2("de","of")} ${P.total}`:""; box.hidden=!P.running&&!P.error; box.classList.toggle("bad",!!P.error);
-  box.querySelector("i").style.width=(P.percent||0)+"%"; box.firstChild.hidden=!!P.error; box.firstChild.setAttribute("aria-valuenow",P.percent||0);
-  box.lastChild.textContent=P.error||{open:L2("Abriendo tu correo…","Opening your mailbox…"),read:L2("Leyendo correos de trabajo:","Reading job emails:")+n,think:L2("Claude los está entendiendo:","Claude is making sense of them:")+n}[P.phase]||"";
+  box.querySelector("i").style.width=(P.percent||0)+"%"; box.firstElementChild.hidden=!!P.error; box.firstElementChild.setAttribute("aria-valuenow",P.percent||0);
+  box.lastElementChild.textContent=P.error||{open:L2("Abriendo tu correo…","Opening your mailbox…"),read:L2("Leyendo correos de trabajo:","Reading job emails:")+n,think:L2("Claude los está entendiendo:","Claude is making sense of them:")+n,sum:L2("Separando lo importante…","Picking out what matters…")}[P.phase]||"";
 }
 function followMail(){
   if(ml.timer) return;
@@ -1952,45 +1935,45 @@ function followMail(){
     toast(P.changed?.length?L2(`${P.found} correos nuevos. ${P.changed.length===1?"1 candidatura actualizada":P.changed.length+" candidaturas actualizadas"}.`,`${P.found} new emails. ${P.changed.length} application${P.changed.length===1?"":"s"} updated.`):P.found?L2(P.found===1?"1 correo nuevo":`${P.found} correos nuevos`,`${P.found} new email${P.found===1?"":"s"}`):L2("No hay correos nuevos","No new emails")); },600);
 }
 async function startMail(){ try{ const d=await api("/api/mail/check",posts({})); state.mail={...state.mail,progress:d.progress}; renderMail(); }catch(e){ toast(e.message); } }
-async function openTalk(id){
-  if(ml.reply&&ml.sel!==id&&!confirm(L2("Tienes una respuesta a medias. ¿Salir sin guardarla?","You have an unfinished answer. Leave without keeping it?"))) return;
-  Object.assign(ml,{sel:id,talk:null,err:"",reply:null}); $("#ml").classList.add("reading"); renderMail(); renderTalk();
-  const g=mailGroups().find(g=>g.items.some(i=>i.id===id)); if(g?.fresh){ const ids=g.items.map(i=>i.id); for(const i of g.items) i.seen=true; api("/api/mail/mark",posts({ids,seen:true})).catch(()=>{}); }
+const talkGroup=()=>mailGroups().find(g=>g.items.some(i=>i.id===ml.sel));
+async function openTalk(id,answer){
+  Object.assign(ml,{sel:id,talk:null,err:""}); const g=talkGroup(); if(!g) return;
+  drawer(g.name,g.role,h("div",{id:"ml-read"})); $("#layer dialog").classList.add("ml-dlg"); renderTalk();
+  const ids=g.items.filter(i=>!i.seen).map(i=>i.id); if(ids.length) api("/api/mail/mark",posts({ids,seen:true})).catch(()=>{});
   try{ const d=await api("/api/mail/talk",posts({id})); if(ml.sel===id) ml.talk=d.msgs; }catch(e){ if(ml.sel===id) ml.err=e.message; }
-  if(ml.sel===id) renderTalk();
+  if(ml.sel!==id) return; renderTalk(); const last=$("#ml-read .tl li:last-child"); last?.scrollIntoView({block:"start"});
+  if(answer&&ml.talk&&!ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
 }
 const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).map((x,i)=>i%2?h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x}):x);
 function renderTalk(){
-  const g=mailGroups().find(g=>g.items.some(i=>i.id===ml.sel)), box=$("#ml-read"); if(!g){ ml.sel=null; box.replaceChildren(); return; }
+  const g=talkGroup(), box=$("#ml-read"); if(!g||!box) return;
   const act=(fn,msg)=>async()=>{ if(await write(fn,msg)) renderTalk(); }, last=(ml.talk?.length||0)-1;
-  const head=h("header",{class:"ml-h"},h("button",{class:"btn small ml-back",onclick:()=>{ $("#ml").classList.remove("reading"); }},"←"),h("div",{style:"min-width:0;flex:1"},h("h2",{text:g.name}),g.role?h("div",{class:"muted",text:g.role}):null),
-    g.app?h("button",{class:"btn small",onclick:()=>openApp(g.app.key)},statusPill(g.app.status)):null);
   let adopt=null; if(!g.app){ const c=h("input",{type:"text",placeholder:L2("Empresa","Company")}), r=h("input",{type:"text",placeholder:L2("Puesto","Job")}); c.value=g.items.find(i=>i.company)?.company||""; r.value=g.role;
-    adopt=h("div",{class:"ml-adopt"},h("span",{class:"muted",text:L2("No está en tus candidaturas","Not in your applications")}),c,r,h("button",{class:"btn small",onclick:act(()=>api("/api/mail/adopt",posts({id:ml.sel,company:c.value,role:r.value})),T("saved"))},L2("Añadir","Add"))); }
-  const line=h("ol",{class:"tl"},...(ml.talk||[]).map((m,n)=>{ const i=g.items.find(x=>x.at===m.at), body=h("div",{class:"tl-b"+(n<last&&m.text.length>260?" cut":"")},...withLinks(m.text));
+    adopt=h("details",{class:"ml-adopt"},h("summary",{text:L2("No está en tus candidaturas. Añadir","Not in your applications. Add it")}),h("div",{class:"row"},c,r,h("button",{class:"btn small",onclick:act(()=>api("/api/mail/adopt",posts({id:ml.sel,company:c.value,role:r.value})),T("saved"))},L2("Añadir","Add")))); }
+  const line=h("ol",{class:"tl"},...(ml.talk||[]).map((m,n)=>{ const i=g.items.find(x=>x.at===m.at), body=h("div",{class:"tl-b"+(n<last&&m.text.length>200?" cut":"")},...withLinks(m.text));
     return h("li",{class:m.mine?"mine":"",style:i?`--k:var(${MK()[i.kind][1]})`:""},h("div",{class:"tl-h"},h("b",{text:m.mine?L2("Tú","You"):sender(m.from)}),i?kindTag(i.kind):null,h("time",{text:new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ})})),body,
       body.classList.contains("cut")?h("button",{class:"lnk",onclick:e=>{ body.classList.remove("cut"); e.target.remove(); }},L2("Ver entero","Show all")):null,
       i?.to||i?.ev?h("div",{class:"tl-c"},[i.to?`${stLabel(i.was)} → ${stLabel(i.to)}`:"",i.ev?L2("Entrevista en tu calendario","Interview in your calendar"):""].filter(Boolean).join(" · ")," ",h("button",{class:"lnk",onclick:act(()=>api("/api/mail/undo",posts({id:i.id})),L2("Deshecho","Undone"))},L2("Deshacer","Undo"))):null); }));
-  const foot=h("div",{class:"ml-reply"}); box.replaceChildren(head,...[adopt,ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
+  const foot=h("div",{class:"ml-reply"}); box.replaceChildren(...[g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
   if(ml.talk) renderReply(foot,g);
 }
-/** First what only the person can decide, then the text, and at the end their own mail. */
+/** First what only the person can decide, then the text, and at the end their own mail. What they write stays if they close the window. */
 function renderReply(box,g){
-  const R=ml.reply, id=ml.sel, again=()=>{ if(ml.sel===id&&box.isConnected) renderReply(box,g); };
-  const run=async(body,busy)=>{ ml.reply={...ml.reply,busy,err:""}; again(); try{ const d=await api("/api/mail/reply",posts({id,slots:`(${TZ})\n`+slotsText(findSlots({durationMin:60,from:todayYmd(),to:addDaysYmd(todayYmd(),14)}),TZ,60),...body})); if(ml.sel===id) ml.reply={...ml.reply,...d,busy:""}; }catch(e){ if(ml.sel===id) ml.reply={...ml.reply,busy:"",err:e.message}; } again(); };
-  const err=R?.err?h("div",{class:"bad",style:"color:var(--bad)",text:R.err}):null;
+  const id=ml.sel, R=ml.replies.get(id), put=x=>{ if(x) ml.replies.set(id,x); else ml.replies.delete(id); if(ml.sel===id&&box.isConnected) renderReply(box,g); };
+  const run=async(body,busy)=>{ const was=ml.replies.get(id); put({...was,busy,err:""}); try{ const d=await api("/api/mail/reply",posts({id,slots:`(${TZ})\n`+slotsText(findSlots({durationMin:60,from:todayYmd(),to:addDaysYmd(todayYmd(),14)}),TZ,60),...body})); put({...ml.replies.get(id),...d,busy:""}); }catch(e){ put({...ml.replies.get(id),busy:"",err:e.message}); } };
+  const err=R?.err?h("div",{style:"color:var(--bad)",text:R.err}):null, area=(a,v,on)=>{ const t=h("textarea",a); t.value=t.dataset.was=v; t.oninput=()=>{ t.dataset.was=t.value; on(t.value); }; return t; };
   if(R?.busy) return box.replaceChildren(h("div",{class:"muted",role:"status",text:R.busy}));
-  if(!R||!R.questions&&!R.text) return box.replaceChildren(...[err,h("div",{class:"row"},state.feat?.claude?h("button",{class:"btn "+(g.wait?"primary":""),onclick:()=>run({step:"ask"},L2("Claude está mirando qué necesita preguntarte…","Claude is working out what to ask you…"))},ic("chat"),L2("Preparar respuesta","Prepare an answer")):null,g.wait?h("button",{class:"btn",onclick:async()=>{ if(await write(()=>api("/api/mail/mark",posts({ids:g.items.filter(waits).map(i=>i.id),done:true})),T("saved"))) renderTalk(); }},L2("Ya he respondido","I have answered")):null)].filter(Boolean));
+  if(!R||!R.questions&&R.text===undefined) return box.replaceChildren(...[err,h("div",{class:"row"},state.feat?.claude?h("button",{class:"btn "+(g.wait?"primary":""),onclick:()=>run({step:"ask"},L2("Claude está mirando qué necesita preguntarte…","Claude is working out what to ask you…"))},ic("chat"),L2("Preparar respuesta","Prepare an answer")):null,g.wait?h("button",{class:"btn",onclick:()=>{ closeLayer(); dropMail([g]); }},L2("Descartar","Dismiss")):null)].filter(Boolean));
   if(R.text===undefined){
-    const A=R.questions.map(q=>{ const t=h("textarea",{rows:q.suggestion.length>90?3:2,placeholder:L2("Si lo dejas vacío, el correo no lo menciona","If you leave it empty, the email does not mention it")}); t.value=q.suggestion; return t; }); A.forEach(t=>{ t.oninput=()=>{ ml.reply.typed=true; }; });
-    return box.replaceChildren(...[h("h3",{text:R.questions.length?L2("Confirma esto antes de escribir","Confirm this before writing"):L2("No hace falta preguntarte nada","There is nothing to ask you")}),...R.questions.map((q,i)=>h("div",{class:"ml-q"},h("label",{},h("b",{text:q.q}),A[i]),q.options.length?h("div",{class:"chips"},...q.options.map(o=>h("button",{class:"chipf",type:"button",onclick:()=>{ A[i].value=o; }},o))):null)),
-      err,h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>run({step:"write",answers:ml.reply.answers=R.questions.map((q,i)=>({q:q.q,a:A[i].value}))},L2("Escribiendo el correo…","Writing the email…"))},L2("Confirmar y escribir","Confirm and write")),h("button",{class:"btn",onclick:()=>{ ml.reply=null; again(); }},T("cancel")))].filter(Boolean));
+    const A=R.questions.map(q=>area({rows:(q.a??q.suggestion).length>90?3:2,placeholder:L2("Si lo dejas vacío, el correo no lo menciona","If you leave it empty, the email does not mention it")},q.a??q.suggestion,v=>{ q.a=v; }));
+    return box.replaceChildren(...[h("h3",{text:R.questions.length?L2("Confirma esto antes de escribir","Confirm this before writing"):L2("No hace falta preguntarte nada","There is nothing to ask you")}),...R.questions.map((q,i)=>h("div",{class:"ml-q"},h("label",{},h("b",{text:q.q}),A[i]),q.options.length?h("div",{class:"chips"},...q.options.map(o=>h("button",{class:"chipf",type:"button",onclick:()=>{ A[i].value=o; A[i].oninput(); }},o))):null)),
+      err,h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>{ const answers=R.questions.map((q,i)=>({q:q.q,a:A[i].value})); ml.replies.set(id,{...R,answers}); run({step:"write",answers},L2("Escribiendo el correo…","Writing the email…")); }},L2("Confirmar y escribir","Confirm and write")),h("button",{class:"btn",onclick:()=>put(null)},T("cancel")))].filter(Boolean));
   }
-  const t=h("textarea",{class:"ml-draft",rows:Math.min(22,Math.max(8,R.text.split("\n").length+3)),"aria-label":L2("Borrador","Draft")}), ch=h("input",{type:"text",placeholder:L2("Pide un cambio: más corto, otro horario…","Ask for a change: shorter, another time…")}), note=h("div",{class:"muted",role:"status",text:R.sent||""}); t.value=R.text; t.oninput=()=>{ ml.reply.text=t.value; };
+  const t=area({class:"ml-draft",rows:Math.min(22,Math.max(8,R.text.split("\n").length+3)),"aria-label":L2("Borrador","Draft")},R.text,v=>{ R.text=v; }), ch=h("input",{type:"text",placeholder:L2("Pide un cambio: más corto, otro horario…","Ask for a change: shorter, another time…")}), note=h("div",{class:"muted",role:"status",text:R.sent||""});
   const change=()=>{ if(ch.value.trim()) run({step:"write",answers:R.answers,draft:t.value,change:ch.value},L2("Cambiando el correo…","Changing the email…")); }; ch.onkeydown=e=>{ if(e.key==="Enter") change(); };
-  const open=async e=>{ const b=e.currentTarget; b.disabled=true; note.textContent=L2("Guardando el borrador en tu correo…","Saving the draft in your mailbox…"); try{ const d=await api("/api/mail/draft",posts({id,text:t.value})); ml.reply.sent=note.textContent=L2("El borrador está en tu correo, dentro de la conversación. Léelo y pulsa Enviar allí.","The draft is in your mailbox, inside the conversation. Read it and press Send there.")+(d.url?"":L2(" Abre tu correo y mira en Borradores."," Open your mail and look in Drafts.")); }catch(x){ note.textContent=x.message; b.disabled=false; } };
+  const open=async e=>{ const b=e.currentTarget; b.disabled=true; note.textContent=L2("Guardando el borrador en tu correo…","Saving the draft in your mailbox…"); try{ const d=await api("/api/mail/draft",posts({id,text:t.value})); R.sent=note.textContent=L2("El borrador está en tu correo, dentro de la conversación. Léelo y pulsa Enviar allí.","The draft is in your mailbox, inside the conversation. Read it and press Send there.")+(d.url?"":L2(" Abre tu correo y mira en Borradores."," Open your mail and look in Drafts.")); }catch(x){ note.textContent=x.message; b.disabled=false; } };
   box.replaceChildren(...[h("h3",{text:L2("Tu respuesta","Your answer")}),h("div",{class:"muted",text:`${L2("Para","To")}: ${R.to}`}),t,h("div",{class:"dv-ask"},ch,h("button",{class:"btn",onclick:change},L2("Cambiar","Change"))),err,R.dead?h("div",{class:"muted",text:L2("Esa dirección no admite respuestas. Copia el texto y contesta donde te indiquen.","That address does not take answers. Copy the text and answer where they tell you.")}):null,
-    h("div",{class:"row"},R.dead?null:h("button",{class:"btn primary",onclick:open},ic("mail"),L2("Abrir borrador en mi correo","Open the draft in my mail")),h("button",{class:"btn",onclick:()=>copyText(t.value,t)},L2("Copiar texto","Copy text")),h("button",{class:"btn",style:"margin-left:auto",onclick:()=>{ ml.reply=null; again(); }},L2("Descartar","Discard"))),note].filter(Boolean));
+    h("div",{class:"row"},R.dead?null:h("button",{class:"btn primary",onclick:open},ic("mail"),L2("Abrir borrador en mi correo","Open the draft in my mail")),h("button",{class:"btn",onclick:()=>copyText(t.value,t)},L2("Copiar texto","Copy text")),h("button",{class:"btn",style:"margin-left:auto",onclick:()=>put(null)},L2("Descartar borrador","Discard draft"))),note].filter(Boolean));
 }
 /* ---- the same, written by hand ---- */
 function openProfile(){
@@ -2298,7 +2281,7 @@ function renderDrawer(){
       return h("div",{},h("div",{class:"row",style:"justify-content:space-between;align-items:center;margin-bottom:8px"},h("span",{class:"label"},`${T("notesInApp")} · ${ns.length}`),h("button",{class:"btn small",onclick:()=>{ closeLayer(); state.nedit=null; setView("notes"); $("#n-app").value=a.key; $("#n-text").focus(); }},T("addNoteApp"))),
         ...ns.slice(0,5).map(n=>h("div",{class:"note"},h("div",{class:"note-h"},h("span",{text:fmtShort(new Date(n.createdAt))})),h("div",{class:"note-b",text:n.text})))); })(),
     h("div",{class:"field"},h("label",{class:"label",for:"ap-notes"},L2("Apuntes de esta candidatura","Details of this application")),notes,h("div",{class:"row"},h("button",{class:"btn small primary",onclick:()=>updateApp(a.key,{notes:notes.value})},T("saveNotes")),h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); askClaude(LANG==="es"?`Resúmeme mi proceso con ${a.company} (${a.role}) y qué debería hacer ahora.`:`Summarize my process with ${a.company} (${a.role}) and what I should do next.`); }},T("askAbout")))),
-    h("div",{class:"row"},h("button",{class:"btn",onclick:()=>openDocs({...a,title:a.role,url:a.source},a)},ic("doc"),L2("Documentos y oferta","Documents and posting")),payButton({...a,title:a.role,url:a.source})),
+    h("div",{class:"row"},h("button",{class:"btn",onclick:()=>openDocs({...a,title:a.role,url:a.source},a)},ic("doc"),L2("Documentos y oferta","Documents and posting")),(m=>m?h("button",{class:"btn",onclick:()=>openTalk(m.id)},ic("mail"),L2("Correos","Emails")):null)((state.mail?.items||[]).find(i=>i.appKey===a.key)),payButton({...a,title:a.role,url:a.source})),
     h("div",{class:"prep"},
       ["applied","interview"].includes(a.status)?h("button",{class:"btn small ai",onclick:()=>{ closeLayer(); askClaude(T("promptFollow",a.company,a.role)); }},T("draftFollow")):null,
       ["new","drafted"].includes(a.status)?h("button",{class:"btn small primary",onclick:()=>markApplied(a)},T("markApplied")):null,
@@ -2590,7 +2573,7 @@ $("#cal-add").onclick=()=>openEventForm({});
 $("#f-run").onclick=runFinder; $("#f-copy").onclick=()=>copyText(state.finder?.text||"",$("#f-text")); $("#f-avail").onclick=openAvailEditor;
 $("#q").addEventListener("input",e=>{state.q=e.target.value;renderBoard();});
 $("#sort").addEventListener("change",e=>{state.sort=e.target.value;renderBoard();});
-$("#new-app").onclick=openNewApp; $("#ml-check").onclick=startMail; $("#ml-boxes").onclick=openMailboxes; $("#ml-q").addEventListener("input",e=>{ ml.q=e.target.value; renderMail(); });
+$("#new-app").onclick=openNewApp; $("#ml-check").onclick=startMail; $("#ml-boxes").onclick=openMailboxes; $("#ml-q").addEventListener("input",e=>{ ml.q=e.target.value; ml.max=30; renderMail(); });
 $("#mode-board").onclick=()=>{ state.appsMode="board"; lsSet("radar.appsmode","board"); renderBoard(); };
 $("#mode-table").onclick=()=>{ state.appsMode="table"; lsSet("radar.appsmode","table"); renderBoard(); };
 $("#notify").onclick=openAlerts; $("#ver").onclick=async()=>{ toast(L2("Buscando una versión nueva…","Looking for a new version…")); try{ await api("/api/update",posts({})); await load(); toast(updateLine().textContent); }catch(e){ toast(e.message); } };
