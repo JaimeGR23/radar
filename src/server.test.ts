@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
-import { parseCsv, readUsage, rowKeys, STATUSES, toCsv } from "./server";
+import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv } from "./server";
 
 describe("tracker CSV", () => {
   test("round-trips quoted fields, commas, quotes and newlines", () => {
@@ -229,6 +229,11 @@ Current session: 75% used · resets 11:10pm (Europe/Berlin)
 Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
 `, new Date(2026, 11, 30, 20, 0));
     expect(u.map(x => [x.week, x.used, +new Date(x.resets!)])).toEqual([[false, 75, +new Date(2026, 11, 30, 23, 10)], [true, 13, +new Date(2027, 0, 2, 12, 0)]]); expect(readUsage("Not a plan")).toEqual([]);
+  });
+  test("a posting keeps its notes in both languages", () => {
+    const v: any = { title: "Cook", radar_lang: "es", radar_what: "Cocina", strengths: ["a"] };
+    reword(v, { radar_lang: "en", radar_what: "Kitchen", strengths: ["b"] }); expect([v.title, v.radar_what, v.strengths]).toEqual(["Cook", "Kitchen", ["b"]]);
+    reword(v, v.radar_other); expect([v.radar_lang, v.radar_what, v.strengths, v.radar_other.radar_what]).toEqual(["es", "Cocina", ["a"], "Kitchen"]);
   });
   test("talks to a mail server without changing anything", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-imap-"));

@@ -115,8 +115,8 @@ export async function removeMailbox(email: string) { await Bun.secrets.delete({ 
 
 /* ---- looking for news ---- */
 type Kind = "received" | "rejected" | "interview" | "test" | "offer" | "info";
-/** What is kept about an email: where it is and what it meant. Its words stay in the mailbox. */
-export type Item = { id: string; box: string; uid: number; validity: number; thread: string; at: string; kind: Kind; reply: boolean; appKey: string | null; seen?: boolean; done?: boolean; was?: string; to?: string; ev?: { id: string; before: any | null } };
+/** What is kept about an email: where it is and what it meant. Its words stay in the mailbox. "own" is what the person said about it themselves: true = still to do, false = done. Nobody else changes that. */
+export type Item = { id: string; box: string; uid: number; validity: number; thread: string; at: string; kind: Kind; reply: boolean; appKey: string | null; seen?: boolean; done?: boolean; own?: boolean; was?: string; to?: string; ev?: { id: string; before: any | null } };
 type Live = { from: string; subject: string; say?: string; company?: string; role?: string };
 const FILE = () => join(DATA_DIR, "mail.json"), items = (): Item[] => readJson<{ items: Item[] }>(FILE(), { items: [] }).items ?? [];
 const save = (all: Item[]) => writeJson(FILE(), { items: all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3000) });
@@ -167,7 +167,7 @@ function settle() {
     return Date.now() - Date.parse(x.at) > 30 * 864e5 || !!row && CLOSED.includes(normStatus(row.status || "")) || (x.kind === "interview" || x.kind === "test") && !!x.appKey && events.some(e => e.appKey === x.appKey && e.status !== "cancelled" && !!e.start && e.start > x.at)
       || !!sentTo.get(x.box)?.some(y => y.at > x.at && y.thread === x.thread);
   };
-  const ids = all.filter(x => x.reply && !x.done && over(x)).map(x => x.id); if (ids.length) markMail({ ids, done: true });
+  const ids = all.filter(x => x.reply && !x.done && !x.own && over(x)).map(x => x.id); if (ids.length) markMail({ ids, done: true });
 }
 const sentTo = new Map<string, Sent[]>(); // their latest emails, only while Radar is open
 /** What they wrote to the same people in other conversations: it may have answered this one. */
@@ -283,7 +283,7 @@ export async function loadMail() {
   settle(); readTalks(groups().filter(g => g.some(x => x.reply && !x.done)).slice(0, 12)).catch(() => {}); // so that they open at once
 }
 export function markMail(b: any) {
-  const ids = new Set(Array.isArray(b.ids) ? b.ids.map(String) : []), p: Partial<Item> = { ...(typeof b.seen === "boolean" ? { seen: b.seen } : {}), ...(typeof b.done === "boolean" ? { done: b.done } : {}) };
+  const ids = new Set(Array.isArray(b.ids) ? b.ids.map(String) : []), p: Partial<Item> = { ...(typeof b.seen === "boolean" ? { seen: b.seen } : {}), ...(typeof b.done === "boolean" ? { done: b.done } : {}), ...(typeof b.reply === "boolean" ? { reply: b.reply } : {}), ...(typeof b.own === "boolean" ? { own: b.own } : b.own === null ? { own: undefined } : {}) };
   save(items().map(x => b.all || ids.has(x.id) ? { ...x, ...p } : x));
 }
 /** Takes back what an email changed. */
@@ -305,7 +305,7 @@ export function adoptMail(b: any) {
 }
 
 /* ---- one conversation ---- */
-type Msg = { at: string; from: string; mine: boolean; subject: string; text: string; box: string; thread: string; id: string; refs: string; answerTo: string };
+type Msg = { at: string; from: string; mine: boolean; subject: string; text: string; box: string; thread: string; id: string; gm?: string; refs: string; answerTo: string };
 const talks = new Map<string, { at: number; msgs: Msg[] }>();
 const groupKey = (x: Item) => x.appKey ?? `${x.box} ${x.thread}`;
 /** The emails by conversation: one per application, newest first. */
@@ -323,10 +323,10 @@ async function readTalks(wanted: Item[][]) {
           for (let i = 0; i < threads.length; i += 30) {
             const part = threads.slice(i, i + 30), one = part.map(([t]) => t[0] === "g" ? `X-GM-THRID ${t.slice(1)}` : `OR HEADER Message-ID ${quote(t.slice(1))} HEADER References ${quote(t.slice(1))}`);
             const uids = found(await c.run(`UID SEARCH ${one.map((x, n) => n < one.length - 1 ? `OR ${x}` : x).join(" ")}`)).slice(-120);
-            for (const r of uids.length ? await c.run(`UID FETCH ${uids.join(",")} (UID FLAGS INTERNALDATE${part.some(([t]) => t[0] === "g") ? " X-GM-THRID X-GM-LABELS" : ""} BODY.PEEK[]<0.${BODY}>)`) : []) {
+            for (const r of uids.length ? await c.run(`UID FETCH ${uids.join(",")} (UID FLAGS INTERNALDATE${part.some(([t]) => t[0] === "g") ? " X-GM-THRID X-GM-MSGID X-GM-LABELS" : ""} BODY.PEEK[]<0.${BODY}>)`) : []) {
               if (!r.data.length || /\\(Draft|Deleted)/i.test(r.text)) continue;
               const raw = r.data[r.data.length - 1], h = headers(raw.split(/\r?\n\r?\n/, 1)[0]), thread = threadOf(r.text, h), msgs = all.get(part.find(([t]) => t === thread)?.[1] ?? ""), from = words(h.from ?? ""), mid = h["message-id"] ?? ""; if (!msgs || mid && msgs.some(m => m.id === mid)) continue;
-              msgs.push({ at: when(r.text), from, mine: from.toLowerCase().includes(box) || OWN.test(r.text), subject: words(h.subject ?? ""), text: ownWords(mailText(raw, 12000)), box, thread, id: mid, refs: h.references ?? "", answerTo: words(h["reply-to"] ?? h.from ?? "") });
+              msgs.push({ at: when(r.text), from, mine: from.toLowerCase().includes(box) || OWN.test(r.text), subject: words(h.subject ?? ""), text: ownWords(mailText(raw, 12000)), box, thread, id: mid, gm: /X-GM-MSGID (\d+)/i.exec(r.text)?.[1], refs: h.references ?? "", answerTo: words(h["reply-to"] ?? h.from ?? "") });
             }
           }
         }
@@ -340,6 +340,7 @@ export async function conversation(id: string): Promise<Msg[]> {
   await readTalks([g]); return recent(g) ?? [];
 }
 /** The news in a few lines, and which emails still need something from the person. Only kept while Radar is open. */
+export function forgetWords() { briefing = null; for (const x of live.values()) delete x.say; } // written in the language they no longer use
 export async function brief() {
   const fresh = (x: Item) => !x.seen && !x.done && Date.now() - Date.parse(x.at) < 14 * 864e5, pick = groups().filter(g => g.some(x => x.reply && !x.done || fresh(x))).sort((a, b) => Number(b.some(x => x.reply && !x.done)) - Number(a.some(x => x.reply && !x.done)) || b[0].at.localeCompare(a[0].at)).slice(0, 18);
   if (!pick.length) { briefing = { at: new Date().toISOString(), lines: [] }; return briefing; }
@@ -352,10 +353,10 @@ export async function brief() {
     "\"open\" lists the numbers of ALL the conversations that still need something from the person, also those without a line.", `Now: ${new Date().toISOString()}.`].join("\n"),
     pick.map((g, i) => { const row = g[0].appKey ? rows[keys.indexOf(g[0].appKey)] : undefined, ev = events.filter(e => e.appKey && e.appKey === g[0].appKey);
       return `# Conversation ${i}: ${row ? `${row.company}, ${row.role}, status ${normStatus(row.status || "")}` : live.get(g[0].id)?.company || live.get(g[0].id)?.from || ""}\n${ev.length ? `Calendar: ${ev.map(e => `${e.kind} ${e.start} (${e.status})`).join("; ")}\n` : ""}${elsewhere(g).map(y => `The person also wrote to them on ${y.at}: "${y.subject}"
-`).join("")}${(recent(g) ?? []).filter((m, n, all) => n >= all.length - 4 || g.some(x => x.reply && !x.done && x.at === m.at)).map(m => `--- ${m.mine ? "The person" : m.from}, ${m.at}\n${m.subject}\n${m.text.slice(0, 1500)}`).join("\n")}`; }).join("\n\n"),
+`).join("")}${(t => t ? `The person says that everything up to ${t} is done.\n` : "")(g.find(x => x.own === false)?.at)}${(recent(g) ?? []).filter((m, n, all) => n >= all.length - 4 || g.some(x => x.reply && !x.done && x.at === m.at)).map(m => `--- ${m.mine ? "The person" : m.from}, ${m.at}\n${m.subject}\n${m.text.slice(0, 1500)}`).join("\n")}`; }).join("\n\n"),
     [], obj({ lines: list(obj({ n: int, say: str, act: yes })), open: list(int) }), true);
   const open = new Set<number>(Array.isArray(a.open) ? a.open : []), lines = (Array.isArray(a.lines) ? a.lines : []).filter((l: any) => pick[l.n]).slice(0, 5), done: string[] = []; for (const l of lines) if (l.act) open.add(l.n);
-  pick.forEach((g, i) => { if (!open.has(i)) done.push(...g.filter(x => x.reply && !x.done).map(x => x.id)); }); if (done.length) markMail({ ids: done, done: true });
+  pick.forEach((g, i) => { if (!open.has(i)) done.push(...g.filter(x => x.reply && !x.done && !x.own).map(x => x.id)); }); if (done.length) markMail({ ids: done, done: true });
   const ask = pick.filter((g, i) => open.has(i) && !g.some(x => x.reply && !x.done) && !g[0].done).map(g => g[0].id); if (ask.length) save(items().map(x => ask.includes(x.id) ? { ...x, reply: true, done: false } : x));
   briefing = { at: new Date().toISOString(), lines: lines.map((l: any) => ({ id: pick[l.n].find(x => x.reply && !x.done)?.id ?? pick[l.n][0].id, say: text(l.say, 220), act: open.has(l.n) })) };
   return briefing;
@@ -393,10 +394,10 @@ export function draftText(d: { name: string; from: string; to: string; subject: 
     ...(d.id ? [`In-Reply-To: ${one(d.id)}`, `References: ${`${one(d.refs)} ${one(d.id)}`.trim().split(/\s+/).slice(-15).join("\r\n ")}`] : []),
     "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(d.text.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64").replace(/.{76}/g, "$&\r\n")].join("\r\n");
 }
-/** The conversation in the person's own mail page. */
-export function webMail(box: string, thread: string): string | null {
+/** The conversation in the person's own mail page. Gmail opens it at the email given; without one, at the oldest. */
+export function webMail(box: string, thread: string, gm?: string): string | null {
   const host = boxes().find(x => x.email === box)?.host ?? "";
-  return /gmail/.test(host) ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(box)}#${thread[0] === "g" ? `all/${BigInt(thread.slice(1)).toString(16)}` : "drafts"}` : /yahoo/.test(host) ? "https://mail.yahoo.com/" : /mail\.me/.test(host) ? "https://www.icloud.com/mail" : null;
+  return /gmail/.test(host) ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(box)}#${thread[0] === "g" ? `all/${BigInt(gm ?? thread.slice(1)).toString(16)}` : "drafts"}` : /yahoo/.test(host) ? "https://mail.yahoo.com/" : /mail\.me/.test(host) ? "https://www.icloud.com/mail" : null;
 }
 /** Leaves the answer in the person's own drafts, inside the conversation. They read it and send it from their mail. */
 export async function saveDraft(b: any): Promise<{ url: string | null }> {
@@ -408,5 +409,5 @@ export async function saveDraft(b: any): Promise<{ url: string | null }> {
     await c.run(`APPEND ${c.drafts} (\\Draft \\Seen) {${Buffer.byteLength(msg)}}`, msg);
   } finally { c.close(); }
   talks.clear(); 
-  return { url: webMail(m.box, m.thread) };
+  return { url: webMail(m.box, m.thread, m.gm) };
 }
