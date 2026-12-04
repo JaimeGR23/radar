@@ -17,7 +17,8 @@ def draw(n: int, margin: float = 0.0) -> Image.Image:
     im.putdata([tuple(round(a + (b - a) * y / 255) for a, b in zip(TOP, BOTTOM)) for y in range(256)])
     im = im.resize((S, box)).crop((0, -m, S, S - m)).convert("RGBA")
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((m, m, S - m - 1, S - m - 1), box * 0.23, outline=EDGE, width=max(round(box * 0.014), S // n if n < 64 else 1))  # visible on dark bars
+    if n >= 128:
+        d.rounded_rectangle((m, m, S - m - 1, S - m - 1), box * 0.23, outline=EDGE, width=round(box * 0.014))
     small = n < 32  # fewer and thicker lines
     grow, w = (1.12 if small else 1.05 if n < 64 else 1) * box / 100, 8 if small else 6 if n < 64 else 4.5
     c = S / 2
@@ -49,7 +50,7 @@ def draw(n: int, margin: float = 0.0) -> Image.Image:
 
 
 if __name__ == "__main__":
-    sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+    sizes = [16, 20, 24, 30, 32, 36, 40, 42, 48, 60, 64, 128, 256]
     imgs = [draw(n) for n in sizes]
     imgs[-1].save(HERE / "radar.ico", sizes=[(n, n) for n in sizes], append_images=imgs[:-1])
     draw(1024, 0.098).save(HERE / "radar.icns", append_images=[draw(n, 0.098) for n in (32, 64, 128, 256, 512)])

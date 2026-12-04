@@ -23,13 +23,15 @@ export function sharpIcon(pid: number) {
       u.GetWindowThreadProcessId(w, ptr(owner));
       if (owner[0] !== pid || !u.IsWindowVisible(w)) continue;
       if (!icon) {
-        const h = new BigUint64Array(1), id = new Uint32Array(1), n = Math.round(32 * (u.GetDpiForWindow(w) || 96) / 96);
+        const h = new BigUint64Array(1), id = new Uint32Array(1), n = Math.round(24 * (u.GetDpiForWindow(w) || 96) / 96); // the size of the taskbar
         u.PrivateExtractIconsW(wide(process.execPath), 0, n, n, ptr(h), ptr(id), 1, 0);
         icon = h[0]!; if (!icon) return;
       }
       const now = new BigUint64Array(1);
-      u.SendMessageTimeoutW(w, 0x7f, 1n, 0n, 2, 200, ptr(now)); // WM_GETICON, big
-      if (now[0] !== icon) u.SendMessageTimeoutW(w, 0x80, 1n, icon, 2, 200, ptr(now)); // WM_SETICON
+      for (const kind of [1n, 0n]) { // the big and the small one: the taskbar keeps a blurry one until both change
+        u.SendMessageTimeoutW(w, 0x7f, kind, 0n, 2, 200, ptr(now)); // WM_GETICON
+        if (now[0] !== icon) u.SendMessageTimeoutW(w, 0x80, kind, icon, 2, 200, ptr(now)); // WM_SETICON
+      }
     }
   } catch { /* the window keeps Edge's icon */ }
 }
