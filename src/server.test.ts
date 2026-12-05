@@ -312,4 +312,11 @@ describe("audit fixes", () => {
     expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 0 }, results: [] })).toBeNull();
     expect(boardsFailed({ results: [] })).toBeNull();
   });
+  test("the posting reader only goes to public https addresses", async () => {
+    const { privateAddress, publicUrl } = require("./posting");
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.0.1"]) expect(privateAddress(ip)).toBe(true);
+    for (const ip of ["8.8.8.8", "172.32.0.1", "2a00:1450::1"]) expect(privateAddress(ip)).toBe(false);
+    for (const url of ["https://127.0.0.1/", "https://localhost:8080/", "https://radar.localhost/", "https://[::1]/", "http://8.8.8.8/", "nonsense"]) expect(await publicUrl(url)).toBe(false);
+    expect(await publicUrl("https://8.8.8.8/jobs")).toBe(true);
+  });
 });
