@@ -331,4 +331,22 @@ describe("audit fixes", () => {
     expect(toCompare(open, 1000).map(([k]: any) => k)).toEqual(slow.map(([k]) => k));
     expect(toCompare(open, 30).map(([k]: any) => k)).toEqual(slow.slice(0, 30).map(([k]) => k));
   });
+  test("the local API answers only its own window and other Radars of this person", () => {
+    const r = inRadar({}, `
+      const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, tok = s.sessionToken(), out = {};
+      const st = async (path, init) => (await fetch(u + path, { redirect: "manual", ...init })).status;
+      out.anonymous = await st("/api/data");
+      out.ping = await st("/api/ping");
+      out.page = await st("/");
+      out.header = await st("/api/data", { headers: { "x-radar-token": tok } });
+      out.wrongKey = await st("/?t=" + "0".repeat(48));
+      const first = await fetch(u + "/?t=" + tok, { redirect: "manual" }), cookie = first.headers.get("set-cookie") ?? "";
+      out.first = first.status; out.httpOnly = /HttpOnly/.test(cookie) && /SameSite=Strict/.test(cookie);
+      out.cookie = await st("/api/data", { headers: { cookie: cookie.split(";")[0] } });
+      out.otherPort = await st("/api/data", { headers: { cookie: "radar1=" + tok } });
+      out.file = (await Bun.file(require("node:path").join(s.DATA_DIR, "session.token")).text()) === tok;
+      srv.stop(true); console.log(JSON.stringify(out));`);
+    expect(r.ok).toBe(true);
+    expect(JSON.parse(r.out.trim().split("\n").pop()!)).toEqual({ anonymous: 401, ping: 200, page: 200, header: 200, wrongKey: 403, first: 303, httpOnly: true, cookie: 200, otherPort: 401, file: true });
+  }, 30000);
 });

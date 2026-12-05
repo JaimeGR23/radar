@@ -4,6 +4,7 @@
  * Binds to loopback only; every write needs the X-Radar header (a cross-site page cannot send it without a
  * CORS preflight, which this server never answers). AI features run Claude Code headless if it is installed.
  */
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { rmSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -1417,6 +1418,19 @@ function checkHost(req: Request) {
 function checkWrite(req: Request) {
   if (req.headers.get("x-radar") !== "1") throw new HttpError(403, "Missing X-Radar header");
 }
+/* The API answers only its own window and other Radars of this person: a secret per run, given to the window in its
+   first address (then kept in a cookie of this port) and to other Radars in a file of the data folder. */
+const SESSION = randomBytes(24).toString("hex"), SESSION_FILE = join(DATA_DIR, "session.token");
+export const sessionToken = () => SESSION;
+/** The secret of the Radar already running on this data folder ("" if none). */
+export const runningToken = () => { try { return readFileSync(SESSION_FILE, "utf8").trim(); } catch { return ""; } };
+const sameSecret = (a: string | null | undefined, b: string) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const cookieName = (port: number) => `radar${port}`;
+export function authorized(req: Request, port: number, token = SESSION): boolean {
+  if (sameSecret(req.headers.get("x-radar-token"), token)) return true;
+  const cookie = (req.headers.get("cookie") ?? "").split(/;\s*/).find(c => c.startsWith(cookieName(port) + "="));
+  return sameSecret(cookie?.slice(cookieName(port).length + 1), token);
+}
 
 let serverPort = 0, pages = 0, showWindow = () => {};
 export const onWindow = (fn: () => void) => { showWindow = fn; };
@@ -1444,10 +1458,16 @@ function openExternal(raw: string) {
 export function startServer(port: number) {
   const server = Bun.serve({
     hostname: "127.0.0.1", port, idleTimeout: 255,
-    async fetch(req) {
+    async fetch(req, srv) {
       try {
         checkHost(req);
         const url = new URL(req.url); const p = url.pathname; const m = req.method;
+        // the window's first address carries the secret: keep it in a cookie and show the page without it
+        if (m === "GET" && p === "/" && url.searchParams.has("t")) {
+          if (!sameSecret(url.searchParams.get("t"), SESSION)) throw new HttpError(403, "This window belongs to an older Radar: open Radar again.");
+          return new Response(null, { status: 303, headers: { location: "/", "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
+        }
+        if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)) throw new HttpError(401, "Open Radar from its icon.");
         if (m === "GET" && (p === "/" || p === "/index.html")) return new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'" } });
         if (m === "GET" && p === "/icon.ico") return new Response(Bun.file(ICON as unknown as string), { headers: { "content-type": "image/x-icon" } });
         if (m === "GET" && p === "/api/ping") return json({ app: "radar", dir: ROOT, version: VERSION });
@@ -1541,5 +1561,6 @@ export function startServer(port: number) {
       }
     },
   });
+  mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(SESSION_FILE, SESSION, { mode: 0o600 }); // only for this person: their own folder
   serverPort = server.port ?? port; return server;
 }
