@@ -6,7 +6,7 @@
  */
 import { rmSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
@@ -291,6 +291,8 @@ function deleteApp(key: string) {
  * status -> applied with today's date, the documents archived in documents/applications/<folder>/ (copied,
  * verified byte-identical, then the working copies and LaTeX leftovers removed from cv/ and cover_letters/),
  * an outcome.md, and the matching posting in seen_jobs.json marked applied. Returns the row's new key. */
+/** True when `p` is inside the folder `base` (not the folder itself, not outside it). */
+export const within = (base: string, p: string) => { const rel = relative(base, p); return !!rel && !rel.startsWith("..") && !isAbsolute(rel); };
 export const folderName = (company: string, role: string) => `${company}_${role}`.toLowerCase().replace(/\s+/g, "_").replace(/[^\p{L}\p{N}_]/gu, "").replace(/_+/g, "_").replace(/^_|_$/g, "");
 export function markApplied(key: string, how = "radar"): { key: string; archived: string[] } {
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
@@ -299,21 +301,21 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   const fs = require("node:fs");
   // the archive folder: the one the documents already point into, else <company>_<role>
   const inDocs = /documents\/applications\/([^/]+)\//.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
-  const fromCv = /^cv\/main_(.+)\.(tex|pdf)$/.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
+  const fromCv = /^cv\/main_([^/]+)\.(tex|pdf)$/.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
   const folder = inDocs || fromCv || folderName(r.company, r.role);
   if (!folder || folder.includes("..")) throw new HttpError(400, "Cannot derive the application folder");
   const dir = join(ROOT, "documents", "applications", folder); mkdirSync(dir, { recursive: true });
   const same = (a: string, b: string) => { try { return Buffer.compare(fs.readFileSync(a), fs.readFileSync(b)) === 0; } catch { return false; } };
   const moveIn = (srcRel: string, dstName: string): boolean => {
     const src = join(ROOT, srcRel), dst = join(dir, dstName);
-    if (!existsSync(src)) return false;
+    if (!within(join(ROOT, srcRel.split("/")[0]), src) || !existsSync(src)) return false; // only from cv/ or cover_letters/
     if (!existsSync(dst)) fs.copyFileSync(src, dst);
     if (!same(src, dst)) return false; // archived copy differs (an older submission): keep both
     archived.push(`documents/applications/${folder}/${dstName}`); return true;
   };
   const docs: [string, string, string][] = []; // [column, dir, prefix]
   if (fromCv) docs.push(["cv_file", "cv", `main_${fromCv}`]);
-  const cl = /^cover_letters\/(cover_.+)\.(tex|pdf)$/.exec(String(r.cover_letter_file || "").replace(/\\/g, "/"))?.[1];
+  const cl = /^cover_letters\/(cover_[^/]+)\.(tex|pdf)$/.exec(String(r.cover_letter_file || "").replace(/\\/g, "/"))?.[1];
   if (cl) docs.push(["cover_letter_file", "cover_letters", cl]);
   for (const [col, d, stem] of docs) {
     const isCv = col === "cv_file";

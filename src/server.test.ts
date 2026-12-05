@@ -267,4 +267,21 @@ describe("audit fixes", () => {
     expect(savedPassFor("ana@empresa.es", "mail.empresa.es", { host: "mail.empresa.es" })).toEqual({ box: true, alerts: false });
     expect(savedPassFor("ana@empresa.es", "imap.gmail.com", { host: "mail.empresa.es" })).toEqual({ box: false, alerts: false });
   });
+
+  // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
+  const inRadar = (files: Record<string, string>, code: string) => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
+    const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-audit-"));
+    for (const [f, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); }
+    const run = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+    return { dir, ok: run.exitCode === 0, out: run.stdout.toString() + run.stderr.toString() };
+  };
+  const HEAD = "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n";
+  test("archiving never touches files outside cv/ and cover_letters/", () => {
+    const { existsSync } = require("node:fs"), { join } = require("node:path");
+    const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Acme,,Dev,,,drafted,,,,,cover_letters/cover_../../../victim.tex,,\n", "victim.tex": "mine", "victim.pdf": "mine" },
+      "s.markApplied(s.rowKeys(s.readTracker().rows)[0]);");
+    expect(r.out).toBe(""); expect(r.ok).toBe(true);
+    expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
+  }, 30000);
 });
