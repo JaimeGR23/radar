@@ -257,3 +257,14 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
     await expect(mail.newMail({ ...m, pass: "wrong" }, [])).rejects.toThrow("NO bad"); server.close();
   }, 60000);
 });
+
+describe("audit fixes", () => {
+  test("a saved mail password only goes back to the server it was saved for", () => {
+    const { savedPassFor } = require("./mail");
+    expect(savedPassFor("ana@gmail.com", "imap.gmail.com", { host: "imap.gmail.com" })).toEqual({ box: true, alerts: true });
+    expect(savedPassFor("ana@gmail.com", "imap.evil.example", { host: "imap.gmail.com" })).toEqual({ box: false, alerts: false });
+    expect(savedPassFor("ana@gmail.com", "imap.gmail.com")).toEqual({ box: false, alerts: true });
+    expect(savedPassFor("ana@empresa.es", "mail.empresa.es", { host: "mail.empresa.es" })).toEqual({ box: true, alerts: false });
+    expect(savedPassFor("ana@empresa.es", "imap.gmail.com", { host: "mail.empresa.es" })).toEqual({ box: false, alerts: false });
+  });
+});

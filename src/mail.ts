@@ -100,12 +100,19 @@ async function hostFor(domain: string): Promise<string> {
   if (/outlook\.com/.test(mx)) throw new HttpError(400, inLang("Outlook y Hotmail no permiten esta conexión. Puedes usar un Gmail y reenviar allí los correos de trabajo.", "Outlook and Hotmail do not allow this connection. You can use a Gmail address and forward your job emails there."));
   throw new HttpError(400, inLang("No conozco el servidor de ese correo. Escríbelo en «Otro servidor».", "I do not know that address's server. Write it under \"Another server\"."));
 }
+/** A saved password only goes back to the server it was saved for: the mailbox's own, or, for the alerts' password, the address's usual server. */
+export function savedPassFor(email: string, host: string, before?: { host: string }): { box: boolean; alerts: boolean } {
+  const usual = IMAP.find(([r]) => r.test(email.split("@")[1] ?? ""))?.[1];
+  return { box: before?.host === host, alerts: !!usual && usual === host };
+}
 const refused = (e: any) => new HttpError(e?.auth ? 400 : 502, e?.auth ? inLang("El correo no acepta esa clave. Tiene que ser una contraseña de aplicación, no la normal.", "The mailbox does not accept that key. It has to be an app password, not the normal one.") : inLang("No se pudo abrir el correo: ", "The mailbox could not be opened: ") + String(e?.message ?? e).slice(0, 150));
 export async function addMailbox(b: any) {
   const email = String(b.email ?? "").trim().toLowerCase(), custom = String(b.host ?? "").trim(); if (!/^[^\s<>@"]+@[\w-]+(\.[\w-]+)+$/.test(email)) throw new HttpError(400, inLang("Ese correo no es válido.", "That email address is not valid."));
   if (custom && !/^[\w-]+(\.[\w-]+)+$/.test(custom)) throw new HttpError(400, inLang("Ese servidor no es válido.", "That server is not valid."));
   const host = custom || await hostFor(email.split("@")[1]);
-  const typed = String(b.pass ?? ""), pass = (/gmail|yahoo|mail\.me/.test(host) ? typed.replace(/\s+/g, "") : typed) || await Bun.secrets.get({ service: VAULT, name: email }) || await Bun.secrets.get({ service: ALERTS, name: email }); // the alerts may already have it
+  const typed = String(b.pass ?? ""), saved = savedPassFor(email, host, boxes().find(x => x.email === email));
+  const pass = (/gmail|yahoo|mail\.me/.test(host) ? typed.replace(/\s+/g, "") : typed) 
+    || (saved.box && await Bun.secrets.get({ service: VAULT, name: email })) || (saved.alerts && await Bun.secrets.get({ service: ALERTS, name: email })); // the alerts may already have it
   if (!pass) throw new HttpError(400, inLang("Falta la contraseña de aplicación.", "The app password is missing."));
   try { (await openMailbox({ host, user: email, pass })).close(); } catch (e) { throw refused(e); }
   await Bun.secrets.set({ service: VAULT, name: email, value: pass });
