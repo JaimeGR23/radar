@@ -604,6 +604,12 @@ export function scrapeTasks(cfg: ScrapeCfg, days: number): { portal: string; arg
   return t;
 }
 let scrape: any = { running: false }, searchAgain = false, sortAgain = false;
+/** A connector that searched several boards says how many failed: all of them is a failed search, not an empty one. */
+export function boardsFailed(parsed: any): string | null {
+  const failed = Number(parsed?.meta?.failed) || 0, boards = Number(parsed?.meta?.boards) || 0;
+  if (!failed) return null;
+  return failed >= boards ? `all ${boards} boards failed` : `${failed} of ${boards} boards failed`;
+}
 export async function runScrape(rejudge = false): Promise<any> {
   if (scrape.running) { searchAgain ||= rejudge; return scrape; }
   const cfg = readScrapeCfg(); const days = scrapeWindowDays(cfg); const tasks = scrapeTasks(cfg, days);
@@ -614,7 +620,9 @@ export async function runScrape(rejudge = false): Promise<any> {
     scrape.current = task.label;
     const r = await runCli([task.portal, ...task.args], task.portal === "eures" ? 240000 : 90000);
     let parsed: any = null; try { parsed = JSON.parse(r.out); } catch {}
-    if (!parsed) { scrape.bad++; if (scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
+    const failed = parsed && boardsFailed(parsed);
+    if (failed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${failed}`);
+    if (!parsed || failed?.startsWith("all")) { scrape.bad++; if (!parsed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
     else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, r: x }); scrape.raw++; }
     scrape.done++;
   };

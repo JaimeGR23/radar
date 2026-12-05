@@ -305,4 +305,11 @@ describe("audit fixes", () => {
     const got = freshVerdicts(batch, [{ key: "a", verdict: "interesting" }, { key: "b", verdict: "maybe" }, { key: "c", verdict: "skip" }, null], seen);
     expect(got.map(([, v]: any) => v.key)).toEqual(["b"]);
   });
+  test("a search where every board failed is a failure, not an empty result", () => {
+    const { boardsFailed } = require("./server");
+    expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 12 }, results: [] })).toBe("all 12 boards failed");
+    expect(boardsFailed({ meta: { count: 3, boards: 12, failed: 2 }, results: [] })).toBe("2 of 12 boards failed");
+    expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 0 }, results: [] })).toBeNull();
+    expect(boardsFailed({ results: [] })).toBeNull();
+  });
 });
