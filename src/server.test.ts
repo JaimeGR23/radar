@@ -284,4 +284,18 @@ describe("audit fixes", () => {
     expect(r.out).toBe(""); expect(r.ok).toBe(true);
     expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
   }, 30000);
+  test("a tracker that cannot be saved keeps the original documents, and a retry finishes the job", () => {
+    const { existsSync, readFileSync, rmSync } = require("node:fs"), { join } = require("node:path");
+    const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Acme,,Dev,,,drafted,,,,cv/main_acme.tex,cover_letters/cover_acme.tex,,\n",
+      "cv/main_acme.tex": "cv", "cv/main_acme.pdf": "cv", "cover_letters/cover_acme.tex": "cl", "job_search_tracker.csv.radar-tmp/blocked": "" }, // like Excel holding the file
+      "try { s.markApplied(s.rowKeys(s.readTracker().rows)[0]); } catch { console.log('failed'); }");
+    expect(r.out.trim()).toBe("failed");
+    for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(true);
+    rmSync(join(r.dir, "job_search_tracker.csv.radar-tmp"), { recursive: true });
+    const again = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); s.markApplied(s.rowKeys(s.readTracker().rows)[0]);`], { env: { ...process.env, RADAR_DIR: r.dir } });
+    expect(again.exitCode).toBe(0);
+    const csv = readFileSync(join(r.dir, "job_search_tracker.csv"), "utf8");
+    expect(csv).toContain("documents/applications/acme/cv_draft.tex"); expect(csv).toContain("documents/applications/acme/cover_letter.tex");
+    for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(false);
+  }, 30000);
 });

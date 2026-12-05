@@ -317,19 +317,22 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   if (fromCv) docs.push(["cv_file", "cv", `main_${fromCv}`]);
   const cl = /^cover_letters\/(cover_[^/]+)\.(tex|pdf)$/.exec(String(r.cover_letter_file || "").replace(/\\/g, "/"))?.[1];
   if (cl) docs.push(["cover_letter_file", "cover_letters", cl]);
+  const leftovers: string[] = []; // removed only once the tracker points at the archived copies
   for (const [col, d, stem] of docs) {
-    const isCv = col === "cv_file";
-    const texOk = moveIn(`${d}/${stem}.tex`, isCv ? "cv_draft.tex" : "cover_letter.tex");
+    const isCv = col === "cv_file", tex = isCv ? "cv_draft.tex" : "cover_letter.tex";
+    // an earlier try may have archived them already and then failed to save the tracker
+    const texOk = moveIn(`${d}/${stem}.tex`, tex) || (!existsSync(join(ROOT, d, `${stem}.tex`)) && existsSync(join(dir, tex)));
     const pdfOk = moveIn(`${d}/${stem}.pdf`, isCv ? "cv.pdf" : "cover_letter.pdf");
     if (texOk && (pdfOk || !existsSync(join(ROOT, d, `${stem}.pdf`))) && !/example/.test(stem)) {
-      for (const ext of [".tex", ".pdf", ".aux", ".log", ".out", ".txt", ".fls", ".fdb_latexmk", ".synctex.gz"]) { const f = join(ROOT, d, stem + ext); if (existsSync(f)) fs.unlinkSync(f); }
-      r[col] = `documents/applications/${folder}/${isCv ? "cv_draft.tex" : "cover_letter.tex"}`;
+      for (const ext of [".tex", ".pdf", ".aux", ".log", ".out", ".txt", ".fls", ".fdb_latexmk", ".synctex.gz"]) { const f = join(ROOT, d, stem + ext); if (existsSync(f)) leftovers.push(f); }
+      r[col] = `documents/applications/${folder}/${tex}`;
     }
   }
   const wasDraft = normStatus(r.status) === "drafted";
   r.status = "applied"; if (wasDraft || !r.date) r.date = today();
   r.notes = appendNote(r.notes, `applied (${how}).`.replace(/[,"\r\n]/g, " "));
   writeTracker(header, rows); relink(keys, rowKeys(rows));
+  for (const f of leftovers) try { fs.unlinkSync(f); } catch {}
   const outcome = join(dir, "outcome.md");
   if (!existsSync(outcome)) writeFileSync(outcome, `# Outcome: ${r.company} — ${r.role}\n\n**Status:** in_progress\n\n## Interview stages reached\n- [ ] Phone screen\n- [ ] Technical interview\n- [ ] Case interview\n- [ ] Final round\n- [ ] Offer received\n\n## Notes\n- ${today()}: Applied (${how}).${archived.length ? ` Archived: ${archived.map(a => a.split("/").pop()).join(" ")}.` : ""}\n`, "utf8");
   // the posting it came from leaves "new postings"
