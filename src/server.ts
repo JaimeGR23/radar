@@ -19,7 +19,7 @@ import { fitPdf } from "./pdf";
 import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
-import { maybeSame, print, repeated, sameAd } from "./repeats";
+import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { COMPILED, ROOT, SELF } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 
@@ -704,17 +704,34 @@ export async function locateMissing(max = 80): Promise<{ checked: number; filled
   } finally { locating = false; }
   return { checked, filled };
 }
+/** The open postings worth reading to compare (at most `max`): only postings with the same title can be the same job, so each is compared within its title. */
+export function toCompare(open: [string, any][], max: number): [string, any][] {
+  const byTitle = new Map<string, any[]>();
+  for (const [, v] of open) { const k = titleKey(v); byTitle.set(k, [...(byTitle.get(k) ?? []), v]); }
+  const todo: [string, any][] = [];
+  for (const e of open) {
+    if (todo.length >= max) break;
+    const v = e[1]; if (v.print) continue;
+    if (byTitle.get(titleKey(v))!.some(o => o !== v && maybeSame(o, v) && !sameAd(o, v))) todo.push(e);
+  }
+  return todo;
+}
 /** Two employers with the same job title in the same town: read both adverts, once, to know if they are the same one. */
 let comparing = false;
 export async function comparePostings(max = 30): Promise<void> {
   if (comparing) return; comparing = true;
   try {
     const open = Object.entries<any>(readSeen().seen).filter(([, v]) => OPEN_JOB.includes(v.status));
-    const todo = open.filter(([, v]) => !v.print && open.some(([, o]) => o !== v && maybeSame(o, v) && !sameAd(o, v))).slice(0, max);
-    for (const [key, v] of todo) {
-      const read = texts.get(v.url), r = read ?? await fetchPosting(String(v.url)).catch(() => null), doc = readSeen();
-      if (doc.seen[key]) { doc.seen[key].print = print(r?.text ?? ""); writeSeen(doc); }
-      if (!read) await Bun.sleep(1200);
+    const todo = toCompare(open, max), prints = new Map<string, number[]>();
+    try {
+      for (const [key, v] of todo) {
+        const read = texts.get(v.url), r = read ?? await fetchPosting(String(v.url)).catch(() => null);
+        prints.set(key, print(r?.text ?? ""));
+        if (!read) await Bun.sleep(1200);
+      }
+    } finally {
+      // one write at the end, on a fresh read: changes made meanwhile are kept
+      if (prints.size) { const doc = readSeen(); for (const [key, p] of prints) if (doc.seen[key]) doc.seen[key].print = p; writeSeen(doc); }
     }
   } finally { comparing = false; }
 }

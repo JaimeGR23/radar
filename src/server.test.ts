@@ -319,4 +319,12 @@ describe("audit fixes", () => {
     for (const url of ["https://127.0.0.1/", "https://localhost:8080/", "https://radar.localhost/", "https://[::1]/", "http://8.8.8.8/", "nonsense"]) expect(await publicUrl(url)).toBe(false);
     expect(await publicUrl("https://8.8.8.8/jobs")).toBe(true);
   });
+  test("postings to compare: same title only, at most the limit, and the same answer as comparing every pair", () => {
+    const { toCompare } = require("./server"), { maybeSame, sameAd } = require("./repeats");
+    const open: [string, any][] = [];
+    for (let i = 0; i < 400; i++) open.push([`k${i}`, { title: `Role ${i % 50}`, company: `Firm ${i}`, location: i % 3 ? "Madrid, Spain" : "Vigo, Spain", ...(i % 7 ? {} : { print: [1, 2, 3] }) }]);
+    const slow = open.filter(([, v]) => !v.print && open.some(([, o]) => o !== v && maybeSame(o, v) && !sameAd(o, v)));
+    expect(toCompare(open, 1000).map(([k]: any) => k)).toEqual(slow.map(([k]) => k));
+    expect(toCompare(open, 30).map(([k]: any) => k)).toEqual(slow.slice(0, 30).map(([k]) => k));
+  });
 });
