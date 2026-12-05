@@ -1344,7 +1344,7 @@ const topNew = () => {
   const all = Object.entries<any>(readSeen().seen), hide = repeated(all.map(([, v]) => v).filter(v => OPEN_JOB.includes(v.status)));
   return all.filter(([, v]) => !v.alerted && !hide.has(v) && (claudeReady() ? v.status === "ranked" && v.rank_verdict === "interesting" : v.status === "new" && v.first_seen === today())).sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0));
 };
-function markAlerted() { const doc = readSeen(); for (const [k] of topNew()) doc.seen[k].alerted = true; writeSeen(doc); }
+function markAlerted(keys = topNew().map(([k]) => k)) { const doc = readSeen(); for (const k of keys) if (doc.seen[k]) doc.seen[k].alerted = true; writeSeen(doc); }
 async function saveAlerts(b: any) {
   const cur = readAlerts(), next: Alerts = { ...cur, on: !!b.on, every: [6, 12, 24, 48, 72, 168].includes(Number(b.every)) ? Number(b.every) : cur.every, at: /^([01]\d|2[0-3]):[0-5]\d$/.test(b.at) ? b.at : cur.at, error: undefined, exe: SELF.join(" ") };
   if (b.email !== undefined) {
@@ -1375,8 +1375,10 @@ export async function runAlerts(force = false) {
   try {
     await runScrape(); while (scrape.running || triage.running) await Bun.sleep(2000);
     if (scrape.failed) throw new Error(scrape.failed);
-    const top = topNew().map(([, v]) => v); found = top.length; markAlerted();
+    const picked = topNew(), top = picked.map(([, v]) => v); found = top.length;
+    // marked only once told: if the email fails, the next round tries these postings again
     if (found) await tell(en ? `${found} new posting${found > 1 ? "s" : ""} for you` : found > 1 ? `${found} ofertas nuevas para ti` : "1 oferta nueva para ti", top, a);
+    if (found) markAlerted(picked.map(([k]) => k));
   } catch (e: any) { error = String(e?.message ?? e).slice(0, 200); }
   finally { alerting = false; writeAlerts({ ...readAlerts(), last: Date.now(), lastFound: found, error }); }
 }
