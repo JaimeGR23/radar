@@ -779,6 +779,11 @@ async function claudeList(base: string[], file: string, prompt: string): Promise
   if (!m) throw new Error("Claude did not return a JSON list");
   return JSON.parse(m[0]);
 }
+/** Claude's verdicts that still apply: about a posting of this batch, and one nobody has changed while Claude was thinking. */
+export function freshVerdicts(batch: { key: string; status?: string }[], verdicts: any[], seen: Record<string, any>): [any, any][] {
+  const asked = new Map(batch.map(j => [j.key, j.status]));
+  return verdicts.filter(v => asked.has(v?.key) && seen[v.key] && seen[v.key].status === asked.get(v.key)).map(v => [seen[v.key], v]);
+}
 export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", keys: string[] = []): Promise<any> {
   if (triage.running) { sortAgain ||= scope === "all"; return triage; }
   claudeCmd();
@@ -814,8 +819,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
         try { verdicts = await claudeJson(triagePrompt(batch)).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch)); throw e; }); } // a misplaced bracket: ask again
         catch (e: any) { triage.errors.push(String(e?.message ?? e).slice(0, 200)); if (/limit|credit|log ?in/i.test(String(e?.message))) batches.length = 0; }
         const doc = readSeen();
-        for (const v of verdicts) {
-          const e = doc.seen[v?.key]; if (!e) continue;
+        for (const [e, v] of freshVerdicts(batch, verdicts, doc.seen)) {
           const verdict = ["interesting", "maybe", "skip"].includes(v.verdict) ? v.verdict : "skip";
           Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today(),
             strengths: (v.strengths ?? []).slice(0, 3).map(String), gaps: (v.gaps ?? []).slice(0, 3).map(String),

@@ -298,4 +298,11 @@ describe("audit fixes", () => {
     expect(csv).toContain("documents/applications/acme/cv_draft.tex"); expect(csv).toContain("documents/applications/acme/cover_letter.tex");
     for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(false);
   }, 30000);
+  test("a late verdict from Claude does not undo what the person changed meanwhile", () => {
+    const { freshVerdicts } = require("./server");
+    const seen: any = { a: { status: "skipped" }, b: { status: "new" }, c: { status: "new" } };
+    const batch = [{ key: "a", status: "new" }, { key: "b", status: "new" }]; // "a" was dismissed while Claude read it
+    const got = freshVerdicts(batch, [{ key: "a", verdict: "interesting" }, { key: "b", verdict: "maybe" }, { key: "c", verdict: "skip" }, null], seen);
+    expect(got.map(([, v]: any) => v.key)).toEqual(["b"]);
+  });
 });
