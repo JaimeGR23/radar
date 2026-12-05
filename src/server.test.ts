@@ -3,6 +3,10 @@ import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
 import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv } from "./server";
 
+// The mail tests need OpenSSL to make a certificate. Without it they show as skipped, never as passed; in CI it must be there.
+const OPENSSL = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f));
+test.if(!!process.env.CI)("CI has OpenSSL for the mail tests", () => { expect(OPENSSL).toBeTruthy(); });
+
 describe("tracker CSV", () => {
   test("round-trips quoted fields, commas, quotes and newlines", () => {
     const text = 'date,company,notes\n2026-01-02,"Acme, Inc.","said ""hi""\nsecond line"\n2026-01-03,Beta,plain\n';
@@ -130,9 +134,9 @@ describe("documents, alerts and updates", () => {
     expect(times(6, "09:30")).toEqual(["09:30", "15:30", "21:30", "03:30"]); expect(times(72, "08:00")).toEqual(["08:00"]);
     expect(newer("1.10.0", "1.9.9")).toBe(true); expect(newer("1.2.0", "1.2.0")).toBe(false); expect(newer("1.1.9", "1.2.0")).toBe(false); expect(newer("", "1.0.0")).toBe(false);
   });
-  test("email: talks to a mail server and reports a wrong password", async () => {
+  test.skipIf(!OPENSSL)("email: talks to a mail server and reports a wrong password", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-mail-"));
-    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    const openssl = OPENSSL!;
     const made = Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }); expect(made.exitCode).toBe(0);
     const cert = readFileSync(join(dir, "c.pem"), "utf8"); let got = "", data = false;
     const server = require("node:tls").createServer({ key: readFileSync(join(dir, "k.pem")), cert }, (s: any) => {
@@ -235,9 +239,9 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
     reword(v, { radar_lang: "en", radar_what: "Kitchen", strengths: ["b"] }); expect([v.title, v.radar_what, v.strengths]).toEqual(["Cook", "Kitchen", ["b"]]);
     reword(v, v.radar_other); expect([v.radar_lang, v.radar_what, v.strengths, v.radar_other.radar_what]).toEqual(["es", "Cocina", ["a"], "Kitchen"]);
   });
-  test("talks to a mail server without changing anything", async () => {
+  test.skipIf(!OPENSSL)("talks to a mail server without changing anything", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-imap-"));
-    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    const openssl = OPENSSL!;
     expect(Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).exitCode).toBe(0);
     const ca = readFileSync(join(dir, "c.pem"), "utf8"), said: string[] = [], head = (s: string) => `From: rrhh@acme.com\r\nSubject: ${s}\r\n\r\n`, full = head("Tu candidatura") + "Hola, ma\u00f1ana {5}\r\nr3 OK no\r\n";
     const lit = (uid: number, t: string) => `* 1 FETCH (UID ${uid} INTERNALDATE "04-Dec-2026 10:00:00 +0000" BODY[] {${Buffer.byteLength(t)}}\r\n${t})\r\n`;
