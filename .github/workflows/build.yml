@@ -9,8 +9,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.5" }
       - run: bun install --frozen-lockfile
       - run: bun run build
       - name: A CV becomes a PDF
@@ -25,14 +26,15 @@ jobs:
         run: |
           mkdir old && cp dist/Radar.exe keep.exe && sed -i 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bun run build && mv dist/Radar.exe old/ && mv keep.exe dist/Radar.exe && git checkout package.json
           bash test/update.sh ./old/Radar.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: Radar-Windows, path: "dist/Radar.exe\ndist/cv.pdf" }
   mac:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.5" }
       - run: bun install --frozen-lockfile
       - run: bun test src
       - run: bash mac/build.sh
@@ -72,6 +74,6 @@ jobs:
           cp -R dist keep && sed -i '' 's/"version": "[^"]*"/"version": "0.0.1"/' package.json && bash mac/build.sh && mkdir old && mv dist/Radar.app old/ && rm -rf dist && mv keep dist && git checkout package.json
           bash test/update.sh old/Radar.app/Contents/MacOS/radar-engine
           codesign --verify --deep --strict old/Radar.app && defaults read "$PWD/old/Radar.app/Contents/Info" CFBundleShortVersionString
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: Radar-Mac, path: "dist/Radar-Mac.zip\ndist/screen.png\ndist/cv.pdf" }

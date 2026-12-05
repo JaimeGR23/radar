@@ -3,6 +3,10 @@ import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
 import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv } from "./server";
 
+// The mail tests need OpenSSL to make a certificate. Without it they show as skipped, never as passed; in CI it must be there.
+const OPENSSL = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f));
+test.if(!!process.env.CI)("CI has OpenSSL for the mail tests", () => { expect(OPENSSL).toBeTruthy(); });
+
 describe("tracker CSV", () => {
   test("round-trips quoted fields, commas, quotes and newlines", () => {
     const text = 'date,company,notes\n2026-01-02,"Acme, Inc.","said ""hi""\nsecond line"\n2026-01-03,Beta,plain\n';
@@ -130,9 +134,9 @@ describe("documents, alerts and updates", () => {
     expect(times(6, "09:30")).toEqual(["09:30", "15:30", "21:30", "03:30"]); expect(times(72, "08:00")).toEqual(["08:00"]);
     expect(newer("1.10.0", "1.9.9")).toBe(true); expect(newer("1.2.0", "1.2.0")).toBe(false); expect(newer("1.1.9", "1.2.0")).toBe(false); expect(newer("", "1.0.0")).toBe(false);
   });
-  test("email: talks to a mail server and reports a wrong password", async () => {
+  test.skipIf(!OPENSSL)("email: talks to a mail server and reports a wrong password", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-mail-"));
-    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    const openssl = OPENSSL!;
     const made = Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }); expect(made.exitCode).toBe(0);
     const cert = readFileSync(join(dir, "c.pem"), "utf8"); let got = "", data = false;
     const server = require("node:tls").createServer({ key: readFileSync(join(dir, "k.pem")), cert }, (s: any) => {
@@ -235,9 +239,9 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
     reword(v, { radar_lang: "en", radar_what: "Kitchen", strengths: ["b"] }); expect([v.title, v.radar_what, v.strengths]).toEqual(["Cook", "Kitchen", ["b"]]);
     reword(v, v.radar_other); expect([v.radar_lang, v.radar_what, v.strengths, v.radar_other.radar_what]).toEqual(["es", "Cocina", ["a"], "Kitchen"]);
   });
-  test("talks to a mail server without changing anything", async () => {
+  test.skipIf(!OPENSSL)("talks to a mail server without changing anything", async () => {
     const { mkdtempSync, readFileSync } = require("node:fs"), { join } = require("node:path"), dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-imap-"));
-    const openssl = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f)); if (!openssl) return;
+    const openssl = OPENSSL!;
     expect(Bun.spawnSync([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: dir, env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).exitCode).toBe(0);
     const ca = readFileSync(join(dir, "c.pem"), "utf8"), said: string[] = [], head = (s: string) => `From: rrhh@acme.com\r\nSubject: ${s}\r\n\r\n`, full = head("Tu candidatura") + "Hola, ma\u00f1ana {5}\r\nr3 OK no\r\n";
     const lit = (uid: number, t: string) => `* 1 FETCH (UID ${uid} INTERNALDATE "04-Dec-2026 10:00:00 +0000" BODY[] {${Buffer.byteLength(t)}}\r\n${t})\r\n`;
@@ -256,4 +260,93 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
     expect(said.join("\n")).toContain('EXAMINE "[Gmail]/Todos"'); expect(said.join("\n")).not.toMatch(/STORE|SELECT|DELETE|EXPUNGE|BODY\[/);
     await expect(mail.newMail({ ...m, pass: "wrong" }, [])).rejects.toThrow("NO bad"); server.close();
   }, 60000);
+});
+
+describe("audit fixes", () => {
+  test("a saved mail password only goes back to the server it was saved for", () => {
+    const { savedPassFor } = require("./mail");
+    expect(savedPassFor("ana@gmail.com", "imap.gmail.com", { host: "imap.gmail.com" })).toEqual({ box: true, alerts: true });
+    expect(savedPassFor("ana@gmail.com", "imap.evil.example", { host: "imap.gmail.com" })).toEqual({ box: false, alerts: false });
+    expect(savedPassFor("ana@gmail.com", "imap.gmail.com")).toEqual({ box: false, alerts: true });
+    expect(savedPassFor("ana@empresa.es", "mail.empresa.es", { host: "mail.empresa.es" })).toEqual({ box: true, alerts: false });
+    expect(savedPassFor("ana@empresa.es", "imap.gmail.com", { host: "mail.empresa.es" })).toEqual({ box: false, alerts: false });
+  });
+
+  // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
+  const inRadar = (files: Record<string, string>, code: string) => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
+    const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-audit-"));
+    for (const [f, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); }
+    const run = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+    return { dir, ok: run.exitCode === 0, out: run.stdout.toString() + run.stderr.toString() };
+  };
+  const HEAD = "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n";
+  test("archiving never touches files outside cv/ and cover_letters/", () => {
+    const { existsSync } = require("node:fs"), { join } = require("node:path");
+    const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Acme,,Dev,,,drafted,,,,,cover_letters/cover_../../../victim.tex,,\n", "victim.tex": "mine", "victim.pdf": "mine" },
+      "s.markApplied(s.rowKeys(s.readTracker().rows)[0]);");
+    expect(r.out).toBe(""); expect(r.ok).toBe(true);
+    expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
+  }, 30000);
+  test("a tracker that cannot be saved keeps the original documents, and a retry finishes the job", () => {
+    const { existsSync, readFileSync, rmSync } = require("node:fs"), { join } = require("node:path");
+    const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Acme,,Dev,,,drafted,,,,cv/main_acme.tex,cover_letters/cover_acme.tex,,\n",
+      "cv/main_acme.tex": "cv", "cv/main_acme.pdf": "cv", "cover_letters/cover_acme.tex": "cl", "job_search_tracker.csv.radar-tmp/blocked": "" }, // like Excel holding the file
+      "try { s.markApplied(s.rowKeys(s.readTracker().rows)[0]); } catch { console.log('failed'); }");
+    expect(r.out.trim()).toBe("failed");
+    for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(true);
+    rmSync(join(r.dir, "job_search_tracker.csv.radar-tmp"), { recursive: true });
+    const again = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); s.markApplied(s.rowKeys(s.readTracker().rows)[0]);`], { env: { ...process.env, RADAR_DIR: r.dir } });
+    expect(again.exitCode).toBe(0);
+    const csv = readFileSync(join(r.dir, "job_search_tracker.csv"), "utf8");
+    expect(csv).toContain("documents/applications/acme/cv_draft.tex"); expect(csv).toContain("documents/applications/acme/cover_letter.tex");
+    for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(false);
+  }, 30000);
+  test("a late verdict from Claude does not undo what the person changed meanwhile", () => {
+    const { freshVerdicts } = require("./server");
+    const seen: any = { a: { status: "skipped" }, b: { status: "new" }, c: { status: "new" } };
+    const batch = [{ key: "a", status: "new" }, { key: "b", status: "new" }]; // "a" was dismissed while Claude read it
+    const got = freshVerdicts(batch, [{ key: "a", verdict: "interesting" }, { key: "b", verdict: "maybe" }, { key: "c", verdict: "skip" }, null], seen);
+    expect(got.map(([, v]: any) => v.key)).toEqual(["b"]);
+  });
+  test("a search where every board failed is a failure, not an empty result", () => {
+    const { boardsFailed } = require("./server");
+    expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 12 }, results: [] })).toBe("all 12 boards failed");
+    expect(boardsFailed({ meta: { count: 3, boards: 12, failed: 2 }, results: [] })).toBe("2 of 12 boards failed");
+    expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 0 }, results: [] })).toBeNull();
+    expect(boardsFailed({ results: [] })).toBeNull();
+  });
+  test("the posting reader only goes to public https addresses", async () => {
+    const { privateAddress, publicUrl } = require("./posting");
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.0.1"]) expect(privateAddress(ip)).toBe(true);
+    for (const ip of ["8.8.8.8", "172.32.0.1", "2a00:1450::1"]) expect(privateAddress(ip)).toBe(false);
+    for (const url of ["https://127.0.0.1/", "https://localhost:8080/", "https://radar.localhost/", "https://[::1]/", "http://8.8.8.8/", "nonsense"]) expect(await publicUrl(url)).toBe(false);
+    expect(await publicUrl("https://8.8.8.8/jobs")).toBe(true);
+  });
+  test("postings to compare: same title only, at most the limit, and the same answer as comparing every pair", () => {
+    const { toCompare } = require("./server"), { maybeSame, sameAd } = require("./repeats");
+    const open: [string, any][] = [];
+    for (let i = 0; i < 400; i++) open.push([`k${i}`, { title: `Role ${i % 50}`, company: `Firm ${i}`, location: i % 3 ? "Madrid, Spain" : "Vigo, Spain", ...(i % 7 ? {} : { print: [1, 2, 3] }) }]);
+    const slow = open.filter(([, v]) => !v.print && open.some(([, o]) => o !== v && maybeSame(o, v) && !sameAd(o, v)));
+    expect(toCompare(open, 1000).map(([k]: any) => k)).toEqual(slow.map(([k]) => k));
+    expect(toCompare(open, 30).map(([k]: any) => k)).toEqual(slow.slice(0, 30).map(([k]) => k));
+  });
+  test("the local API answers only its own window and other Radars of this person", () => {
+    const r = inRadar({}, `
+      const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, tok = s.sessionToken(), out = {};
+      const st = async (path, init) => (await fetch(u + path, { redirect: "manual", ...init })).status;
+      out.anonymous = await st("/api/data");
+      out.ping = await st("/api/ping");
+      out.page = await st("/");
+      out.header = await st("/api/data", { headers: { "x-radar-token": tok } });
+      out.wrongKey = await st("/?t=" + "0".repeat(48));
+      const first = await fetch(u + "/?t=" + tok, { redirect: "manual" }), cookie = first.headers.get("set-cookie") ?? "";
+      out.first = first.status; out.httpOnly = /HttpOnly/.test(cookie) && /SameSite=Strict/.test(cookie);
+      out.cookie = await st("/api/data", { headers: { cookie: cookie.split(";")[0] } });
+      out.otherPort = await st("/api/data", { headers: { cookie: "radar1=" + tok } });
+      out.file = (await Bun.file(require("node:path").join(s.DATA_DIR, "session.token")).text()) === tok;
+      srv.stop(true); console.log(JSON.stringify(out));`);
+    expect(r.ok).toBe(true);
+    expect(JSON.parse(r.out.trim().split("\n").pop()!)).toEqual({ anonymous: 401, ping: 200, page: 200, header: 200, wrongKey: 403, first: 303, httpOnly: true, cookie: 200, otherPort: 401, file: true });
+  }, 30000);
 });

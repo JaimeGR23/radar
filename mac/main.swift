@@ -37,7 +37,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
             if data.isEmpty { h.readabilityHandler = nil; return }
             guard self?.home == nil, let text = String(data: data, encoding: .utf8) else { return }
             seen += text
-            if let r = seen.range(of: #"http://127\.0\.0\.1:\d+/"#, options: .regularExpression), let url = URL(string: String(seen[r])) {
+            if let r = seen.range(of: #"http://127\.0\.0\.1:\d+/(\?t=[0-9a-f]{48})?(?=\s)"#, options: .regularExpression), let url = URL(string: String(seen[r])) {
                 DispatchQueue.main.async { self?.home = url; self?.web.load(URLRequest(url: url)) }
             }
         }

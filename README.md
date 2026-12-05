@@ -83,11 +83,18 @@ Radar is a small program that runs on your computer, in its own window. It keeps
 
 ## Your data
 
-Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers. To start again, delete that folder.
+Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers.
+
+To start again or remove everything, delete that folder, and also:
+
+- **Saved passwords**: disconnect your mailbox and turn off email alerts inside Radar first, or remove the `Radar mailbox` and `Radar email` entries from Windows Credential Manager or the macOS Keychain.
+- **Scheduled tasks**: turn off alerts and remove upcoming interviews inside Radar first, so Windows Task Scheduler or macOS launchd stops starting it.
+- **The window's own data** (chat history and display preferences): `%LOCALAPPDATA%\Radar\window` on Windows, `~/.radar-window` on a Mac that opens Radar in Chrome or Edge.
+- **PDFs you exported**, which Radar puts in your `Downloads` folder, and any reply drafts it left in your mailbox.
 
 When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for.
 
-**Email is optional.** If you connect a mailbox, Claude reads the emails that look like they are about jobs. Do not connect one that holds anything confidential: a mailbox used only for your job search is best. Radar never sends or deletes email and does not keep its text on your computer. If you ask for help with a reply, it leaves a draft in your mailbox.
+**Email is optional.** If you connect a mailbox, Claude reads the emails that look like they are about jobs. Do not connect one that holds anything confidential: a mailbox used only for your job search is best. Radar never deletes email, never writes to anyone for you and does not keep its text on your computer. If you ask for help with a reply, it leaves a draft in your mailbox. The only email it sends is the optional alert about new postings, from your address to itself.
 
 When an application is marked as rejected, its documents are deleted a week later.
 

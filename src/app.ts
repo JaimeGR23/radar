@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
-import { busy, checkClaude, comparePostings, translateJobs, keepSchedule, locateMissing, onQuit, onWindow, openPages, runAlerts, startServer, tidyDocuments } from "./server";
+import { busy, checkClaude, comparePostings, translateJobs, keepSchedule, locateMissing, onQuit, onWindow, openPages, runAlerts, runningToken, sessionToken, startServer, tidyDocuments } from "./server";
 import { runReminders, watchReminders } from "./reminders";
 import { VERSION, checkUpdate, newer, update } from "./update";
 import { COMPILED } from "./root";
@@ -29,9 +29,11 @@ function openWindow(url: string) {
   }
 }
 
+/** Headers to ask the Radar already running on this folder: its secret is in the data folder. */
+const toRunning = () => ({ "x-radar": "1", "x-radar-token": runningToken() });
 /** An older Radar is still running: it ends and this one takes its place. Null if it is busy. */
 async function replace(url: string, port: number, version?: string) {
-  if (version) { if (!await fetch(url + "api/quit", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) return null; }
+  if (version) { if (!await fetch(url + "api/quit", { method: "POST", headers: toRunning() }).then(r => r.ok, () => false)) return null; }
   else if (process.platform === "win32") await Bun.spawn(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" }).exited; // 1.5.1 and older cannot be asked
   else return null;
   for (let i = 0; i < 60; i++) { await Bun.sleep(250); try { const s = startServer(port); await Bun.sleep(700); return s; } catch { /* still closing */ } }
@@ -61,16 +63,17 @@ export async function launch(root: string) {
   try { server = startServer(port); }
   catch {
     const other: any = await fetch(url + "api/ping", { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => null);
-    if (other?.app === "radar" && other.dir === root) { if (check) { await fetch(url + "api/alerts/run", { method: "POST", headers: { "x-radar": "1" } }); process.exit(0); } 
-      if (!open) { console.log(`Radar: ${url}`); process.exit(0); }
+    if (other?.app === "radar" && other.dir === root) { if (check) { await fetch(url + "api/alerts/run", { method: "POST", headers: toRunning() }); process.exit(0); } 
+      if (!open) { console.log(`Radar: ${url}?t=${runningToken()}`); process.exit(0); }
       // The Radar that is already running opens the window: Windows closes a program's windows when that program ends, and this one ends now.
       letOthersComeToFront();
       if (newer(VERSION, other.version ?? "0")) server = await replace(url, port, other.version);
-      if (!server && await fetch(url + "api/window", { method: "POST", headers: { "x-radar": "1" } }).then(r => r.ok, () => false)) process.exit(0);
+      if (!server && await fetch(url + "api/window", { method: "POST", headers: toRunning() }).then(r => r.ok, () => false)) process.exit(0);
     }
     if (!server) try { server = startServer(port); } catch { server = startServer(0); } // it was just closing
   }
-  const here = `http://127.0.0.1:${server.port}/`; onWindow(() => openWindow(here)); onQuit(end, restart);
+  // the window's first address carries the key to this Radar's API
+  const here = `http://127.0.0.1:${server.port}/?t=${sessionToken()}`; onWindow(() => openWindow(here)); onQuit(end, restart);
   const signedIn = checkClaude();
   if (check) signedIn.then(() => runAlerts()).catch(() => {});
   else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
