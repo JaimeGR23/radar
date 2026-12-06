@@ -18,7 +18,7 @@ import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
 import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
-import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
+import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { COMPILED, ROOT, SELF } from "./root";
@@ -469,7 +469,7 @@ export function makeJobKey(company: string, title: string, url = ""): string {
 }
 
 let seenCache: { mtime: number; doc: any } | null = null;
-function readSeen(): any {
+export function readSeen(): any {
   const mt = mtime(SEEN);
   if (seenCache && seenCache.mtime === mt) return seenCache.doc;
   const doc = readJson<any>(SEEN, { seen: {} }); if (!doc.seen) doc.seen = {};
@@ -1614,6 +1614,7 @@ export function startServer(port: number) {
         if (m === "DELETE" && p.startsWith("/api/events/")) { deleteEvent(decodeURIComponent(p.slice(12))); syncReminders(); return json({ ok: true }); }
         if (m === "POST" && p === "/api/settings") { const was = inLang("es", "en"); saveSettings(body); syncReminders(); if (inLang("es", "en") !== was) newLanguage(was); return json({ ok: true }); }
         if (m === "POST" && p === "/api/practice/review") return json(await review(body));
+        if (m === "POST" && p === "/api/practice/profile") return json(await profileAdvice(body));
         if (m === "POST" && p === "/api/practice/topic") { topic(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/practice/mock") return json(await startMock(body));
         if (m === "POST" && p === "/api/practice/answer") { await answerMock(body); return json({ ok: true }); }
