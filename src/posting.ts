@@ -1,14 +1,51 @@
 /** Reads one job posting page: public recruiting APIs first, else the page itself if its robots.txt allows it. */
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 export type PostingText = { text: string | null; location: string | null; closed: boolean; source: string; error?: string | null };
 const MAX = 12000;
 const UA = { "user-agent": "Mozilla/5.0 (compatible; Radar job search; personal use)", "accept-language": "en,es;q=0.8" };
-const get = (url: string, ms = 20000) => fetch(url, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(ms) });
+/** Addresses of this computer or its local network: a posting's link must never lead Radar there. */
+export function privateAddress(ip: string): boolean {
+  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/i.exec(ip);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || a >= 224;
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith("::ffff:");
+}
+/** Only public https addresses: no localhost, no private networks, checked on every redirect. */
+export async function publicUrl(url: string): Promise<boolean> {
+  let u: URL; try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost")) return false;
+  const addresses = isIP(host) ? [host] : await lookup(host, { all: true }).then(a => a.map(x => x.address), () => []);
+  return addresses.length > 0 && !addresses.some(privateAddress);
+}
+const MAX_BYTES = 3_000_000;
+async function get(url: string, ms = 20000): Promise<Response> {
+  for (let hop = 0; hop < 6; hop++) {
+    if (!await publicUrl(url)) throw new Error("address not allowed");
+    const r = await fetch(url, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(ms) }), next = r.headers.get("location");
+    if (r.status < 300 || r.status >= 400 || !next) return r;
+    url = new URL(next, url).href;
+  }
+  throw new Error("too many redirects");
+}
+/** The body as text, cut at a few megabytes: a posting is never bigger. */
+async function readText(r: Response): Promise<string> {
+  const reader = r.body?.getReader(); if (!reader) return "";
+  const parts: Uint8Array[] = []; let size = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; if (size > MAX_BYTES) { await reader.cancel(); break; } }
+  return new TextDecoder().decode(Buffer.concat(parts).subarray(0, MAX_BYTES));
+}
 class Gone extends Error {}
 async function getJson(url: string): Promise<any> {
   const r = await get(url);
   if ([404, 410].includes(r.status)) throw new Gone("closed");
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+  return JSON.parse(await readText(r));
 }
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const cp = (n: number) => { try { return String.fromCodePoint(n); } catch { return ""; } };
@@ -57,7 +94,7 @@ export function robotsAllows(txt: string, path: string): boolean {
 async function allowed(url: string): Promise<boolean> {
   const u = new URL(url), r = await get(`${u.origin}/robots.txt`, 10000);
   if (r.status >= 500) return false;
-  return !r.ok || robotsAllows(await r.text(), u.pathname + u.search);
+  return !r.ok || robotsAllows(await readText(r), u.pathname + u.search);
 }
 function findPosting(n: any): any {
   if (Array.isArray(n)) { for (const x of n) { const r = findPosting(x); if (r) return r; } return null; }
@@ -74,7 +111,7 @@ export async function readPosting(url: string): Promise<PostingText> {
     const r = await get(url);
     if (!r.ok) return fail(`HTTP ${r.status}`, [404, 410].includes(r.status));
     if (r.url !== url && new URL(r.url).host !== new URL(url).host && !await allowed(r.url)) return fail("robots.txt");
-    const html = await r.text();
+    const html = await readText(r);
     for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
       let jp: any; try { jp = findPosting(JSON.parse(m[1])); } catch { continue; }
       const text = jp && stripHtml(unescapeHtml(jp.description ?? "")); if (!text) continue;

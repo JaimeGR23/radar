@@ -37,7 +37,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
             if data.isEmpty { h.readabilityHandler = nil; return }
             guard self?.home == nil, let text = String(data: data, encoding: .utf8) else { return }
             seen += text
-            if let r = seen.range(of: #"http://127\.0\.0\.1:\d+/"#, options: .regularExpression), let url = URL(string: String(seen[r])) {
+            if let r = seen.range(of: #"http://127\.0\.0\.1:\d+/(\?t=[0-9a-f]{48})?(?=\s)"#, options: .regularExpression), let url = URL(string: String(seen[r])) {
                 DispatchQueue.main.async { self?.home = url; self?.web.load(URLRequest(url: url)) }
             }
         }
@@ -54,12 +54,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
 
     // Anything that asks for a new window (a CV, a letter) opens in the normal browser.
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let u = a.request.url { NSWorkspace.shared.open(u) }
+        if let u = a.request.url { NSWorkspace.shared.open(outside(u)) }
         return nil
+    }
+    /// Radar's own address opened in the normal browser carries the key, so that browser may read it too.
+    func outside(_ u: URL) -> URL {
+        guard u.host == "127.0.0.1", let h = home?.absoluteString, h.contains("?t="),
+              let c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return u }
+        let next = c.percentEncodedPath + (c.percentEncodedQuery.map { "?" + $0 } ?? "")
+        return URL(string: h + "&next=" + (next.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) ?? u
     }
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let u = a.request.url else { return decisionHandler(.cancel) }
-        if a.shouldPerformDownload || (u.host != "127.0.0.1" && u.scheme != "about") { NSWorkspace.shared.open(u); return decisionHandler(.cancel) }
+        if a.shouldPerformDownload || (u.host != "127.0.0.1" && u.scheme != "about") { NSWorkspace.shared.open(outside(u)); return decisionHandler(.cancel) }
         decisionHandler(.allow)
     }
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {

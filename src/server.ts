@@ -4,9 +4,10 @@
  * Binds to loopback only; every write needs the X-Radar header (a cross-site page cannot send it without a
  * CORS preflight, which this server never answers). AI features run Claude Code headless if it is installed.
  */
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { rmSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
@@ -19,7 +20,7 @@ import { fitPdf } from "./pdf";
 import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
-import { maybeSame, print, repeated, sameAd } from "./repeats";
+import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { COMPILED, ROOT, SELF } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 
@@ -291,6 +292,8 @@ function deleteApp(key: string) {
  * status -> applied with today's date, the documents archived in documents/applications/<folder>/ (copied,
  * verified byte-identical, then the working copies and LaTeX leftovers removed from cv/ and cover_letters/),
  * an outcome.md, and the matching posting in seen_jobs.json marked applied. Returns the row's new key. */
+/** True when `p` is inside the folder `base` (not the folder itself, not outside it). */
+export const within = (base: string, p: string) => { const rel = relative(base, p); return !!rel && !rel.startsWith("..") && !isAbsolute(rel); };
 export const folderName = (company: string, role: string) => `${company}_${role}`.toLowerCase().replace(/\s+/g, "_").replace(/[^\p{L}\p{N}_]/gu, "").replace(/_+/g, "_").replace(/^_|_$/g, "");
 export function markApplied(key: string, how = "radar"): { key: string; archived: string[] } {
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
@@ -299,35 +302,38 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   const fs = require("node:fs");
   // the archive folder: the one the documents already point into, else <company>_<role>
   const inDocs = /documents\/applications\/([^/]+)\//.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
-  const fromCv = /^cv\/main_(.+)\.(tex|pdf)$/.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
+  const fromCv = /^cv\/main_([^/]+)\.(tex|pdf)$/.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
   const folder = inDocs || fromCv || folderName(r.company, r.role);
   if (!folder || folder.includes("..")) throw new HttpError(400, "Cannot derive the application folder");
   const dir = join(ROOT, "documents", "applications", folder); mkdirSync(dir, { recursive: true });
   const same = (a: string, b: string) => { try { return Buffer.compare(fs.readFileSync(a), fs.readFileSync(b)) === 0; } catch { return false; } };
   const moveIn = (srcRel: string, dstName: string): boolean => {
     const src = join(ROOT, srcRel), dst = join(dir, dstName);
-    if (!existsSync(src)) return false;
+    if (!within(join(ROOT, srcRel.split("/")[0]), src) || !existsSync(src)) return false; // only from cv/ or cover_letters/
     if (!existsSync(dst)) fs.copyFileSync(src, dst);
     if (!same(src, dst)) return false; // archived copy differs (an older submission): keep both
     archived.push(`documents/applications/${folder}/${dstName}`); return true;
   };
   const docs: [string, string, string][] = []; // [column, dir, prefix]
   if (fromCv) docs.push(["cv_file", "cv", `main_${fromCv}`]);
-  const cl = /^cover_letters\/(cover_.+)\.(tex|pdf)$/.exec(String(r.cover_letter_file || "").replace(/\\/g, "/"))?.[1];
+  const cl = /^cover_letters\/(cover_[^/]+)\.(tex|pdf)$/.exec(String(r.cover_letter_file || "").replace(/\\/g, "/"))?.[1];
   if (cl) docs.push(["cover_letter_file", "cover_letters", cl]);
+  const leftovers: string[] = []; // removed only once the tracker points at the archived copies
   for (const [col, d, stem] of docs) {
-    const isCv = col === "cv_file";
-    const texOk = moveIn(`${d}/${stem}.tex`, isCv ? "cv_draft.tex" : "cover_letter.tex");
+    const isCv = col === "cv_file", tex = isCv ? "cv_draft.tex" : "cover_letter.tex";
+    // an earlier try may have archived them already and then failed to save the tracker
+    const texOk = moveIn(`${d}/${stem}.tex`, tex) || (!existsSync(join(ROOT, d, `${stem}.tex`)) && existsSync(join(dir, tex)));
     const pdfOk = moveIn(`${d}/${stem}.pdf`, isCv ? "cv.pdf" : "cover_letter.pdf");
     if (texOk && (pdfOk || !existsSync(join(ROOT, d, `${stem}.pdf`))) && !/example/.test(stem)) {
-      for (const ext of [".tex", ".pdf", ".aux", ".log", ".out", ".txt", ".fls", ".fdb_latexmk", ".synctex.gz"]) { const f = join(ROOT, d, stem + ext); if (existsSync(f)) fs.unlinkSync(f); }
-      r[col] = `documents/applications/${folder}/${isCv ? "cv_draft.tex" : "cover_letter.tex"}`;
+      for (const ext of [".tex", ".pdf", ".aux", ".log", ".out", ".txt", ".fls", ".fdb_latexmk", ".synctex.gz"]) { const f = join(ROOT, d, stem + ext); if (existsSync(f)) leftovers.push(f); }
+      r[col] = `documents/applications/${folder}/${tex}`;
     }
   }
   const wasDraft = normStatus(r.status) === "drafted";
   r.status = "applied"; if (wasDraft || !r.date) r.date = today();
   r.notes = appendNote(r.notes, `applied (${how}).`.replace(/[,"\r\n]/g, " "));
   writeTracker(header, rows); relink(keys, rowKeys(rows));
+  for (const f of leftovers) try { fs.unlinkSync(f); } catch {}
   const outcome = join(dir, "outcome.md");
   if (!existsSync(outcome)) writeFileSync(outcome, `# Outcome: ${r.company} — ${r.role}\n\n**Status:** in_progress\n\n## Interview stages reached\n- [ ] Phone screen\n- [ ] Technical interview\n- [ ] Case interview\n- [ ] Final round\n- [ ] Offer received\n\n## Notes\n- ${today()}: Applied (${how}).${archived.length ? ` Archived: ${archived.map(a => a.split("/").pop()).join(" ")}.` : ""}\n`, "utf8");
   // the posting it came from leaves "new postings"
@@ -599,6 +605,12 @@ export function scrapeTasks(cfg: ScrapeCfg, days: number): { portal: string; arg
   return t;
 }
 let scrape: any = { running: false }, searchAgain = false, sortAgain = false;
+/** A connector that searched several boards says how many failed: all of them is a failed search, not an empty one. */
+export function boardsFailed(parsed: any): string | null {
+  const failed = Number(parsed?.meta?.failed) || 0, boards = Number(parsed?.meta?.boards) || 0;
+  if (!failed) return null;
+  return failed >= boards ? `all ${boards} boards failed` : `${failed} of ${boards} boards failed`;
+}
 export async function runScrape(rejudge = false): Promise<any> {
   if (scrape.running) { searchAgain ||= rejudge; return scrape; }
   const cfg = readScrapeCfg(); const days = scrapeWindowDays(cfg); const tasks = scrapeTasks(cfg, days);
@@ -609,7 +621,9 @@ export async function runScrape(rejudge = false): Promise<any> {
     scrape.current = task.label;
     const r = await runCli([task.portal, ...task.args], task.portal === "eures" ? 240000 : 90000);
     let parsed: any = null; try { parsed = JSON.parse(r.out); } catch {}
-    if (!parsed) { scrape.bad++; if (scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
+    const failed = parsed && boardsFailed(parsed);
+    if (failed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${failed}`);
+    if (!parsed || failed?.startsWith("all")) { scrape.bad++; if (!parsed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
     else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, r: x }); scrape.raw++; }
     scrape.done++;
   };
@@ -691,17 +705,34 @@ export async function locateMissing(max = 80): Promise<{ checked: number; filled
   } finally { locating = false; }
   return { checked, filled };
 }
+/** The open postings worth reading to compare (at most `max`): only postings with the same title can be the same job, so each is compared within its title. */
+export function toCompare(open: [string, any][], max: number): [string, any][] {
+  const byTitle = new Map<string, any[]>();
+  for (const [, v] of open) { const k = titleKey(v); byTitle.set(k, [...(byTitle.get(k) ?? []), v]); }
+  const todo: [string, any][] = [];
+  for (const e of open) {
+    if (todo.length >= max) break;
+    const v = e[1]; if (v.print) continue;
+    if (byTitle.get(titleKey(v))!.some(o => o !== v && maybeSame(o, v) && !sameAd(o, v))) todo.push(e);
+  }
+  return todo;
+}
 /** Two employers with the same job title in the same town: read both adverts, once, to know if they are the same one. */
 let comparing = false;
 export async function comparePostings(max = 30): Promise<void> {
   if (comparing) return; comparing = true;
   try {
     const open = Object.entries<any>(readSeen().seen).filter(([, v]) => OPEN_JOB.includes(v.status));
-    const todo = open.filter(([, v]) => !v.print && open.some(([, o]) => o !== v && maybeSame(o, v) && !sameAd(o, v))).slice(0, max);
-    for (const [key, v] of todo) {
-      const read = texts.get(v.url), r = read ?? await fetchPosting(String(v.url)).catch(() => null), doc = readSeen();
-      if (doc.seen[key]) { doc.seen[key].print = print(r?.text ?? ""); writeSeen(doc); }
-      if (!read) await Bun.sleep(1200);
+    const todo = toCompare(open, max), prints = new Map<string, number[]>();
+    try {
+      for (const [key, v] of todo) {
+        const read = texts.get(v.url), r = read ?? await fetchPosting(String(v.url)).catch(() => null);
+        prints.set(key, print(r?.text ?? ""));
+        if (!read) await Bun.sleep(1200);
+      }
+    } finally {
+      // one write at the end, on a fresh read: changes made meanwhile are kept
+      if (prints.size) { const doc = readSeen(); for (const [key, p] of prints) if (doc.seen[key]) doc.seen[key].print = p; writeSeen(doc); }
     }
   } finally { comparing = false; }
 }
@@ -774,6 +805,11 @@ async function claudeList(base: string[], file: string, prompt: string): Promise
   if (!m) throw new Error("Claude did not return a JSON list");
   return JSON.parse(m[0]);
 }
+/** Claude's verdicts that still apply: about a posting of this batch, and one nobody has changed while Claude was thinking. */
+export function freshVerdicts(batch: { key: string; status?: string }[], verdicts: any[], seen: Record<string, any>): [any, any][] {
+  const asked = new Map(batch.map(j => [j.key, j.status]));
+  return verdicts.filter(v => asked.has(v?.key) && seen[v.key] && seen[v.key].status === asked.get(v.key)).map(v => [seen[v.key], v]);
+}
 export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", keys: string[] = []): Promise<any> {
   if (triage.running) { sortAgain ||= scope === "all"; return triage; }
   claudeCmd();
@@ -809,8 +845,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
         try { verdicts = await claudeJson(triagePrompt(batch)).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch)); throw e; }); } // a misplaced bracket: ask again
         catch (e: any) { triage.errors.push(String(e?.message ?? e).slice(0, 200)); if (/limit|credit|log ?in/i.test(String(e?.message))) batches.length = 0; }
         const doc = readSeen();
-        for (const v of verdicts) {
-          const e = doc.seen[v?.key]; if (!e) continue;
+        for (const [e, v] of freshVerdicts(batch, verdicts, doc.seen)) {
           const verdict = ["interesting", "maybe", "skip"].includes(v.verdict) ? v.verdict : "skip";
           Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today(),
             strengths: (v.strengths ?? []).slice(0, 3).map(String), gaps: (v.gaps ?? []).slice(0, 3).map(String),
@@ -1327,7 +1362,7 @@ const topNew = () => {
   const all = Object.entries<any>(readSeen().seen), hide = repeated(all.map(([, v]) => v).filter(v => OPEN_JOB.includes(v.status)));
   return all.filter(([, v]) => !v.alerted && !hide.has(v) && (claudeReady() ? v.status === "ranked" && v.rank_verdict === "interesting" : v.status === "new" && v.first_seen === today())).sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0));
 };
-function markAlerted() { const doc = readSeen(); for (const [k] of topNew()) doc.seen[k].alerted = true; writeSeen(doc); }
+function markAlerted(keys = topNew().map(([k]) => k)) { const doc = readSeen(); for (const k of keys) if (doc.seen[k]) doc.seen[k].alerted = true; writeSeen(doc); }
 async function saveAlerts(b: any) {
   const cur = readAlerts(), next: Alerts = { ...cur, on: !!b.on, every: [6, 12, 24, 48, 72, 168].includes(Number(b.every)) ? Number(b.every) : cur.every, at: /^([01]\d|2[0-3]):[0-5]\d$/.test(b.at) ? b.at : cur.at, error: undefined, exe: SELF.join(" ") };
   if (b.email !== undefined) {
@@ -1358,8 +1393,10 @@ export async function runAlerts(force = false) {
   try {
     await runScrape(); while (scrape.running || triage.running) await Bun.sleep(2000);
     if (scrape.failed) throw new Error(scrape.failed);
-    const top = topNew().map(([, v]) => v); found = top.length; markAlerted();
+    const picked = topNew(), top = picked.map(([, v]) => v); found = top.length;
+    // marked only once told: if the email fails, the next round tries these postings again
     if (found) await tell(en ? `${found} new posting${found > 1 ? "s" : ""} for you` : found > 1 ? `${found} ofertas nuevas para ti` : "1 oferta nueva para ti", top, a);
+    if (found) markAlerted(picked.map(([k]) => k));
   } catch (e: any) { error = String(e?.message ?? e).slice(0, 200); }
   finally { alerting = false; writeAlerts({ ...readAlerts(), last: Date.now(), lastFound: found, error }); }
 }
@@ -1380,6 +1417,19 @@ function checkHost(req: Request) {
 }
 function checkWrite(req: Request) {
   if (req.headers.get("x-radar") !== "1") throw new HttpError(403, "Missing X-Radar header");
+}
+/* The API answers only its own window and other Radars of this person: a secret per run, given to the window in its
+   first address (then kept in a cookie of this port) and to other Radars in a file of the data folder. */
+const SESSION = randomBytes(24).toString("hex"), SESSION_FILE = join(DATA_DIR, "session.token");
+export const sessionToken = () => SESSION;
+/** The secret of the Radar already running on this data folder ("" if none). */
+export const runningToken = () => { try { return readFileSync(SESSION_FILE, "utf8").trim(); } catch { return ""; } };
+const sameSecret = (a: string | null | undefined, b: string) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const cookieName = (port: number) => `radar${port}`;
+export function authorized(req: Request, port: number, token = SESSION): boolean {
+  if (sameSecret(req.headers.get("x-radar-token"), token)) return true;
+  const cookie = (req.headers.get("cookie") ?? "").split(/;\s*/).find(c => c.startsWith(cookieName(port) + "="));
+  return sameSecret(cookie?.slice(cookieName(port).length + 1), token);
 }
 
 let serverPort = 0, pages = 0, showWindow = () => {};
@@ -1408,10 +1458,17 @@ function openExternal(raw: string) {
 export function startServer(port: number) {
   const server = Bun.serve({
     hostname: "127.0.0.1", port, idleTimeout: 255,
-    async fetch(req) {
+    async fetch(req, srv) {
       try {
         checkHost(req);
         const url = new URL(req.url); const p = url.pathname; const m = req.method;
+        // the window's first address carries the secret: keep it in a cookie and show the page without it
+        if (m === "GET" && p === "/" && url.searchParams.has("t")) {
+          if (!sameSecret(url.searchParams.get("t"), SESSION)) throw new HttpError(403, "This window belongs to an older Radar: open Radar again.");
+          const next = url.searchParams.get("next") ?? "", to = /^\/api\/[^\\\s]*$/.test(next) ? next : "/"; // the Mac app opens a CV or a calendar in the normal browser this way
+          return new Response(null, { status: 303, headers: { location: to, "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
+        }
+        if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)) throw new HttpError(401, "Open Radar from its icon.");
         if (m === "GET" && (p === "/" || p === "/index.html")) return new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'" } });
         if (m === "GET" && p === "/icon.ico") return new Response(Bun.file(ICON as unknown as string), { headers: { "content-type": "image/x-icon" } });
         if (m === "GET" && p === "/api/ping") return json({ app: "radar", dir: ROOT, version: VERSION });
@@ -1505,5 +1562,6 @@ export function startServer(port: number) {
       }
     },
   });
+  mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(SESSION_FILE, SESSION, { mode: 0o600 }); // only for this person: their own folder
   serverPort = server.port ?? port; return server;
 }
