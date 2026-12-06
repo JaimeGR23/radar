@@ -1465,7 +1465,8 @@ export function startServer(port: number) {
         // the window's first address carries the secret: keep it in a cookie and show the page without it
         if (m === "GET" && p === "/" && url.searchParams.has("t")) {
           if (!sameSecret(url.searchParams.get("t"), SESSION)) throw new HttpError(403, "This window belongs to an older Radar: open Radar again.");
-          return new Response(null, { status: 303, headers: { location: "/", "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
+          const next = url.searchParams.get("next") ?? "", to = /^\/api\/[^\\\s]*$/.test(next) ? next : "/"; // the Mac app opens a CV or a calendar in the normal browser this way
+          return new Response(null, { status: 303, headers: { location: to, "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
         }
         if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)) throw new HttpError(401, "Open Radar from its icon.");
         if (m === "GET" && (p === "/" || p === "/index.html")) return new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'" } });

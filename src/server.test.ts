@@ -341,12 +341,14 @@ describe("audit fixes", () => {
       out.header = await st("/api/data", { headers: { "x-radar-token": tok } });
       out.wrongKey = await st("/?t=" + "0".repeat(48));
       const first = await fetch(u + "/?t=" + tok, { redirect: "manual" }), cookie = first.headers.get("set-cookie") ?? "";
+      out.next = (await fetch(u + "/?t=" + tok + "&next=" + encodeURIComponent("/api/file?path=a.md"), { redirect: "manual" })).headers.get("location");
+      out.away = (await fetch(u + "/?t=" + tok + "&next=" + encodeURIComponent("//evil.example/"), { redirect: "manual" })).headers.get("location");
       out.first = first.status; out.httpOnly = /HttpOnly/.test(cookie) && /SameSite=Strict/.test(cookie);
       out.cookie = await st("/api/data", { headers: { cookie: cookie.split(";")[0] } });
       out.otherPort = await st("/api/data", { headers: { cookie: "radar1=" + tok } });
       out.file = (await Bun.file(require("node:path").join(s.DATA_DIR, "session.token")).text()) === tok;
       srv.stop(true); console.log(JSON.stringify(out));`);
     expect(r.ok).toBe(true);
-    expect(JSON.parse(r.out.trim().split("\n").pop()!)).toEqual({ anonymous: 401, ping: 200, page: 200, header: 200, wrongKey: 403, first: 303, httpOnly: true, cookie: 200, otherPort: 401, file: true });
+    expect(JSON.parse(r.out.trim().split("\n").pop()!)).toEqual({ anonymous: 401, ping: 200, page: 200, header: 200, wrongKey: 403, next: "/api/file?path=a.md", away: "/", first: 303, httpOnly: true, cookie: 200, otherPort: 401, file: true });
   }, 30000);
 });
