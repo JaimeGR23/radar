@@ -736,6 +736,25 @@ export function toCompare(open: [string, any][], max: number): [string, any][] {
   }
   return todo;
 }
+/** Postings Radar recommends are read again every few days: one that closed meanwhile leaves the list. */
+let rechecking = false;
+export async function recheckOpen(max = 40, days = 3): Promise<number> {
+  if (rechecking) return 0; rechecking = true; let gone = 0;
+  try {
+    const old = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
+      .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
+    for (const [key, v] of todo) {
+      const r = await fetchPosting(String(v.url)).catch(() => null);
+      if (r && (r.text || r.closed)) {
+        const doc = readSeen(), e = doc.seen[key];
+        if (e && e.status === "ranked") { e.checked = today(); if (r.link) e.url = r.link; if (r.closed) { e.status = "expired"; gone++; } writeSeen(doc); }
+      }
+      await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
+    }
+  } finally { rechecking = false; }
+  return gone;
+}
 /** Two employers with the same job title in the same town: read both adverts, once, to know if they are the same one. */
 let comparing = false;
 export async function comparePostings(max = 30): Promise<void> {
@@ -756,16 +775,30 @@ export async function comparePostings(max = 30): Promise<void> {
   } finally { comparing = false; }
 }
 /** Full text of one posting, picked by where the URL points: LinkedIn and freehire through their portal, the rest through posting.ts. */
-export async function fetchPosting(url: string, freehireId?: string | null): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null }> {
+/** freehire only shows its own page: its API says if the posting closed, and its "go" link leads to the employer's own page. */
+export async function freehireLink(slug: string): Promise<{ link: string | null; closed: boolean }> {
+  const api = `https://freehire.me/api/v1/jobs/${encodeURIComponent(slug)}`, out = { link: null as string | null, closed: false };
+  try {
+    const r = await fetch(api, { signal: AbortSignal.timeout(10000) });
+    if ([404, 410].includes(r.status)) return { ...out, closed: true };
+    const j: any = await r.json().catch(() => null), d = j?.data ?? j;
+    if (d?.closed_at) out.closed = true;
+    const g = await fetch(`https://freehire.me/api/v1/go/${encodeURIComponent(slug)}`, { redirect: "manual", signal: AbortSignal.timeout(10000) }), to = g.headers.get("location");
+    if (to && /^https:\/\//.test(to) && !/(^|\.)freehire\.me$/i.test(new URL(to).hostname)) out.link = canonUrl(to);
+  } catch {}
+  return out;
+}
+export async function fetchPosting(url: string, freehireId?: string | null): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null; link?: string | null }> {
   url = String(url || "");
   if (/linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(url)) {
     const r = await runCli(["linkedin", "detail", url.split("?")[0], "--format", "json"], 45000);
-    try { const d = JSON.parse(r.out); return { text: d.description ? String(d.description).slice(0, 20000) : null, location: d.location ?? null, closed: false, source: "linkedin" }; }
+    try { const d = JSON.parse(r.out); return { text: d.description ? String(d.description).slice(0, 20000) : null, location: d.location ?? null, closed: d.isActive === false, source: "linkedin" }; }
     catch { return { text: null, location: null, closed: /404|not found|no longer/i.test(r.err + r.out), source: "linkedin", error: (r.err || r.out).slice(-200) }; }
   }
   if (freehireId || /^https:\/\/freehire\.me\/jobs\//.test(url)) {
-    const r = await runCli(["freehire", "detail", freehireId || url, "--format", "plain"], 45000);
-    if (r.code === 0 && r.out.trim()) return { text: r.out.slice(0, 20000), location: null, closed: false, source: "freehire" };
+    const slug = freehireId || /freehire\.me\/jobs\/([\w-]+)/.exec(url)?.[1] || "", [r, f] = await Promise.all([runCli(["freehire", "detail", freehireId || url, "--format", "plain"], 45000), slug ? freehireLink(slug) : null]);
+    if (r.code === 0 && r.out.trim()) return { text: r.out.slice(0, 20000), location: null, closed: !!f?.closed, source: "freehire", link: f?.link ?? null };
+    if (f?.closed) return { text: null, location: null, closed: true, source: "freehire" };
   }
   if (!/^https:\/\//.test(url)) return { text: null, location: null, closed: false, source: "none", error: "no https URL" };
   return readPosting(url);
@@ -851,11 +884,11 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const items: any[] = [];
       const queue = pick.map(k => ({ key: k, ...seen[k] }));
       const li = queue.filter(j => /linkedin\.com/.test(j.url ?? "")), other = queue.filter(j => !/linkedin\.com/.test(j.url ?? ""));
-      const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed }); triage.read++; };
+      const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed, link: (r as any).link }); triage.read++; };
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
       const live = items.filter(j => !j.closed);
-      { const doc = readSeen(); for (const j of items) if (j.closed && doc.seen[j.key]) { doc.seen[j.key].status = "expired"; triage.closed++; } writeSeen(doc); }
+      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // the employer's own link instead of freehire's page
       triage.phase = "judging";
       // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
       const batches: any[][] = []; for (let i = 0; i < live.length; i += 10) batches.push(live.slice(i, i + 10));
