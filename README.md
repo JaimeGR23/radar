@@ -83,14 +83,14 @@ Radar is a small program that runs on your computer, in its own window. It keeps
 
 ## Your data
 
-Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers.
+Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers. The CVs and letters you save as PDF go to `documents/applications/<company>_<role>/` inside it, one folder per application.
 
 To start again or remove everything, delete that folder, and also:
 
 - **Saved passwords**: disconnect your mailbox and turn off email alerts inside Radar first, or remove the `Radar mailbox` and `Radar email` entries from Windows Credential Manager or the macOS Keychain.
 - **Scheduled tasks**: turn off alerts and remove upcoming interviews inside Radar first, so Windows Task Scheduler or macOS launchd stops starting it.
 - **The window's own data** (chat history and display preferences): `%LOCALAPPDATA%\Radar\window` on Windows, `~/.radar-window` on a Mac that opens Radar in Chrome or Edge.
-- **PDFs you exported**, which Radar puts in your `Downloads` folder, and any reply drafts it left in your mailbox.
+- **Reply drafts** Radar left in your mailbox.
 
 When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for. Radar reads their public job pages, without your account and slowly, for you alone. LinkedIn's terms do not allow automated tools and EURES's limit reusing its postings, so the search settings let you turn any site off.
 
