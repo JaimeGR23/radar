@@ -1334,15 +1334,27 @@ async function keepPosting(b: any) {
   const file = docFile(b), old = readJson<Doc | null>(file, null); if (old?.posting || !b.title) return;
   const posting = await postingText(b).catch(() => null); if (posting) writeDoc(file, { company: String(b.company ?? ""), title: String(b.title), url: String(b.url ?? ""), ...readJson<any>(file, {}), posting });
 }
-/** Puts a PDF in Downloads and shows it there, ready to attach. */
+/** Opens the folder with the file selected. Explorer needs the path in quotes (it has spaces): without them it opens Documents instead. */
+export function reveal(file: string) {
+  if (process.platform === "win32") Bun.spawn(["explorer.exe", `/select,"${file}"`], { windowsVerbatimArguments: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" } as any);
+  else Bun.spawn(process.platform === "darwin" ? ["open", "-R", file] : ["xdg-open", resolve(file, "..")], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+}
+/** The application folder a PDF belongs in: the one its document already lives in, else <company>_<role>. */
+export function pdfFolder(path: string, company: string, role: string): string {
+  const p = path.replace(/\\/g, "/"), f = /documents\/applications\/([^/]+)\//.exec(p)?.[1] ?? /^(?:cv\/main|cover_letters\/cover)_([^/]+)\.pdf$/i.exec(p)?.[1] ?? folderName(company, role);
+  return !f || f.includes("..") ? "other" : f;
+}
+/** Saves a PDF in the application's own folder (documents/applications/<company>_<role>/) and shows it there, ready to attach. */
 async function savePdf(b: any): Promise<{ file: string }> {
-  let data: Buffer, name: string;
-  if (b.path) { const f = documentPath(String(b.path)); if (!f || !/\.pdf$/i.test(f)) throw new HttpError(404, "Not found"); data = readFileSync(f); name = `${/cover|letter/i.test(f) ? "Carta" : "CV"} ${profileName()} - ${b.company ?? ""}`; }
-  else { const d = readJson<Doc | null>(docFile(b), null), kind = b.kind === "letter" ? "letter" : "cv"; if (!d?.[kind]) throw new HttpError(404, "Not found"); data = await fitPdf(docHtml(d, kind, photoUri())); name = `${kind === "cv" ? "CV" : d.lang === "es" ? "Carta" : "Letter"} ${d.name ?? ""} - ${d.company}`; }
-  const dir = [join(homedir(), "Downloads"), ROOT].find(x => existsSync(x))!, stem = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").replace(/[ .-]+$/, "").slice(0, 110).trim();
-  let file = join(dir, stem + ".pdf"); for (let n = 2; existsSync(file); n++) file = join(dir, `${stem} (${n}).pdf`);
-  writeFileSync(file, data);
-  if (b.show !== false) Bun.spawn(process.platform === "win32" ? ["explorer.exe", `/select,${file}`] : process.platform === "darwin" ? ["open", "-R", file] : ["xdg-open", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  let data: Buffer, name: string, folder: string;
+  if (b.path) { const f = documentPath(String(b.path)); if (!f || !/\.pdf$/i.test(f)) throw new HttpError(404, "Not found"); data = readFileSync(f); name = `${/cover|letter/i.test(f) ? "Carta" : "CV"} ${profileName()} - ${b.company ?? ""}`; folder = pdfFolder(String(b.path), String(b.company ?? ""), String(b.role ?? b.title ?? "")); }
+  else { const d = readJson<Doc | null>(docFile(b), null), kind = b.kind === "letter" ? "letter" : "cv"; if (!d?.[kind]) throw new HttpError(404, "Not found"); data = await fitPdf(docHtml(d, kind, photoUri())); name = `${kind === "cv" ? "CV" : d.lang === "es" ? "Carta" : "Letter"} ${d.name ?? ""} - ${d.company}`; folder = pdfFolder("", String(d.company ?? b.company ?? ""), String(d.title ?? b.title ?? "")); }
+  const dir = join(ROOT, "documents", "applications", folder), stem = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").replace(/[ .-]+$/, "").slice(0, 110).trim();
+  mkdirSync(dir, { recursive: true });
+  // saving again replaces the last copy; one open in a PDF viewer cannot be replaced, so the new one gets a number
+  let file = join(dir, stem + ".pdf");
+  for (let n = 2; ; n++) { try { writeFileSync(file, data); break; } catch (e) { if (n > 20) throw e; file = join(dir, `${stem} (${n}).pdf`); } }
+  if (b.show !== false) reveal(file);
   return { file };
 }
 function documentPath(path: string): string | null {

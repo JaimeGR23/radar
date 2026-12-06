@@ -280,6 +280,16 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
   }, 60000);
 });
 
+describe("saved PDFs", () => {
+  test("go to the application's own folder", () => {
+    const { pdfFolder } = require("./server");
+    expect(pdfFolder("documents/applications/acme_dev/cv.pdf", "", "")).toBe("acme_dev");
+    expect(pdfFolder("cv/main_acme_dev.pdf", "", "")).toBe("acme_dev");
+    expect(pdfFolder("", "Acme S.L.", "Backend Developer")).toBe("acme_sl_backend_developer");
+    expect(pdfFolder("", "", "")).toBe("other");
+  });
+});
+
 describe("audit fixes", () => {
   test("an update installs only what the publisher signed", () => {
     const c = require("node:crypto"), { verifyManifest } = require("./update"), { publicKey, privateKey } = c.generateKeyPairSync("ed25519");
