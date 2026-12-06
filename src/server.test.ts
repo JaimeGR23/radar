@@ -68,6 +68,24 @@ describe("posting keys match tools/job_key.py", () => {
   });
 });
 
+describe("two postings with the same company and title", () => {
+  const { canonUrl, newPostingKey } = require("./server");
+  test("addresses keep what names the posting and drop what tracks the visit", () => {
+    expect(canonUrl("https://Jobs.Acme.com/apply/?jobId=42&utm_source=x&refId=abc#top")).toBe("https://jobs.acme.com/apply?jobId=42");
+    expect(canonUrl("https://acme.com/a?jobId=1")).not.toBe(canonUrl("https://acme.com/a?jobId=2"));
+  });
+  test("another town gets its own key; the same job from another site does not", () => {
+    const seen: any = { "acme_backend-developer": { url: "https://acme.com/j/1", location: "Madrid, Spain" } };
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/1?utm_source=li", "Madrid")).toBeNull();
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://linkedin.com/jobs/view/9", "Madrid, Spain")).toBeNull();
+    const bcn = newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/2", "Barcelona, Spain");
+    expect(bcn).toMatch(/^acme_backend-developer-[0-9a-f]{6}$/);
+    seen[bcn] = { url: "https://acme.com/j/2", location: "Barcelona" };
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/2", "Barcelona, Spain")).toBeNull();
+    expect(newPostingKey(seen, "Beta", "Backend Developer", "", "Madrid")).toBe("beta_backend-developer");
+  });
+});
+
 describe("relevance filter", () => {
   const { classifyPosting } = require("./server");
   const cfg = { exclude: "senior, becario, c++" };

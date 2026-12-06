@@ -429,6 +429,25 @@ function lostLetters(text: string): boolean {
   return false;
 }
 const capSlug = (slug: string, limit: number) => slug.length <= limit ? slug : `${slug.slice(0, limit).replace(/-+$/, "")}-${sha6(slug)}`;
+/** A posting's address without what only tracks the visit: parameters that say which posting it is (?jobId=, ?gh_jid=) are kept. */
+export function canonUrl(raw: string): string {
+  let u: URL; try { u = new URL(String(raw).trim()); } catch { return String(raw ?? "").split("#")[0]; }
+  const drop = /^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
+  const kept = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a], [b]) => a.localeCompare(b));
+  const q = new URLSearchParams(kept).toString();
+  return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, "")}${q ? "?" + q : ""}`;
+}
+const town = (loc: any) => String(loc ?? "").split(/[,(]/)[0].trim().toLowerCase();
+/** The key for a posting found now: the usual company_title one, unless that key already holds the same job somewhere else
+ *  (another town): then it gets its own key. Keys already stored never change. Null when it is already stored. */
+export function newPostingKey(seen: Record<string, any>, company: string, title: string, url: string, location: any): string | null {
+  const base = makeJobKey(company, title, url), had = seen[base];
+  if (!had) return base;
+  if (url && had.url && canonUrl(had.url) === canonUrl(url)) return null;
+  if (!town(location) || !town(had.location) || town(location) === town(had.location)) return null; // same job, maybe from another site
+  const key = `${base}-${sha6(canonUrl(url) || town(location))}`;
+  return seen[key] ? null : key;
+}
 export function makeJobKey(company: string, title: string, url = ""): string {
   let companySlug = capSlug(slugify(company), 40);
   if (!companySlug || lostLetters(company)) {
@@ -524,11 +543,11 @@ async function searchJobs(body: any) {
     const batch = parsed.results ?? []; results.push(...batch); if (batch.length < (portal === "linkedin" ? 10 : 25)) break;
   }
   const seen = readSeen().seen; const byUrl = new Map<string, string>();
-  for (const [k, v] of Object.entries<any>(seen)) if (v.url) byUrl.set(String(v.url).split("?")[0], k);
+  for (const [k, v] of Object.entries<any>(seen)) if (v.url) byUrl.set(canonUrl(v.url), k);
   const outList: any[] = []; const dedup = new Set<string>(); let filled = 0;
   for (const r of results) {
     const key = makeJobKey(r.company ?? "", r.title ?? "", r.url ?? ""); if (dedup.has(key)) continue; dedup.add(key);
-    const match = seen[key] ? key : byUrl.get(String(r.url ?? "").split("?")[0]);
+    const match = byUrl.get(canonUrl(String(r.url ?? ""))) ?? (seen[key] ? key : undefined);
     const location = r.location ?? (r.countries ?? []).map((c: string) => String(c).toUpperCase()).join(", ");
     // A search result tells us where a posting we already store is: keep that place (the portal's own data, never a guess).
     if (match && location && !seen[match].location) { seen[match].location = String(location).slice(0, 120); filled++; }
@@ -637,15 +656,15 @@ export async function runScrape(rejudge = false): Promise<any> {
       if (scrape.bad === tasks.length) throw new Error("The job sites cannot be reached. Check your internet connection and try again.");
       // store
       const doc = readSeen(); const seen = doc.seen; const byUrl = new Set<string>();
-      for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(String(v.url).split("?")[0]);
+      for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
       let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [];
       for (const { portal, r } of results) {
         const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
         if (!title) continue;
-        const key = makeJobKey(company, title, url); const u = url.split("?")[0];
-        if (seen[key] || (u && byUrl.has(u))) continue;
+        const u = url ? canonUrl(url) : "", loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
+        const key = u && byUrl.has(u) ? null : newPostingKey(seen, company, title, url, loc);
+        if (!key) continue;
         unique++; byUrl.add(u);
-        const loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
         const relevant = classifyPosting(title, loc, cfg as any, company);
         // freehire lists some postings without the employer's link: its own job page has the text and the apply link
         const link = url || (portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? `https://freehire.me/jobs/${r.id}` : "");
@@ -1193,7 +1212,18 @@ function streamChat(body: any, signal: AbortSignal): Response {
 
 /* ---------------- CV, letter and message for each posting ---------------- */
 const DOCS = join(DATA_DIR, "documents"), PHOTO = join(DATA_DIR, "photo.jpg"), SALARIES = join(DATA_DIR, "salaries.json");
-const docKey = (b: any) => makeJobKey(String(b?.company ?? "").replace(/^—$/, ""), String(b?.title ?? ""), String(b?.url ?? ""));
+/** Stored postings by address, read again only when the history changes. */
+let urlIndex = { at: -1, map: new Map<string, string>() };
+const keyForUrl = (url: string) => {
+  const at = (() => { try { return statSync(SEEN).mtimeMs; } catch { return 0; } })();
+  if (at !== urlIndex.at) { const map = new Map<string, string>(); for (const [k, v] of Object.entries<any>(readSeen().seen)) if (v.url) map.set(canonUrl(v.url), k); urlIndex = { at, map }; }
+  return urlIndex.map.get(canonUrl(url));
+};
+/** A posting's documents: under the key of the stored posting with that address (two postings may share company and title), else company_title. */
+const docKey = (b: any) => {
+  const base = makeJobKey(String(b?.company ?? "").replace(/^—$/, ""), String(b?.title ?? ""), String(b?.url ?? "")), own = b?.url ? keyForUrl(String(b.url)) : undefined;
+  return own && own.startsWith(base + "-") ? own : base;
+};
 export const docFile = (b: any) => join(DOCS, docKey(b) + ".json");
 /** Which postings have a CV and a letter. */
 const docKeys = () => { try { return Object.fromEntries(readdirSync(DOCS).filter(f => f.endsWith(".json")).map(f => [f.slice(0, -5), !!readJson<any>(join(DOCS, f), {}).cv])); } catch { return {}; } };
