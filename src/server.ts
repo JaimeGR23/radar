@@ -669,7 +669,8 @@ export async function runScrape(rejudge = false): Promise<any> {
         // freehire lists some postings without the employer's link: its own job page has the text and the apply link
         const link = url || (portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? `https://freehire.me/jobs/${r.id}` : "");
         seen[key] = { title, company, url: link, first_seen: today(), posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
-          deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli", ...(portal === "eures" && relevant ? { text: r.description } : {}) };
+          deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli", ...(portal === "eures" && relevant ? { text: r.description } : {}),
+          ...(portal === "freehire" && link !== `https://freehire.me/jobs/${r.id}` && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? { freehire_id: String(r.id) } : {}) };
         stored++; if (relevant) { fresh++; freshKeys.push(key); }
       }
       if (stored) {
@@ -826,7 +827,7 @@ function triagePrompt(batch: any[]): string {
     'For a "skip" posting write ONLY {"key","verdict":"skip","score","why"} (why: max 12 words); the other fields are only for "interesting" and "maybe".',
     "If a posting has no text, judge from title/company/place, lower your confidence and say so in why. Never invent requirements that are not in the text.",
     "",
-    ...batch.map((j, i) => `### Posting ${i + 1}\nkey: ${j.key}\ntitle: ${j.title}\ncompany: ${j.company}\nplace: ${j.location ?? "?"}\nposted: ${j.posted_date ?? "?"}\nurl: ${j.url}\ntext:\n${j.text ? String(j.text).slice(0, 2800) : "(no text available)"}\n`),
+    ...batch.map((j, i) => `### Posting ${i + 1}\nkey: ${j.key}\ntitle: ${j.title}\ncompany: ${j.company}\nplace: ${j.location ?? "?"}\nposted: ${j.posted_date ?? "?"}\nurl: ${j.url}\ntext:\n${j.text ? String(j.text).slice(0, 7000) : "(no text available)"}\n`),
   ].join("\n");
 }
 /** Triage only needs the candidate profile and deal-breakers (CLAUDE.md up to "Repo Structure"), so it runs with that
@@ -884,7 +885,11 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const items: any[] = [];
       const queue = pick.map(k => ({ key: k, ...seen[k] }));
       const li = queue.filter(j => /linkedin\.com/.test(j.url ?? "")), other = queue.filter(j => !/linkedin\.com/.test(j.url ?? ""));
-      const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed, link: (r as any).link }); triage.read++; };
+      const readOne = async (j: any) => {
+        let r: any = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url);
+        // the employer's page may refuse readers (robots.txt) or be built by scripts: freehire keeps its own copy of the text
+        if (!r.text && !r.closed && j.freehire_id) { const f = await fetchPosting("", j.freehire_id); if (f.text || f.closed) r = { ...f, link: null }; }
+        if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed, link: (r as any).link }); triage.read++; };
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
       const live = items.filter(j => !j.closed);
