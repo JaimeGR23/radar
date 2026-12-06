@@ -110,6 +110,8 @@ bun run build      # dist/Radar.exe
 bash mac/build.sh  # on a Mac
 ```
 
+Releases are signed: Radar installs an update only if its `release.json` carries the publisher's signature. Download the files the `build` workflow made, then `bun tools/sign-release.ts <version> Radar.exe Radar-Mac.zip` and upload `dist/release.json` with them. The key stays outside the repo (`~/.radar-release/release-key.pem`); its public half is in `src/update.ts`.
+
 To use an [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) folder directly, with its templates: `Radar.exe --dir "C:\path\to\ai-job-search"`.
 
 ## Credits

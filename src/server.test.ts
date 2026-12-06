@@ -281,6 +281,14 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
 });
 
 describe("audit fixes", () => {
+  test("an update installs only what the publisher signed", () => {
+    const c = require("node:crypto"), { verifyManifest } = require("./update"), { publicKey, privateKey } = c.generateKeyPairSync("ed25519");
+    const payload = JSON.stringify({ version: "9.0.0", files: { "Radar.exe": "sha256:" + "a".repeat(64) } }), signed = (p: string, k = privateKey) => JSON.stringify({ payload: p, sig: c.sign(null, Buffer.from(p), k).toString("base64") });
+    expect(verifyManifest(signed(payload), publicKey)?.files["Radar.exe"]).toBe("sha256:" + "a".repeat(64));
+    expect(verifyManifest(signed(payload))).toBeNull(); // signed with another key than Radar's
+    expect(verifyManifest(JSON.stringify({ payload: payload.replace("9.0.0", "9.0.1"), sig: JSON.parse(signed(payload)).sig }), publicKey)).toBeNull();
+    expect(verifyManifest("nonsense", publicKey)).toBeNull();
+  });
   test("a saved mail password only goes back to the server it was saved for", () => {
     const { savedPassFor } = require("./mail");
     expect(savedPassFor("ana@gmail.com", "imap.gmail.com", { host: "imap.gmail.com" })).toEqual({ box: true, alerts: true });
