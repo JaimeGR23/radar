@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
-import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv } from "./server";
+import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv, trackedMatcher } from "./server";
 
 // The mail tests need OpenSSL to make a certificate. Without it they show as skipped, never as passed; in CI it must be there.
 const OPENSSL = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f));
@@ -387,4 +387,15 @@ describe("audit fixes", () => {
     expect(r.ok).toBe(true);
     expect(JSON.parse(r.out.trim().split("\n").pop()!)).toEqual({ anonymous: 401, ping: 200, page: 200, header: 200, wrongKey: 403, next: "/api/file?path=a.md", away: "/", first: 303, httpOnly: true, cookie: 200, otherPort: 401, file: true });
   }, 30000);
+});
+
+describe("postings already in the tracker", () => {
+  const is = trackedMatcher([
+    { company: "Ubisoft Sofia", role: "Gameplay Programmer", source: "https://jobs.smartrecruiters.com/Ubisoft2/744000161749429-gameplay-programmer-" },
+    { company: "Massive Entertainment", role: "Graphics Programmer [Snowdrop]", source: "https://se.linkedin.com/jobs/view/x-4493438526" },
+  ]);
+  test("same link, tracking parameters aside", () => expect(is("Whoever", "Other title", "https://jobs.smartrecruiters.com/Ubisoft2/744000161749429-gameplay-programmer-?utm_source=freehire.me")).toBe(true));
+  test("same title at a company whose name holds the other", () => expect(is("Ubisoft", "Gameplay Programmer")).toBe(true));
+  test("a different role at that company is new", () => expect(is("Ubisoft", "Engine Programmer")).toBe(false));
+  test("short names do not match by containment", () => expect(is("EA", "Gameplay Programmer")).toBe(false));
 });

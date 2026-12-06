@@ -490,8 +490,8 @@ function listJobs(days: number) {
     const fs = v.first_seen ?? "";
     if (v.status === "new" || v.status === "ranked" || v.status === "applied" || (v.rank_date && v.rank_date >= since) || (fs >= since && v.fit !== "low") || fs >= recent) jobs.push({ key, ...v, text: undefined });
   }
-  const mine = trackerCompanies(), norm = (x: any) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const hide = repeated(jobs.filter(j => OPEN_JOB.includes(j.status)).map(j => Object.assign(j, { tracked: mine.has(norm(j.company) + "|" + norm(j.title)) }))); // of two copies, the one with an application stays
+  const mine = trackerMatcher();
+  const hide = repeated(jobs.filter(j => OPEN_JOB.includes(j.status)).map(j => Object.assign(j, { tracked: mine(j.company, j.title, j.url) }))); // of two copies, the one with an application stays
   return { total: Object.keys(seen).length, counts, since, jobs: jobs.map(j => ({ ...j, print: undefined, ...(hide.has(j) ? { repeated: true } : {}) })) };
 }
 function updateJob(body: any) {
@@ -813,10 +813,17 @@ async function jobDetail(portal: string, idOrUrl: string) {
 /* ---------------- AI triage: read every candidate posting and keep only the really interesting ones ---------------- */
 let triage: any = { running: false };
 const texts = new Map<string, Awaited<ReturnType<typeof fetchPosting>>>(); // already read since Radar was opened
-function trackerCompanies(): Set<string> {
-  const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return new Set(readTracker().rows.map(r => norm(r.company) + "|" + norm(r.role)));
+/** Whether a posting is already in the tracker: the same link, or the same title at a company whose name contains
+ *  the other one ("Ubisoft" and "Ubisoft Sofia" are one employer for this). */
+export function trackedMatcher(rows: { company?: string; role?: string; source?: string }[]) {
+  const norm = (s: any) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const urls = new Set(rows.map(r => /^https?:\/\//i.test(r.source ?? "") ? canonUrl(r.source!) : "").filter(Boolean));
+  const byTitle = new Map<string, string[]>();
+  for (const r of rows) { const t = norm(r.role); if (t) byTitle.set(t, [...byTitle.get(t) ?? [], norm(r.company)]); }
+  const same = (a: string, b: string) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a))));
+  return (company: any, title: any, url?: any) => (!!url && urls.has(canonUrl(String(url)))) || (byTitle.get(norm(title)) ?? []).some(c => same(c, norm(company)));
 }
+const trackerMatcher = () => trackedMatcher(readTracker().rows as any[]);
 function triagePrompt(batch: any[]): string {
   const lang = readJson<any>(SETTINGS, {}).language === "en" ? "English" : "Spanish";
   return [
@@ -866,7 +873,7 @@ export function freshVerdicts(batch: { key: string; status?: string }[], verdict
 export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", keys: string[] = []): Promise<any> {
   if (triage.running) { sortAgain ||= scope === "all"; return triage; }
   claudeCmd();
-  const seen = readSeen().seen; const tracked = trackerCompanies(); const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const seen = readSeen().seen; const tracked = trackerMatcher();
   // "fresh" = every posting a Radar search stored as relevant that Claude has not judged yet (robust to a second
   // search overwriting the last-run summary); "pending" = also the older backlog from /scrape.
   const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
@@ -878,7 +885,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
   const words = currentProfile().jobs.map(j => foldText(j).split(/[^a-z0-9+#]+/).filter(w => w.length > 2).map(w => w.length > 5 ? w.slice(0, -1) : w));
   const near = new Map(pick.map(k => { const t = foldText(seen[k]?.title ?? ""); return [k, Math.max(0, ...words.map(w => w.filter(x => t.includes(x)).length / (w.length || 1)))]; }));
   if (scope !== "keys") pick.sort((a, b) => near.get(b)! - near.get(a)!);
-  pick = pick.filter(k => seen[k] && !tracked.has(norm(seen[k].company) + "|" + norm(seen[k].title))).slice(0, 80);
+  pick = pick.filter(k => seen[k] && !tracked(seen[k].company, seen[k].title, seen[k].url)).slice(0, 80);
   triage = { running: true, phase: "reading", total: pick.length, read: 0, judged: 0, startedAt: new Date().toISOString(), interesting: 0, maybe: 0, skipped: 0, closed: 0, errors: [] as string[], cost: 0 };
   (async () => {
     try {
