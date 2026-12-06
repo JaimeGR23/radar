@@ -92,7 +92,7 @@ To start again or remove everything, delete that folder, and also:
 - **The window's own data** (chat history and display preferences): `%LOCALAPPDATA%\Radar\window` on Windows, `~/.radar-window` on a Mac that opens Radar in Chrome or Edge.
 - **PDFs you exported**, which Radar puts in your `Downloads` folder, and any reply drafts it left in your mailbox.
 
-When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for.
+When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for. Radar reads their public job pages, without your account and slowly, for you alone. LinkedIn's terms do not allow automated tools and EURES's limit reusing its postings, so the search settings let you turn any site off.
 
 **Email is optional.** If you connect a mailbox, Claude reads the emails that look like they are about jobs. Do not connect one that holds anything confidential: a mailbox used only for your job search is best. Radar never deletes email, never writes to anyone for you and does not keep its text on your computer. If you ask for help with a reply, it leaves a draft in your mailbox. The only email it sends is the optional alert about new postings, from your address to itself.
 
@@ -109,6 +109,8 @@ bun test src       # tests
 bun run build      # dist/Radar.exe
 bash mac/build.sh  # on a Mac
 ```
+
+Releases are signed: Radar installs an update only if its `release.json` carries the publisher's signature. Download the files the `build` workflow made, then `bun tools/sign-release.ts <version> Radar.exe Radar-Mac.zip` and upload `dist/release.json` with them. The key stays outside the repo (`~/.radar-release/release-key.pem`); its public half is in `src/update.ts`.
 
 To use an [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) folder directly, with its templates: `Radar.exe --dir "C:\path\to\ai-job-search"`.
 

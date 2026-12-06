@@ -68,6 +68,24 @@ describe("posting keys match tools/job_key.py", () => {
   });
 });
 
+describe("two postings with the same company and title", () => {
+  const { canonUrl, newPostingKey } = require("./server");
+  test("addresses keep what names the posting and drop what tracks the visit", () => {
+    expect(canonUrl("https://Jobs.Acme.com/apply/?jobId=42&utm_source=x&refId=abc#top")).toBe("https://jobs.acme.com/apply?jobId=42");
+    expect(canonUrl("https://acme.com/a?jobId=1")).not.toBe(canonUrl("https://acme.com/a?jobId=2"));
+  });
+  test("another town gets its own key; the same job from another site does not", () => {
+    const seen: any = { "acme_backend-developer": { url: "https://acme.com/j/1", location: "Madrid, Spain" } };
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/1?utm_source=li", "Madrid")).toBeNull();
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://linkedin.com/jobs/view/9", "Madrid, Spain")).toBeNull();
+    const bcn = newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/2", "Barcelona, Spain");
+    expect(bcn).toMatch(/^acme_backend-developer-[0-9a-f]{6}$/);
+    seen[bcn] = { url: "https://acme.com/j/2", location: "Barcelona" };
+    expect(newPostingKey(seen, "Acme", "Backend Developer", "https://acme.com/j/2", "Barcelona, Spain")).toBeNull();
+    expect(newPostingKey(seen, "Beta", "Backend Developer", "", "Madrid")).toBe("beta_backend-developer");
+  });
+});
+
 describe("relevance filter", () => {
   const { classifyPosting } = require("./server");
   const cfg = { exclude: "senior, becario, c++" };
@@ -263,6 +281,14 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
 });
 
 describe("audit fixes", () => {
+  test("an update installs only what the publisher signed", () => {
+    const c = require("node:crypto"), { verifyManifest } = require("./update"), { publicKey, privateKey } = c.generateKeyPairSync("ed25519");
+    const payload = JSON.stringify({ version: "9.0.0", files: { "Radar.exe": "sha256:" + "a".repeat(64) } }), signed = (p: string, k = privateKey) => JSON.stringify({ payload: p, sig: c.sign(null, Buffer.from(p), k).toString("base64") });
+    expect(verifyManifest(signed(payload), publicKey)?.files["Radar.exe"]).toBe("sha256:" + "a".repeat(64));
+    expect(verifyManifest(signed(payload))).toBeNull(); // signed with another key than Radar's
+    expect(verifyManifest(JSON.stringify({ payload: payload.replace("9.0.0", "9.0.1"), sig: JSON.parse(signed(payload)).sig }), publicKey)).toBeNull();
+    expect(verifyManifest("nonsense", publicKey)).toBeNull();
+  });
   test("a saved mail password only goes back to the server it was saved for", () => {
     const { savedPassFor } = require("./mail");
     expect(savedPassFor("ana@gmail.com", "imap.gmail.com", { host: "imap.gmail.com" })).toEqual({ box: true, alerts: true });

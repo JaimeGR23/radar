@@ -18,7 +18,7 @@ import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
 import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
-import { answerMock, deleteMock, readPractice, review, startMock, topic } from "./practice";
+import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { COMPILED, ROOT, SELF } from "./root";
@@ -429,6 +429,25 @@ function lostLetters(text: string): boolean {
   return false;
 }
 const capSlug = (slug: string, limit: number) => slug.length <= limit ? slug : `${slug.slice(0, limit).replace(/-+$/, "")}-${sha6(slug)}`;
+/** A posting's address without what only tracks the visit: parameters that say which posting it is (?jobId=, ?gh_jid=) are kept. */
+export function canonUrl(raw: string): string {
+  let u: URL; try { u = new URL(String(raw).trim()); } catch { return String(raw ?? "").split("#")[0]; }
+  const drop = /^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
+  const kept = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a], [b]) => a.localeCompare(b));
+  const q = new URLSearchParams(kept).toString();
+  return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, "")}${q ? "?" + q : ""}`;
+}
+const town = (loc: any) => String(loc ?? "").split(/[,(]/)[0].trim().toLowerCase();
+/** The key for a posting found now: the usual company_title one, unless that key already holds the same job somewhere else
+ *  (another town): then it gets its own key. Keys already stored never change. Null when it is already stored. */
+export function newPostingKey(seen: Record<string, any>, company: string, title: string, url: string, location: any): string | null {
+  const base = makeJobKey(company, title, url), had = seen[base];
+  if (!had) return base;
+  if (url && had.url && canonUrl(had.url) === canonUrl(url)) return null;
+  if (!town(location) || !town(had.location) || town(location) === town(had.location)) return null; // same job, maybe from another site
+  const key = `${base}-${sha6(canonUrl(url) || town(location))}`;
+  return seen[key] ? null : key;
+}
 export function makeJobKey(company: string, title: string, url = ""): string {
   let companySlug = capSlug(slugify(company), 40);
   if (!companySlug || lostLetters(company)) {
@@ -450,7 +469,7 @@ export function makeJobKey(company: string, title: string, url = ""): string {
 }
 
 let seenCache: { mtime: number; doc: any } | null = null;
-function readSeen(): any {
+export function readSeen(): any {
   const mt = mtime(SEEN);
   if (seenCache && seenCache.mtime === mt) return seenCache.doc;
   const doc = readJson<any>(SEEN, { seen: {} }); if (!doc.seen) doc.seen = {};
@@ -524,11 +543,11 @@ async function searchJobs(body: any) {
     const batch = parsed.results ?? []; results.push(...batch); if (batch.length < (portal === "linkedin" ? 10 : 25)) break;
   }
   const seen = readSeen().seen; const byUrl = new Map<string, string>();
-  for (const [k, v] of Object.entries<any>(seen)) if (v.url) byUrl.set(String(v.url).split("?")[0], k);
+  for (const [k, v] of Object.entries<any>(seen)) if (v.url) byUrl.set(canonUrl(v.url), k);
   const outList: any[] = []; const dedup = new Set<string>(); let filled = 0;
   for (const r of results) {
     const key = makeJobKey(r.company ?? "", r.title ?? "", r.url ?? ""); if (dedup.has(key)) continue; dedup.add(key);
-    const match = seen[key] ? key : byUrl.get(String(r.url ?? "").split("?")[0]);
+    const match = byUrl.get(canonUrl(String(r.url ?? ""))) ?? (seen[key] ? key : undefined);
     const location = r.location ?? (r.countries ?? []).map((c: string) => String(c).toUpperCase()).join(", ");
     // A search result tells us where a posting we already store is: keep that place (the portal's own data, never a guess).
     if (match && location && !seen[match].location) { seen[match].location = String(location).slice(0, 120); filled++; }
@@ -637,15 +656,15 @@ export async function runScrape(rejudge = false): Promise<any> {
       if (scrape.bad === tasks.length) throw new Error("The job sites cannot be reached. Check your internet connection and try again.");
       // store
       const doc = readSeen(); const seen = doc.seen; const byUrl = new Set<string>();
-      for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(String(v.url).split("?")[0]);
+      for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
       let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [];
       for (const { portal, r } of results) {
         const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
         if (!title) continue;
-        const key = makeJobKey(company, title, url); const u = url.split("?")[0];
-        if (seen[key] || (u && byUrl.has(u))) continue;
+        const u = url ? canonUrl(url) : "", loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
+        const key = u && byUrl.has(u) ? null : newPostingKey(seen, company, title, url, loc);
+        if (!key) continue;
         unique++; byUrl.add(u);
-        const loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
         const relevant = classifyPosting(title, loc, cfg as any, company);
         // freehire lists some postings without the employer's link: its own job page has the text and the apply link
         const link = url || (portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? `https://freehire.me/jobs/${r.id}` : "");
@@ -717,6 +736,25 @@ export function toCompare(open: [string, any][], max: number): [string, any][] {
   }
   return todo;
 }
+/** Postings Radar recommends are read again every few days: one that closed meanwhile leaves the list. */
+let rechecking = false;
+export async function recheckOpen(max = 40, days = 3): Promise<number> {
+  if (rechecking) return 0; rechecking = true; let gone = 0;
+  try {
+    const old = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
+      .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
+    for (const [key, v] of todo) {
+      const r = await fetchPosting(String(v.url)).catch(() => null);
+      if (r && (r.text || r.closed)) {
+        const doc = readSeen(), e = doc.seen[key];
+        if (e && e.status === "ranked") { e.checked = today(); if (r.link) e.url = r.link; if (r.closed) { e.status = "expired"; gone++; } writeSeen(doc); }
+      }
+      await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
+    }
+  } finally { rechecking = false; }
+  return gone;
+}
 /** Two employers with the same job title in the same town: read both adverts, once, to know if they are the same one. */
 let comparing = false;
 export async function comparePostings(max = 30): Promise<void> {
@@ -737,16 +775,30 @@ export async function comparePostings(max = 30): Promise<void> {
   } finally { comparing = false; }
 }
 /** Full text of one posting, picked by where the URL points: LinkedIn and freehire through their portal, the rest through posting.ts. */
-export async function fetchPosting(url: string, freehireId?: string | null): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null }> {
+/** freehire only shows its own page: its API says if the posting closed, and its "go" link leads to the employer's own page. */
+export async function freehireLink(slug: string): Promise<{ link: string | null; closed: boolean }> {
+  const api = `https://freehire.me/api/v1/jobs/${encodeURIComponent(slug)}`, out = { link: null as string | null, closed: false };
+  try {
+    const r = await fetch(api, { signal: AbortSignal.timeout(10000) });
+    if ([404, 410].includes(r.status)) return { ...out, closed: true };
+    const j: any = await r.json().catch(() => null), d = j?.data ?? j;
+    if (d?.closed_at) out.closed = true;
+    const g = await fetch(`https://freehire.me/api/v1/go/${encodeURIComponent(slug)}`, { redirect: "manual", signal: AbortSignal.timeout(10000) }), to = g.headers.get("location");
+    if (to && /^https:\/\//.test(to) && !/(^|\.)freehire\.me$/i.test(new URL(to).hostname)) out.link = canonUrl(to);
+  } catch {}
+  return out;
+}
+export async function fetchPosting(url: string, freehireId?: string | null): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null; link?: string | null }> {
   url = String(url || "");
   if (/linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(url)) {
     const r = await runCli(["linkedin", "detail", url.split("?")[0], "--format", "json"], 45000);
-    try { const d = JSON.parse(r.out); return { text: d.description ? String(d.description).slice(0, 20000) : null, location: d.location ?? null, closed: false, source: "linkedin" }; }
+    try { const d = JSON.parse(r.out); return { text: d.description ? String(d.description).slice(0, 20000) : null, location: d.location ?? null, closed: d.isActive === false, source: "linkedin" }; }
     catch { return { text: null, location: null, closed: /404|not found|no longer/i.test(r.err + r.out), source: "linkedin", error: (r.err || r.out).slice(-200) }; }
   }
   if (freehireId || /^https:\/\/freehire\.me\/jobs\//.test(url)) {
-    const r = await runCli(["freehire", "detail", freehireId || url, "--format", "plain"], 45000);
-    if (r.code === 0 && r.out.trim()) return { text: r.out.slice(0, 20000), location: null, closed: false, source: "freehire" };
+    const slug = freehireId || /freehire\.me\/jobs\/([\w-]+)/.exec(url)?.[1] || "", [r, f] = await Promise.all([runCli(["freehire", "detail", freehireId || url, "--format", "plain"], 45000), slug ? freehireLink(slug) : null]);
+    if (r.code === 0 && r.out.trim()) return { text: r.out.slice(0, 20000), location: null, closed: !!f?.closed, source: "freehire", link: f?.link ?? null };
+    if (f?.closed) return { text: null, location: null, closed: true, source: "freehire" };
   }
   if (!/^https:\/\//.test(url)) return { text: null, location: null, closed: false, source: "none", error: "no https URL" };
   return readPosting(url);
@@ -832,11 +884,11 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const items: any[] = [];
       const queue = pick.map(k => ({ key: k, ...seen[k] }));
       const li = queue.filter(j => /linkedin\.com/.test(j.url ?? "")), other = queue.filter(j => !/linkedin\.com/.test(j.url ?? ""));
-      const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed }); triage.read++; };
+      const readOne = async (j: any) => { const r = j.text ? { text: j.text, location: j.location, closed: false, source: "eures" } : texts.get(j.url) ?? await fetchPosting(j.url); if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed, link: (r as any).link }); triage.read++; };
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
       const live = items.filter(j => !j.closed);
-      { const doc = readSeen(); for (const j of items) if (j.closed && doc.seen[j.key]) { doc.seen[j.key].status = "expired"; triage.closed++; } writeSeen(doc); }
+      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // the employer's own link instead of freehire's page
       triage.phase = "judging";
       // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
       const batches: any[][] = []; for (let i = 0; i < live.length; i += 10) batches.push(live.slice(i, i + 10));
@@ -1193,7 +1245,18 @@ function streamChat(body: any, signal: AbortSignal): Response {
 
 /* ---------------- CV, letter and message for each posting ---------------- */
 const DOCS = join(DATA_DIR, "documents"), PHOTO = join(DATA_DIR, "photo.jpg"), SALARIES = join(DATA_DIR, "salaries.json");
-const docKey = (b: any) => makeJobKey(String(b?.company ?? "").replace(/^—$/, ""), String(b?.title ?? ""), String(b?.url ?? ""));
+/** Stored postings by address, read again only when the history changes. */
+let urlIndex = { at: -1, map: new Map<string, string>() };
+const keyForUrl = (url: string) => {
+  const at = (() => { try { return statSync(SEEN).mtimeMs; } catch { return 0; } })();
+  if (at !== urlIndex.at) { const map = new Map<string, string>(); for (const [k, v] of Object.entries<any>(readSeen().seen)) if (v.url) map.set(canonUrl(v.url), k); urlIndex = { at, map }; }
+  return urlIndex.map.get(canonUrl(url));
+};
+/** A posting's documents: under the key of the stored posting with that address (two postings may share company and title), else company_title. */
+const docKey = (b: any) => {
+  const base = makeJobKey(String(b?.company ?? "").replace(/^—$/, ""), String(b?.title ?? ""), String(b?.url ?? "")), own = b?.url ? keyForUrl(String(b.url)) : undefined;
+  return own && own.startsWith(base + "-") ? own : base;
+};
 export const docFile = (b: any) => join(DOCS, docKey(b) + ".json");
 /** Which postings have a CV and a letter. */
 const docKeys = () => { try { return Object.fromEntries(readdirSync(DOCS).filter(f => f.endsWith(".json")).map(f => [f.slice(0, -5), !!readJson<any>(join(DOCS, f), {}).cv])); } catch { return {}; } };
@@ -1551,6 +1614,7 @@ export function startServer(port: number) {
         if (m === "DELETE" && p.startsWith("/api/events/")) { deleteEvent(decodeURIComponent(p.slice(12))); syncReminders(); return json({ ok: true }); }
         if (m === "POST" && p === "/api/settings") { const was = inLang("es", "en"); saveSettings(body); syncReminders(); if (inLang("es", "en") !== was) newLanguage(was); return json({ ok: true }); }
         if (m === "POST" && p === "/api/practice/review") return json(await review(body));
+        if (m === "POST" && p === "/api/practice/profile") return json(await profileAdvice(body));
         if (m === "POST" && p === "/api/practice/topic") { topic(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/practice/mock") return json(await startMock(body));
         if (m === "POST" && p === "/api/practice/answer") { await answerMock(body); return json({ ok: true }); }

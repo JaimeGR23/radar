@@ -1630,7 +1630,8 @@ function openScrapeCfg(){
   drawer(T("cfgTitle"),T("tabJobs"),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-q"},T("cfgQueries")),q),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-l"},T("cfgLocs")),l),
-    h("div",{class:"field"},h("span",{class:"label"},T("cfgPortals")),h("div",{class:"row",style:"gap:14px"},...boxes.map(([k,cb])=>h("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},cb,PORTAL_NAMES()[k])))),
+    h("div",{class:"field"},h("span",{class:"label"},T("cfgPortals")),h("div",{class:"row",style:"gap:14px"},...boxes.map(([k,cb])=>h("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},cb,PORTAL_NAMES()[k]))),
+      h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:LANG==="es"?"Radar lee las páginas públicas de empleo de cada web, sin tu cuenta y despacio, solo para ti. Las condiciones de LinkedIn no permiten herramientas automáticas y las de EURES limitan copiar sus ofertas: si prefieres no usarlas, desmárcalas.":"Radar reads each site's public job pages, without your account and slowly, only for you. LinkedIn's terms do not allow automated tools and EURES's limit copying its postings: if you would rather not use them, untick them."})),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-inc"},T("cfgInclude")),inc),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
     h("div",{class:"ag-sub",text:T("cfgHint")}),
@@ -2259,11 +2260,30 @@ function topicRow(t){
   d.addEventListener("toggle",()=>{ if(d.open) state.tOpen=t.id; else if(state.tOpen===t.id) state.tOpen=null; });
   return d;
 }
+/* ---- their profile on LinkedIn, InfoJobs or Indeed: pasted by them, read against the jobs they go for ---- */
+function adviceCard(){
+  const P=state.practice||{}, a=P.advice, F=state.pfForm={site:"linkedin",text:"",...state.pfForm};
+  const how={linkedin:L2("En LinkedIn: abre tu perfil, pulsa «Más» → «Guardar en PDF», abre el PDF, selecciona todo y cópialo.","On LinkedIn: open your profile, press “More” → “Save to PDF”, open the PDF, select everything and copy it."),
+    infojobs:L2("En InfoJobs: abre «Mi CV», selecciona todo el texto y cópialo.","On InfoJobs: open “My CV”, select all the text and copy it."),
+    indeed:L2("En Indeed: abre tu perfil, selecciona todo el texto y cópialo.","On Indeed: open your profile, select all the text and copy it."),
+    other:L2("Abre tu perfil, selecciona todo el texto y cópialo.","Open your profile, select all the text and copy it.")};
+  const sel=h("select",{id:"pf-site",onchange:e=>{ F.site=e.target.value; renderPrep(true); }},...[["linkedin","LinkedIn"],["infojobs","InfoJobs"],["indeed","Indeed"],["other",L2("Otra web","Another site")]].map(([v,t])=>h("option",{value:v,selected:v===F.site},t)));
+  const ta=h("textarea",{id:"pf-text",rows:6,placeholder:L2("Pega aquí el texto de tu perfil…","Paste the text of your profile here…"),"aria-label":L2("Texto de tu perfil","Text of your profile"),disabled:!!state.pfBusy,oninput:e=>{ F.text=e.target.value; }}); ta.value=F.text;
+  const go=async()=>{ if(F.text.trim().length<200) return toast(L2("Pega el texto completo de tu perfil.","Paste the whole text of your profile.")); state.pfBusy=true; renderPrep(true);
+    try{ await practice("profile",{site:F.site,text:F.text}); F.text=""; await load(); }catch(e){ toast(e.message); } finally{ state.pfBusy=false; renderPrep(true); } };
+  const result=a?h("div",{class:"pf-res",style:"margin-top:14px"},h("div",{class:"muted",style:"font-size:12px",text:`${{linkedin:"LinkedIn",infojobs:"InfoJobs",indeed:"Indeed"}[a.site]||L2("Otra web","Another site")} · ${fmtShort(new Date(a.at))}`}),h("p",{text:a.summary}),
+    h("ol",{style:"padding-left:20px;display:grid;gap:10px"},...a.changes.map(c=>h("li",{},h("b",{text:c.part}),h("div",{style:"white-space:pre-wrap",text:c.change}),c.why?h("div",{class:"muted",text:c.why}):null)))):null;
+  return h("div",{class:"card"},h("h2",{},L2("Tu perfil en las webs de empleo","Your profile on job sites")),
+    h("div",{text:L2("Claude compara tu perfil con los puestos a los que aplicas y te dice qué cambiar para que te encuentren. Radar no entra en tu cuenta: pegas tú el texto.","Claude compares your profile with the jobs you apply to and tells you what to change so recruiters find you. Radar does not sign in to your account: you paste the text.")}),
+    !state.feat?.claude?h("div",{style:"margin-top:14px"},connectCard()):[h("div",{class:"pr-form"},h("div",{class:"field"},h("label",{class:"label",for:"pf-site"},L2("Web","Site")),sel),h("div",{class:"field wide"},h("label",{class:"label",for:"pf-text"},L2("Tu perfil","Your profile")),ta),h("div",{class:"muted wide",style:"font-size:12px",text:how[F.site]})),
+      state.pfBusy?waiting(L2("Claude está leyendo tu perfil. Suele tardar menos de un minuto.","Claude is reading your profile. It usually takes less than a minute.")):h("div",{class:"row"},h("button",{class:"btn primary",onclick:go},a?L2("Revisar otra vez","Review again"):L2("Revisar mi perfil","Review my profile")))],
+    result);
+}
 function renderPrep(force){
   const now=document.activeElement; if(!force&&now&&$("#view-prep").contains(now)&&/^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName)) return; // someone is writing
   const P=state.practice||{topics:[],mocks:[]}, m=P.mocks.find(x=>x.id===state.mock), main=$("#pr-main"), old=toReview(21), past=[...P.mocks].reverse().filter(x=>x!==m);
   if(!state.loaded){ main.replaceChildren(h("div",{class:"empty",text:T("loading")})); return; }
-  main.replaceChildren(...[m?mockCard(m):mockForm(),
+  main.replaceChildren(...[m?mockCard(m):mockForm(), m?null:adviceCard(),
     !m&&old.length?h("div",{class:"card"},h("h2",{},L2("¿Qué tal fueron?","How did they go?"),h("span",{class:"count",text:String(old.length)})),h("div",{class:"pr-rows"},...old.map(e=>h("div",{class:"pr-row"},h("div",{},h("b",{text:evLabel(e)}),h("span",{class:"muted",text:fmtShort(new Date(e.start))})),h("button",{class:"btn small",onclick:()=>openReview(e)},L2("Repasar","Review")),h("button",{class:"btn small",onclick:()=>skipReview(e)},L2("Omitir","Skip")))))):null,
     !m&&past.length?h("div",{class:"card"},h("h2",{},L2("Simulacros anteriores","Earlier practice")),h("div",{class:"pr-rows"},...past.slice(0,12).map(x=>h("div",{class:"pr-row"},h("div",{},h("b",{text:[x.role,x.company].filter(Boolean).join(" · ")}),h("span",{class:"muted",text:`${fmtShort(new Date(x.at))} · ${MOCK_KIND()[x.kind]} · `+(x.end?`${x.end.score}/100`:L2(`pregunta ${x.turns.length} de ${x.total}`,`question ${x.turns.length} of ${x.total}`))})),
       h("button",{class:"btn small"+(x.end?"":" primary"),onclick:()=>{ state.mock=x.id; state.mkDraft=""; renderPrep(true); scrollTo({top:0}); }},x.end?L2("Ver","See"):L2("Seguir","Continue")),h("button",{class:"btn small",onclick:()=>write(()=>api("/api/practice/mock/"+encodeURIComponent(x.id),{method:"DELETE"}),T("deleted"))},L2("Borrar","Delete")))))):null].filter(Boolean));
