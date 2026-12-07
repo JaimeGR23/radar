@@ -21,6 +21,7 @@ import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords
 import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
+import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { COMPILED, ROOT, SELF } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 
@@ -246,7 +247,7 @@ function snapshot() {
     notes: readNotes(),
     settings: readJson<any>(SETTINGS, {}),
     search: currentProfile(),
-    topics: topics(), portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
+    topics: topics(), sites: readSites(), portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
     cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
@@ -630,8 +631,42 @@ export function boardsFailed(parsed: any): string | null {
   if (!failed) return null;
   return failed >= boards ? `all ${boards} boards failed` : `${failed} of ${boards} boards failed`;
 }
+/* ---------------- where to look: the job sites that carry this kind of job in this place ---------------- */
+const SITES = join(DATA_DIR, "sites.json"), GENERAL_PORTALS = ["linkedin", "eures"];
+export const readSites = () => readJson<SitesDoc | null>(SITES, null);
+let sitesTriedFor = ""; // once per kind of job and place each time Radar opens, even if Claude failed
+const sitesStale = () => { const P = currentProfile(); return !!P.jobs.length && readSites()?.for !== sitesFor(P.jobs, P.places, P.remote); };
+let auditing: Promise<SitesDoc | null> | null = null;
+/** Claude searches the web for the best job sites for what they look for, then the portals Radar searches by itself
+ *  follow its advice. Someone who came from ai-job-search keeps the portals they chose: they only get the advice. */
+export function auditSites(): Promise<SitesDoc | null> {
+  return auditing ??= (async () => {
+    const P = currentProfile(); if (!P.jobs.length || !claudeReady()) return null;
+    const lang = readJson<any>(SETTINGS, {}).language === "en" ? "English" : "Spanish";
+    const raw = await askObject("You choose the job sites where a person will find the most and best postings for the job they want. Answer only with the requested JSON.",
+      sitesPrompt(P.jobs, P.places, P.remote, lang, SCRAPE_PORTALS), ["WebSearch"]);
+    const { sites, portals } = parseSites(JSON.stringify(raw), SCRAPE_PORTALS);
+    const doc: SitesDoc = { for: sitesFor(P.jobs, P.places, P.remote), at: new Date().toISOString(), sites, portals };
+    writeJson(SITES, doc);
+    if (features().ownProfile) {
+      const cfg = readScrapeCfg();
+      // the general portals (every trade) are only ever switched on: on a test for a nursing assistant LinkedIn, advised against, still brought 3 good postings
+      for (const [k, on] of Object.entries(portals)) if (on || !GENERAL_PORTALS.includes(k)) cfg.sources[k] = { ...(cfg.sources[k] ?? {}), enabled: on, ...(on && (k === "freehire" || k === "tecnoempleo") && !cfg.sources[k]?.queries?.length ? { queries: P.jobs } : {}) };
+      writeJson(SCRAPE_CFG, cfg);
+    }
+    return doc;
+  })().finally(() => { auditing = null; });
+}
+
 export async function runScrape(rejudge = false): Promise<any> {
   if (scrape.running) { searchAgain ||= rejudge; return scrape; }
+  const P = currentProfile(), key = sitesFor(P.jobs, P.places, P.remote);
+  if (sitesStale() && claudeReady() && sitesTriedFor !== key) { // first a new kind of job: where to look for it
+    sitesTriedFor = key;
+    scrape = { running: true, phase: "sites", startedAt: new Date().toISOString(), total: 0, done: 0, raw: 0, bad: 0, current: "", errors: [] };
+    auditSites().catch(e => console.error("Sites:", e?.message)).finally(() => { scrape = { running: false }; runScrape(rejudge).catch(e => { scrape = { running: false, failed: String(e?.message ?? e) }; }); });
+    return scrape;
+  }
   const cfg = readScrapeCfg(); const days = scrapeWindowDays(cfg); const tasks = scrapeTasks(cfg, days);
   if (!tasks.length) throw new HttpError(400, "Nothing to search yet: set what you are looking for in “What I search for”.");
   scrape = { running: true, startedAt: new Date().toISOString(), days, total: tasks.length, done: 0, raw: 0, bad: 0, current: "", errors: [] as string[] };
@@ -900,7 +935,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
       const live = items.filter(j => !j.closed);
-      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // the employer's own link instead of freehire's page
+      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed && e.status === j.status) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // a posting they applied to meanwhile keeps that // the employer's own link instead of freehire's page
       triage.phase = "judging";
       // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
       const batches: any[][] = []; for (let i = 0; i < live.length; i += 10) batches.push(live.slice(i, i + 10));
@@ -1627,6 +1662,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/apps/delete") { deleteApp(String(body.key)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/apps/bulk") { const keys: string[] = Array.isArray(body.keys) ? body.keys.map(String).slice(0, 500) : []; for (const k of keys) updateApp(k, body.patch ?? {}); return json({ ok: true, count: keys.length }); }
         if (m === "POST" && p === "/api/scrape/run") return json(await runScrape(!!body.rejudge));
+        if (m === "POST" && p === "/api/sites") { sitesTriedFor = ""; return json(await auditSites()); }
         if (m === "POST" && p === "/api/triage") return json(await runTriage(body.scope === "pending" || body.scope === "all" ? body.scope : Array.isArray(body.keys) ? "keys" : "fresh", Array.isArray(body.keys) ? body.keys.map(String).slice(0, 80) : []));
         if (m === "POST" && p === "/api/scrape/config") { saveScrapeCfg(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/update") { updateJob(body); return json({ ok: true }); }

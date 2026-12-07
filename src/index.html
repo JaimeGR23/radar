@@ -1080,7 +1080,7 @@ async function load(){
     for(const a of state.apps.values()) if((a.followDue=followDue(a,[...evs.values()]))&&![...evs.values()].some(e=>e.appKey===a.key&&e.kind==="followup"&&e.status!=="done"))
       evs.set("fu:"+a.key,{id:"fu:"+a.key,appKey:a.key,kind:"followup",status:"scheduled",date:a.followUp,title:`${a.company} · ${T("k_followup").toLowerCase()}`,virtual:true});
     state.events=evs; state.notes=d.notes||[]; state.mail=d.mail||{items:[],progress:{}};
-    state.settings=d.settings||{}; state.practice=d.practice||{topics:[],reviews:{},mocks:[]}; state.reminders=d.reminders||{on:false,leads:[]}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.cvEmail=d.cvEmail; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
+    state.settings=d.settings||{}; state.practice=d.practice||{topics:[],reviews:{},mocks:[]}; state.reminders=d.reminders||{on:false,leads:[]}; state.search=d.search||{}; state.topics=d.topics||[]; state.portals=d.portals||{}; state.sites=d.sites||null; for(const k of ["docs","salaries","alerts","app"]) state[k]=d[k]||{}; state.photo=d.photo; state.cvEmail=d.cvEmail; state.untidy=d.untidy; state.oldFiles=d.oldFiles||0; document.body.classList.toggle("own",!!state.feat.ownProfile);
     state.avail={...DEFAULT_AVAIL,...(state.settings.availability||{})};
     const newTz=state.settings.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"; if(newTz!==TZ){ TZ=newTz; state.finder=null; }
     const wantLang=lsGet("radar.lang",null)||state.settings.language||((navigator.language||"en").toLowerCase().startsWith("es")?"es":"en");
@@ -1594,7 +1594,8 @@ function renderScrapeCard(){
   $("#sc-sub").textContent=cfg.lastRunAt?T("scSub",relTime(new Date(cfg.lastRunAt)),sc.windowDays,sc.tasks):T("scNever");
   btn.disabled=!!st.running; btn.textContent=st.running?T("scRunning"):sc.tasks?T("scGo"):L2("Decir qué trabajo busco","Say what job I want"); btn.onclick=sc.tasks||st.running?startScrape:()=>state.feat.setup?setView("profile"):openProfile();
   const tr=sc.triage||{};
-  if(st.running){ prog.hidden=false; $("#sc-bar").style.width=(st.total?100*st.done/st.total:0)+"%"; $("#sc-msg").textContent=`${T("scProg",st.done,st.total,st.raw)} · ${st.current||""}`; }
+  if(st.running&&st.phase==="sites"){ prog.hidden=false; $("#sc-bar").style.width="3%"; $("#sc-msg").textContent=L2("Antes de buscar, Claude está mirando qué webs de empleo tienen más ofertas de este trabajo en tu zona…","Before searching, Claude is finding out which job sites carry the most postings for this job where you live…"); }
+  else if(st.running){ prog.hidden=false; $("#sc-bar").style.width=(st.total?100*st.done/st.total:0)+"%"; $("#sc-msg").textContent=`${T("scProg",st.done,st.total,st.raw)} · ${st.current||""}`; }
   else if(tr.running){ prog.hidden=false; btn.disabled=true; btn.textContent=T("scRunning"); const tot=Math.max(1,tr.total); const frac=tr.phase==="reading"?0.5*tr.read/tot:0.5+0.5*tr.judged/tot; $("#sc-bar").style.width=(100*frac)+"%"; $("#sc-msg").textContent=tr.phase==="reading"?T("trReading",tr.read,tr.total):T("trJudging",tr.judged,tr.total); }
   else if(tr.phase==="done"&&tr.finishedAt&&(!st.finishedAt||tr.finishedAt>=st.finishedAt)){ prog.hidden=false; $("#sc-bar").style.width="100%"; $("#sc-msg").textContent=T("trDone",tr.interesting||0,tr.maybe||0,tr.skipped||0,tr.cost||0).replace(state.feat?.ownProfile?/ · \$[\d.]+/:/$^/,""); }
   else if(st.failed){ prog.hidden=false; $("#sc-bar").style.width="0"; $("#sc-msg").textContent=say(st.failed); }
@@ -1692,7 +1693,10 @@ function privacyCard(){
 function siteLinks(){
   const P=state.search||{}, q=P.jobs?.[0]; if(!q) return null; const e=encodeURIComponent, place=(P.places?.[0]||"").split(",")[0], spain=/espa|spain/i.test((P.places||[]).join(" "));
   const sites=[["Google",`https://www.google.com/search?udm=8&q=${e(`${L2("empleo","jobs")} ${q} ${place}`)}`],["Indeed",`https://${spain?"es":"www"}.indeed.com/jobs?q=${e(q)}&l=${e(place)}`],...(spain?[["InfoJobs",`https://www.infojobs.net/jobsearch/search-results/list.xhtml?keyword=${e(q)}`]]:[])];
-  return h("div",{class:"pf-sites"},h("span",{class:"muted",text:L2("Mira también en:","Look here too:")}),...sites.map(([n,u])=>h("a",{class:"btn small",href:u},n)));
+  const S=state.sites, mine=S?.sites?.length?S.sites.filter(x=>!x.auto):null;
+  const again=state.feat.claude?h("button",{class:"lnk",style:"font-size:12px",title:L2("Claude vuelve a buscar en internet qué webs tienen más ofertas de lo que buscas","Claude looks up again which sites carry the most postings for what you want"),onclick:async e=>{ e.target.disabled=true; e.target.textContent=L2("Mirando…","Looking…"); try{ await api("/api/sites",{method:"POST"}); await load(); }catch(err){ toast(say(err.message)); } renderProfile(); }},L2("Elegir webs otra vez","Choose sites again")):null;
+  if(mine) return h("div",{class:"pf-sites"},h("span",{class:"muted",text:L2("Webs que Claude recomienda para esto (ábrelas tú):","Sites Claude recommends for this (open them yourself):")}),...(mine.length?mine:[]).map(x=>h("a",{class:"btn small",href:x.url,title:x.why},x.name)),again);
+  return h("div",{class:"pf-sites"},h("span",{class:"muted",text:L2("Mira también en:","Look here too:")}),...sites.map(([n,u])=>h("a",{class:"btn small",href:u},n)),again);
 }
 function startCard(){
   const ready=state.feat.claude, opt=(icon,t,sub,fn)=>h("button",{class:"pf-opt",disabled:!ready,onclick:fn},ic(icon),h("b",{text:t}),h("span",{class:"muted",text:sub}));
@@ -1762,7 +1766,7 @@ function renderProfile(){
     h("div",{class:"pf-cols"},h("div",{},
       h("section",{class:"pf-sec pf-want"},h("div",{class:"pf-sh"},h("h2",{text:L2("Trabajo que busco","The job I want")}),pen(L2("Trabajo que busco","The job I want"),state.feat.ownProfile?openProfile:openScrapeCfg)),
         chips(jobs.slice(0,10)),jobs.length>10?h("details",{},h("summary",{text:L2(`Ver ${jobs.length-10} más`,`See ${jobs.length-10} more`)}),chips(jobs.slice(10))):null,
-        h("div",{class:"pf-bits"},bit("pin",[...(P.places||[]).slice(0,5),...((P.places||[]).length>5?[L2(`${P.places.length-5} lugares más`,`${P.places.length-5} more places`)]:[]),...(P.remote?[L2("en remoto","remote")]:[])].join(" · "))),h("div",{class:"muted pf-small",text:L2("Busco en ","I search ")+on.join(", ")}),siteLinks()),
+        h("div",{class:"pf-bits"},bit("pin",[...(P.places||[]).slice(0,5),...((P.places||[]).length>5?[L2(`${P.places.length-5} lugares más`,`${P.places.length-5} more places`)]:[]),...(P.remote?[L2("en remoto","remote")]:[])].join(" · "))),on.length&&jobs.length?h("div",{class:"muted pf-small",text:L2("Radar busca solo en ","Radar searches by itself on ")+on.join(", ")}):h("div",{class:"muted pf-small",text:L2("Cuando le digas a Claude qué trabajo buscas, aparece aquí.","Once you tell Claude what job you want, it shows here.")}),siteLinks()),
       has("experience")?sec("experience",L2("Experiencia","Experience"),line("experience")):null,has("education")?sec("education",L2("Formación","Education"),line("education")):null,
       has("enjoy")||has("limits")?h("div",{class:"pf-two"},has("enjoy")?sec("enjoy",U.enjoy[0],list("enjoy")):null,has("limits")?sec("limits",U.limits[0],list("limits")):null):null,
       has("about")?sec("about",L2("Algo más","Anything else"),list("about")):null),
