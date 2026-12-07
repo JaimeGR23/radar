@@ -1,6 +1,6 @@
 
 /* ---- personalization: how Radar looks, kept in this window (localStorage), applied by paintLook in page.html ---- */
-const LOOK_KEYS=["radar.palette","radar.accent","radar.theme","radar.look","radar.size","radar.radius","radar.motion","radar.mascot","radar.mascotColor","radar.mascotName","radar.mascotHat","radar.mascotExtra","radar.mascotSize","radar.mascotX"];
+const LOOK_KEYS=["radar.palette","radar.accent","radar.theme","radar.look","radar.size","radar.radius","radar.motion","radar.mascot","radar.mascotColor","radar.mascotName","radar.mascotHat","radar.mascotExtra","radar.mascotSize","radar.mascotX","radar.fx","radar.dither","radar.led"];
 const PALETTES=()=>[["github",L2("Radar","Radar"),["#0969da","#1f883d"]],["ocean",L2("Océano","Ocean"),["#0e7490","#0f766e"]],["forest",L2("Bosque","Forest"),["#3b7d23","#2b6a1a"]],
   ["sunset",L2("Atardecer","Sunset"),["#c2410c","#d9480f"]],["lavender",L2("Lavanda","Lavender"),["#6741d9","#7048e8"]],["rose",L2("Rosa","Rose"),["#c2255c","#d6336c"]],["graphite",L2("Grafito","Graphite"),["#495057","#343a40"]]];
 const ACCENTS=["#0969da","#0e7490","#2f9e44","#e8590c","#e03131","#d6336c","#7048e8","#f59f00","#495057"];
@@ -27,6 +27,12 @@ function openLook(){
         acc?h("button",{class:"lnk",onclick:()=>{ setLook("radar.accent",""); paint(); }},L2("Usar el del tema","Use the theme's")):null),
         h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("Cambia los botones principales y los enlaces.","Changes the main buttons and the links.")})),
       sec(L2("Modo noche","Night mode"),chips("radar.theme","auto",[["auto",L2("Como el ordenador","Like the computer")],["light",L2("Claro","Light")],["dark",L2("Oscuro","Dark")],["black",L2("Negro total","Pitch black")]])),
+      sec(L2("Efecto de fondo","Background effect"),
+        h("div",{class:"lk-pals",role:"group"},...FX().map(([k,n])=>h("button",{class:"lk-pal","aria-pressed":String(lsGet("radar.fx","none")===k),onclick:()=>{ setLook("radar.fx",k); paint(); }},fx.thumb(k,lsGet("radar.dither","duo")),h("b",{text:n})))),
+        lsGet("radar.fx","none")==="dither"?h("div",{style:"margin-top:10px"},chips("radar.dither","duo",DITHERS())):null,
+        h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("Se ve detrás de las tarjetas; el texto sigue limpio. Las estrellas titilan solo de noche.","Shows behind the cards; text stays clean. Stars twinkle only at night.")})),
+      sec(L2("Números","Numbers"),chips("radar.led","off",[["off",L2("Normales","Normal")],["on",L2("Pantalla LED","LED screen")]]),
+        h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("Las cifras del resumen y la próxima cita, como un panel de luces. De día se ven como una matriz de puntos.","Overview figures and the next appointment, like a light panel. In light mode they look like a dot matrix.")})),
       sec(L2("Estilo","Style"),chips("radar.look","classic",[["classic",L2("Clásico","Classic")],["glass",L2("Cristal","Glass")]])),
       sec(L2("Tamaño del texto","Text size"),chips("radar.size","normal",[["small",L2("Pequeño","Small")],["normal",L2("Normal","Normal")],["large",L2("Grande","Large")],["xl",L2("Muy grande","Very large")]])),
       sec(L2("Esquinas","Corners"),chips("radar.radius","normal",[["sharp",L2("Rectas","Square")],["normal",L2("Normales","Normal")],["round",L2("Redondeadas","Rounded")]])),
