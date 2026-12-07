@@ -1,7 +1,7 @@
 
 /* ---- personalization: how Radar looks, kept in this window (localStorage), applied by paintLook in page.html ---- */
 const TONES=["#ef6a4c","#f2c14e","#4cc38a","#cdeedd","#3fa7d6","#2f5bff","#1d2a6e","#7b5cff","#e5487f","#3d2519","#111111","#f4f4f4"];
-const LOOK_KEYS=["radar.palette","radar.accent","radar.theme","radar.look","radar.size","radar.radius","radar.motion","radar.mascot","radar.mascotColor","radar.mascotName","radar.mascotHat","radar.mascotExtra","radar.mascotSize","radar.mascotX","radar.fx","radar.dither","radar.led"];
+const LOOK_KEYS=["radar.palette","radar.accent","radar.theme","radar.look","radar.size","radar.radius","radar.motion","radar.mascot","radar.mascotColor","radar.mascotName","radar.mascotHat","radar.mascotExtra","radar.mascotSize","radar.mascotX","radar.fx","radar.dither","radar.led","radar.font"];
 const PALETTES=()=>[["github",L2("Radar","Radar"),["#0969da","#1f883d"]],["ocean",L2("Océano","Ocean"),["#0e7490","#0f766e"]],["forest",L2("Bosque","Forest"),["#3b7d23","#2b6a1a"]],
   ["sunset",L2("Atardecer","Sunset"),["#c2410c","#d9480f"]],["lavender",L2("Lavanda","Lavender"),["#6741d9","#7048e8"]],["rose",L2("Rosa","Rose"),["#c2255c","#d6336c"]],["graphite",L2("Grafito","Graphite"),["#495057","#343a40"]]];
 const ACCENTS=["#0969da","#0e7490","#2f9e44","#e8590c","#e03131","#d6336c","#7048e8","#f59f00","#495057"];
@@ -34,6 +34,7 @@ function openLook(){
         acc?h("button",{class:"lnk",onclick:()=>{ setLook("radar.accent",""); paint(); }},L2("Usar el del tema","Use the theme's")):null),
         h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("Cambia los botones principales y los enlaces.","Changes the main buttons and the links.")})),
       sec(L2("Modo noche","Night mode"),chips("radar.theme","auto",[["auto",L2("Como el ordenador","Like the computer")],["light",L2("Claro","Light")],["dark",L2("Oscuro","Dark")],["black",L2("Negro total","Pitch black")]]))]),
+      sec(L2("Letra","Font"),chips("radar.font","style",[["style",L2("La del estilo","The style's")],["sans",L2("Normal","Plain")],["serif",L2("Con serifa","Serif")],["mono",L2("Máquina de escribir","Typewriter")],["cond",L2("Estrecha","Narrow")],["round",L2("Redondeada","Rounded")]])),
       sec(L2("Tamaño del texto","Text size"),chips("radar.size","normal",[["small",L2("Pequeño","Small")],["normal",L2("Normal","Normal")],["large",L2("Grande","Large")],["xl",L2("Muy grande","Very large")]])),
       sec(L2("Esquinas","Corners"),chips("radar.radius","normal",[["sharp",L2("Rectas","Square")],["normal",L2("Normales","Normal")],["round",L2("Redondeadas","Rounded")]])),
       sec(L2("Movimiento","Motion"),chips("radar.motion","full",[["full",L2("Con animaciones","With animations")],["reduced",L2("Sin animaciones","No animations")]])),
