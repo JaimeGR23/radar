@@ -29,7 +29,7 @@ test("Spanish-contract companies: only postings open to Spain", () => {
   expect(openToSpain("Remote US")).toBe(false);
   expect(openToSpain("Amsterdam")).toBe(false);
   expect(COMPANIES_ES.companies.length).toBeGreaterThan(20);
-  for (const c of COMPANIES_ES.companies) expect(["greenhouse", "lever", "lever-eu", "ashby", "smartrecruiters", "teamtailor", "recruitee", "personio", "breezy"]).toContain(c.ats);
+  for (const c of COMPANIES_ES.companies) expect(["greenhouse", "lever", "lever-eu", "ashby", "smartrecruiters", "teamtailor", "recruitee", "personio", "breezy", "workable"]).toContain(c.ats);
 });
 
 test("a search set for the European Union counts Europe-wide remote jobs", () => {

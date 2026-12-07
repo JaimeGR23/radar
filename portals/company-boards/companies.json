@@ -1,5 +1,5 @@
 {
-  "_comment": "Target employers whose own career boards are queried directly through their ATS's public job-board API. Each entry was verified live on 2026-10-21 (slug answered and the sampled postings belonged to this company). Add a company: find its ATS host on its careers page, then add {name, sector, ats, slug} (Workday also needs host and site). Supported ats values: greenhouse, lever, lever-eu, ashby, smartrecruiters, teamtailor, recruitee, personio, breezy, workday.",
+  "_comment": "Target employers whose own career boards are queried directly through their ATS's public job-board API. Each entry was verified live on 2026-10-21 (slug answered and the sampled postings belonged to this company). Add a company: find its ATS host on its careers page, then add {name, sector, ats, slug} (Workday also needs host and site). Supported ats values: greenhouse, lever, lever-eu, ashby, smartrecruiters, teamtailor, recruitee, personio, breezy, workable, workday.",
   "companies": [
     { "name": "Epic Games", "sector": "games", "ats": "greenhouse", "slug": "epicgames" },
     { "name": "Housemarque", "sector": "games", "ats": "greenhouse", "slug": "housemarque" },

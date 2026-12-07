@@ -9,13 +9,13 @@
 // --from is where the person lives: postings an employer can only fill in another
 // country ("USA only", "Canada") are left out; "Worldwide", "Europe", "EMEA" stay.
 
-import { listPostings, type Company } from "../../company-boards/src/boards.js"
+import { listPostings, postingDescription, type Company } from "../../company-boards/src/boards.js"
 import { writeError } from "../../company-boards/src/helpers.js"
 import { canApply, eligibleTerms, fold, openToSpain, titleMatches } from "./filter.js"
 import COMPANIES_ES from "../companies-es.json"
 import { FEEDS, type RemotePosting } from "./feeds.js"
 
-async function spanishContracts(queries: string[]): Promise<{ rows: RemotePosting[]; failed: number; boards: number }> {
+async function spanishContracts(queries: string[], cutoff: string | null): Promise<{ rows: RemotePosting[]; failed: number; boards: number }> {
   const list = COMPANIES_ES.companies as Company[]
   let failed = 0
   const rows: RemotePosting[] = []
@@ -24,7 +24,10 @@ async function spanishContracts(queries: string[]): Promise<{ rows: RemotePostin
     for (let c = q.shift(); c; c = q.shift()) {
       try {
         for (const p of await listPostings(c, [])) {
-          if (titleMatches(p.title, queries) && openToSpain(p.location)) rows.push({ id: p.id, title: p.title, company: p.company, location: p.location, date: p.date, url: p.url, description: null, via: "remote-es (contrato español)" })
+          if (!titleMatches(p.title, queries) || !openToSpain(p.location) || (cutoff && p.date && p.date < cutoff)) continue
+          // some boards (Workable) draw the posting with a script: its text comes from the board's API instead
+          const description = await postingDescription(c, p.id.split("|").slice(2).join("|")).catch(() => null)
+          rows.push({ id: p.id, title: p.title, company: p.company, location: p.location, date: p.date, url: p.url, description: description ? description.slice(0, 8000) : null, via: "remote-es (contrato español)" })
         }
       } catch { failed++ }
     }
@@ -53,7 +56,7 @@ async function main(argv: string[]): Promise<number> {
     failed++; process.stderr.write(JSON.stringify({ warning: `${name} failed`, error: String(e?.message ?? e) }) + "\n"); return [] as RemotePosting[]
   })))
   let rows = lists.flat().filter((p) => titleMatches(p.title, queries) && canApply(p.location, terms))
-  if (terms.includes("spain")) { const es = await spanishContracts(queries); rows.push(...es.rows); failed += es.failed; boards += es.boards }
+  if (terms.includes("spain")) { const es = await spanishContracts(queries, cutoff); rows.push(...es.rows); failed += es.failed; boards += es.boards }
   rows = rows.filter((p) => !cutoff || !p.date || p.date >= cutoff)
   // the same job posted on two boards: keep the first
   const seen = new Set<string>()

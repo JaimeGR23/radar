@@ -38,6 +38,12 @@
    "slug": "blacklane"
   },
   {
+   "name": "Booksy",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "booksy-1"
+  },
+  {
    "name": "Brainly",
    "sector": "remote-es",
    "ats": "ashby",
@@ -54,6 +60,12 @@
    "sector": "remote-es",
    "ats": "greenhouse",
    "slug": "chartboost"
+  },
+  {
+   "name": "Clarity AI",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "clarity-ai"
   },
   {
    "name": "Clovr Labs",
@@ -92,16 +104,46 @@
    "slug": "edpuzzle"
   },
   {
+   "name": "Exoticca",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "exoticca"
+  },
+  {
+   "name": "GiG",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "gig-6"
+  },
+  {
    "name": "HolidayPirates",
    "sector": "remote-es",
    "ats": "personio",
    "slug": "holidaypirates"
   },
   {
+   "name": "Idoven",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "idoven"
+  },
+  {
+   "name": "Kahoot!",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "kahoot"
+  },
+  {
    "name": "Kodify",
    "sector": "remote-es",
    "ats": "recruitee",
    "slug": "kodify"
+  },
+  {
+   "name": "LanguageWire",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "languagewire"
   },
   {
    "name": "Maze",
@@ -126,6 +168,12 @@
    "sector": "remote-es",
    "ats": "breezy",
    "slug": "mood"
+  },
+  {
+   "name": "Oliva",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "oliva1"
   },
   {
    "name": "Product Hackers",
@@ -168,6 +216,12 @@
    "sector": "remote-es",
    "ats": "greenhouse",
    "slug": "theknotworldwide"
+  },
+  {
+   "name": "Treatwell",
+   "sector": "remote-es",
+   "ats": "workable",
+   "slug": "treatwell"
   },
   {
    "name": "Twilio",
