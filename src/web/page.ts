@@ -10,9 +10,10 @@ import MAIL from "./05-mail-postings-notes.js" with { type: "text" };
 import PRACTICE from "./06-practice.js" with { type: "text" };
 import CHAT from "./07-chat.js" with { type: "text" };
 import WIRING from "./08-wiring.js" with { type: "text" };
+import LOOK from "./09-look.js" with { type: "text" };
 
 const s = (x: unknown) => x as unknown as string;
 /** The script of the window: one script, in this order (later parts use what earlier ones define). */
-export const SCRIPT = [I18N, CORE, VIEWS, PROFILE, MAIL, PRACTICE, CHAT, WIRING].map(s).join("");
+export const SCRIPT = [I18N, CORE, VIEWS, PROFILE, MAIL, PRACTICE, CHAT, LOOK, WIRING].map(s).join("");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
 export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);

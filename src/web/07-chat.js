@@ -131,10 +131,11 @@ function quickAnswers(a){
   el.append(h("button",{type:"button",class:"skip",onclick:()=>askClaude(L2("Saltar esta pregunta","Skip this question"))},L2("Saltar","Skip")));
   return el;
 }
+const hello={m:null}; // the big mascot of an empty chat, kept between renders
 function renderChat(){
   let quick=null; const box=$("#ch-msgs"); box.replaceChildren();
   if(state.loaded!==undefined&&state.feat&&!state.feat.claude) box.append(connectCard());
-  else if(!chat.turns.length) box.append(h("div",{class:"msg bot"},h("p",{text:T("chatHello")})));
+  else if(!chat.turns.length) box.append(h("div",{class:"m-hello"},hello.m||(hello.m=mascot()),h("span",{class:"m-name",text:mascotName()})),h("div",{class:"msg bot"},h("p",{text:T("chatHello")})));
   const wb=$("#workbar"); if(wb){ wb.hidden=chat.mode!=="work"; $("#workbar-text").textContent=T("workBar"); $("#work-exit").textContent=T("workExit"); $("#work-exit").disabled=chat.busy; }
   chat.turns.forEach((t,ti)=>{
     if(t.role==="note"){ box.append(h("div",{class:"msg note",text:t.content})); return; }
@@ -159,7 +160,7 @@ async function askClaude(text){
   text=String(text||"").trim(); if(!text) return; if(chat.busy) return toast(L2("Claude está respondiendo, espera un momento","Claude is answering, one moment"));
   if(innerWidth<=1100&&state.view!=="chat") setView("chat");
   chat.turns.push({role:"user",content:text}); saveChat();
-  chat.busy=true; chat.ctl=new AbortController();
+  chat.busy=true; chat.ctl=new AbortController(); setMood("think");
   const live=h("div",{style:"display:flex;flex-direction:column;gap:6px;align-self:stretch"}),bubble=h("div",{class:"msg bot"},h("span",{class:"thinking"},h("i"),h("i"),h("i"))); live.append(bubble); chat.live=live;
   $("#ch-send").hidden=true; $("#ch-stop").hidden=false; renderChat();
   let acc="",final=null,cost=null,err=null;
@@ -172,14 +173,15 @@ async function askClaude(text){
       let i; while((i=buf.indexOf("\n\n"))>=0){ const chunk=buf.slice(0,i); buf=buf.slice(i+2); if(!chunk.startsWith("data: ")) continue; let ev; try{ ev=JSON.parse(chunk.slice(6)); }catch{ continue; }
         // AG-UI events (see tools/radar/server.ts)
         if(ev.type==="TEXT_MESSAGE_START"){ if(acc&&!acc.endsWith("\n")) acc+="\n\n"; }
-        else if(ev.type==="TEXT_MESSAGE_CONTENT"){ acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
-        else if(ev.type==="TOOL_CALL_START"){ const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
+        else if(ev.type==="TEXT_MESSAGE_CONTENT"){ if(mascotMood!=="talk") setMood("talk"); acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
+        else if(ev.type==="TOOL_CALL_START"){ setMood("think"); const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
         else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; claudeUse(); if(ev.threadId) chat.sessionId=ev.threadId; }
         else if(ev.type==="RUN_ERROR") err=ev.message; }
     }
   }catch(e){ err=e.name==="AbortError"?"stopped":e.message; }
   finally{
     chat.busy=false; chat.live=null; $("#ch-send").hidden=false; $("#ch-stop").hidden=true;
+    if(err&&err!=="stopped"&&!final) setMood("sad",2600); else if(err==="stopped") setMood("idle"); else setMood("happy",1500);
     if(chat.mode==="work") setTimeout(()=>checkMail(true),2000);
     if(/No conversation found/i.test(err||"")&&chat.sessionId){ chat.sessionId=null; chat.turns.pop(); return askClaude(text); } // old conversations expire: start a new one with the same message
     if(err==="stopped") chat.turns.push({role:"assistant",content:(acc?acc+"\n\n":"")+T("stopped")});

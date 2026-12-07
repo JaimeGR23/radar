@@ -6,7 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
 <link rel="icon" href="/icon.ico?dark" sizes="16x16 32x32 48x48 256x256">
-<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const e=document.documentElement.dataset, t=get("radar.theme","auto"); e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t; }; paintLook(); q.addEventListener("change",paintLook); })();</script>
+<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const r=document.documentElement, e=r.dataset, t=get("radar.theme","auto"), a=get("radar.accent",""), mc={green:"#3fb950",blue:"#4c8dff",pink:"#f783ac",orange:"#ff922b",purple:"#9775fa",yellow:"#fcc419",mint:"#38d9a9",gray:"#adb5bd"}[get("radar.mascotColor","auto")];
+  e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t==="black"?"dark":t; e.oled=t==="black"?"1":""; e.palette=get("radar.palette","github"); e.radius=get("radar.radius","normal"); e.motion=get("radar.motion","full"); e.mascot=get("radar.mascot","on");
+  r.style.zoom=String({small:.92,large:1.1,xl:1.22}[get("radar.size","normal")]||1);
+  if(/^#[0-9a-f]{6}$/i.test(a)){ const n=parseInt(a.slice(1),16), lum=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255; e.accent="custom"; r.style.setProperty("--accent",a); r.style.setProperty("--btn-primary",a); r.style.setProperty("--btn-primary-fg",lum>.62?"#1f2328":"#ffffff"); r.style.setProperty("--accent-fg",lum>.62?"#1f2328":"#ffffff"); }
+  else { e.accent=""; for(const k of ["--accent","--btn-primary","--btn-primary-fg","--accent-fg"]) r.style.removeProperty(k); }
+  r.style.setProperty("--mascot",mc||"var(--btn-primary)"); }; paintLook(); q.addEventListener("change",paintLook); })();</script>
 <style>
 <!--@style-->
 </style>
@@ -20,6 +25,7 @@
     </div>
     <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text"></span><button class="ver" id="ver"></button>
       <button class="icon-btn" id="notify" aria-pressed="false" title="Reminders"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z"/></svg></button>
+      <button class="icon-btn" id="look-btn"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 0 0 0 14c1.1 0 1.75-.6 1.75-1.5 0-.42-.16-.75-.36-1.06-.17-.27-.33-.52-.33-.84 0-.6.48-1.1 1.1-1.1h1.34A3.5 3.5 0 0 0 15 7C15 3.7 11.9 1 8 1Zm0 1.5c3.13 0 5.5 2.1 5.5 4.5 0 1.1-.9 2-2 2h-1.34A2.6 2.6 0 0 0 7.56 11.6c0 .76.35 1.3.56 1.62l.05.08C8.1 13.45 8 13.5 8 13.5a5.5 5.5 0 0 1 0-11ZM5 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm3-1.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm3 1.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM4.5 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg></button>
       <button class="icon-btn" id="help">?</button>
       <button class="icon-btn" id="lang" title="Language" aria-label="Language"></button></div>
   </div>
@@ -200,7 +206,7 @@
   <aside class="chatpanel" id="chatpanel" aria-label="Claude">
     <div class="ch-resize" id="ch-resize" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0"></div>
     <div class="ch-h">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l1.9 5.2 5.6.2-4.4 3.4 1.6 5.4L10 12.5l-4.7 3.2 1.6-5.4L2.5 6.9l5.6-.2z" fill="var(--amber)"/></svg>
+      <svg class="ch-star" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l1.9 5.2 5.6.2-4.4 3.4 1.6 5.4L10 12.5l-4.7 3.2 1.6-5.4L2.5 6.9l5.6-.2z" fill="var(--amber)"/></svg>
       <h2 data-i18n="askClaude"></h2>
       <button class="btn small" id="ch-new" data-i18n="newChat"></button>
     </div>
