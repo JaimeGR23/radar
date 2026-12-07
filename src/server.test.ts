@@ -133,8 +133,11 @@ describe("profile", () => {
 });
 
 test("the window's script has no syntax errors", async () => {
-  const html = await Bun.file(import.meta.dir + "/index.html").text();
-  expect(() => new Function(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>")))).not.toThrow();
+  const { INDEX_HTML: html, SCRIPT } = await import("./web/page");
+  expect(html).not.toContain("<!--@");
+  expect(html.slice(html.indexOf("<script>") + 9, html.lastIndexOf("</script>"))).toBe(SCRIPT);
+  expect(html).toContain("</style>\n</head>");
+  expect(() => new Function(SCRIPT)).not.toThrow();
 });
 
 describe("documents, alerts and updates", () => {

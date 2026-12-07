@@ -1,0 +1,274 @@
+/* ---- email: what matters first, the rest in the history ---- */
+const ml={q:"",f:"all",max:30,sel:null,talk:null,err:"",replies:new Map(),asked:false,timer:null,busy:false};
+const MK=()=>({received:[L2("Recibida","Received"),"--s-applied"],rejected:[L2("Rechazo","Rejection"),"--s-rejected"],interview:[L2("Entrevista","Interview"),"--s-interview"],test:[L2("Prueba","Test"),"--s-interview"],offer:[L2("Oferta","Offer"),"--s-offer"],info:[L2("Mensaje","Message"),"--faint"]});
+const kindTag=k=>{ const [t,c]=MK()[k]||MK().info; return h("span",{class:"ml-kind"},h("i",{style:`background:var(${c})`}),t); };
+const sender=s=>(s||"").replace(/<.*/,"").replace(/"/g,"").trim()||(s||"").replace(/[<>]/g,"");
+const norm=s=>String(s||"").normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const waits=i=>i.reply&&!i.done;
+function mailGroups(){
+  const by=new Map(), brief=state.mail?.briefing?.lines; for(const i of state.mail?.items||[]){ const k=i.appKey||`${i.box} ${i.thread}`; by.set(k,[...(by.get(k)||[]),i]); }
+  return [...by.values()].map(items=>{ items.sort((a,b)=>b.at.localeCompare(a.at)); const last=items[0], app=state.apps.get(last.appKey), known=items.find(i=>i.company), wait=items.find(waits), line=brief?.find(l=>items.some(i=>i.id===l.id));
+    const fresh=items.some(i=>!i.seen&&Date.now()-new Date(i.at)<14*864e5);
+    return {items,last,app,name:app?.company||known?.company||sender(last.from)||L2("Correo","Email"),role:app?.role||known?.role||"",wait,fresh,say:line?.say||(wait||last).say||(wait||last).subject||"",top:!!wait||fresh&&(brief?!!line:["interview","test","offer","rejected"].includes(last.kind)),n:line?brief.indexOf(line):99}; }).sort((a,b)=>b.last.at.localeCompare(a.last.at));
+}
+const topMail=()=>mailGroups().filter(g=>g.top).sort((a,b)=>!!b.wait-!!a.wait||a.n-b.n);
+const mailDate=at=>{ const d=new Date(at); return ymd(d)===todayYmd()?hm(d):fmtShort(d); };
+const setMail=(ids,p)=>write(()=>api("/api/mail/mark",posts({ids,...p})));
+/** Nothing is deleted: it goes to the history, and comes back if they write again. */
+async function dropMail(gs){ const all=gs.flatMap(g=>g.items), ids=f=>all.filter(f).map(i=>i.id), unseen=ids(i=>!i.seen), open=ids(i=>!i.done), own=ids(i=>waits(i)&&i.own), said=ids(i=>i.own===false);
+  if(await setMail(ids(()=>true),{done:true,seen:true,own:false})) toast(L2("Hecho. Sigue en el historial.","Done. It is still in the history."),async()=>{ await setMail(ids(()=>true),{own:null}); if(said.length) await setMail(said,{own:false}); await setMail(open,{done:false}); if(own.length) await setMail(own,{own:true}); if(unseen.length) await setMail(unseen,{seen:false}); }); }
+/** Claude can be wrong about what is pending: the person has the last word. */
+function pendingPick(g){ const b=(on,t,tip,go)=>h("button",{class:"chipf","aria-pressed":String(on),title:tip,onclick:async()=>{ if(!on&&await go()) renderTalk(); }},t);
+  return h("div",{class:"chips",role:"group","aria-label":L2("¿Queda algo por hacer?","Is there anything left to do?"),style:"margin:10px 0 0"},
+    b(!!g.wait,L2("Te toca a ti","Your turn"),L2("Tienes que responder o hacer algo. Sale en Lo importante.","You have to answer or do something. It shows in What matters."),()=>setMail([g.last.id],{reply:true,done:false,own:true})),
+    b(!g.wait,L2("Nada pendiente","Nothing pending"),L2("Ya está hecho o no hace falta. Si te escriben otra vez, Radar te avisa.","It is done or not needed. If they write again, Radar tells you."),()=>setMail(g.items.map(i=>i.id),{done:true,own:false}))); }
+function topRow(g){ const i=g.wait||g.last;
+  return h("li",{class:"ml-top"+(g.wait?" wait":"")},h("button",{class:"ml-open",onclick:()=>openTalk(i.id)},h("span",{class:"ml-who"},h("b",{text:g.name}),g.wait?h("span",{class:"ml-wait",text:L2("Te toca a ti","Your turn")}):kindTag(i.kind),h("time",{text:mailDate(i.at)})),h("span",{class:"ml-say",text:g.say})),
+    g.wait&&state.feat?.claude?h("button",{class:"btn small primary",onclick:()=>openTalk(i.id,true)},L2("Responder","Answer")):null,
+    h("button",{class:"btn small",title:L2("Lo quita de aquí. Sigue en el historial.","Takes it off this list. It stays in the history."),onclick:()=>dropMail([g])},g.wait?L2("Ya está hecho","Already done"):L2("Descartar","Dismiss")));
+}
+function renderMail(){
+  const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
+  $("#ml-boxes").textContent=L2("Correos conectados","Connected mailboxes"); $("#ml-boxes").hidden=!boxes.length; go.hidden=!boxes.length; go.disabled=!!P.running; go.textContent=P.running?L2("Revisando…","Checking…"):L2("Revisar correo","Check email");
+  $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P);
+  $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
+  if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
+  $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
+    top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
+  const F=[["all",L2("Todo","All"),()=>true],["interview",L2("Entrevistas","Interviews"),["interview","test","offer"]],["rejected",L2("Rechazos","Rejections"),["rejected"]],["received",L2("Confirmaciones","Confirmations"),["received"]]], pass=F.find(f=>f[0]===ml.f)[2], q=norm(ml.q);
+  $("#ml-f").replaceChildren(...F.map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; ml.max=30; renderMail(); }},t)));
+  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)));
+  $("#ml-items").replaceChildren(...(rest.length?rest.slice(0,ml.max).map(g=>h("button",{class:"ml-row",onclick:()=>openTalk(g.last.id)},kindTag(g.last.kind),h("b",{text:g.name}),h("span",{class:"ml-sub",text:g.last.say||g.last.subject||g.role}),h("time",{text:mailDate(g.last.at)}))):[h("div",{class:"empty",text:q?L2("Nada con esa búsqueda.","Nothing matches."):L2("Nada por aquí.","Nothing here.")})]),rest.length>ml.max?h("button",{class:"btn small",style:"margin-top:10px",onclick:()=>{ ml.max+=60; renderMail(); }},L2(`Ver más (${rest.length-ml.max})`,`Show more (${rest.length-ml.max})`)):"");
+  if(!ml.asked&&boxes.length&&all.length&&!P.running){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderAll(); }).catch(e=>toast(e.message)); }
+  if(P.running) followMail();
+}
+async function sumMail(){ const lang=LANG; ml.busy=true; renderMail(); try{ state.mail=await api("/api/mail/brief",posts({})); }catch(e){ toast(e.message); } ml.busy=false; if(lang!==LANG) return sumMail(); renderAll(); }
+function mailProgress(P){
+  const box=$("#ml-prog"), n=P.total?` ${P.done} ${L2("de","of")} ${P.total}`:""; box.hidden=!P.running&&!P.error; box.classList.toggle("bad",!!P.error);
+  box.querySelector("i").style.width=(P.percent||0)+"%"; box.firstElementChild.hidden=!!P.error; box.firstElementChild.setAttribute("aria-valuenow",P.percent||0);
+  box.lastElementChild.textContent=P.error||{open:L2("Abriendo tu correo…","Opening your mailbox…"),read:L2("Leyendo correos de trabajo:","Reading job emails:")+n,think:L2("Claude los está entendiendo:","Claude is making sense of them:")+n,sum:L2("Separando lo importante…","Picking out what matters…")}[P.phase]||"";
+}
+function followMail(quiet){
+  if(ml.timer) return;
+  ml.timer=setInterval(async()=>{ let P; try{ P=(await api("/api/mail/progress")).progress; }catch{ return; } state.mail.progress=P; mailProgress(P); if(P.running) return;
+    clearInterval(ml.timer); ml.timer=null; await load(); if(P.error||quiet&&!P.changed?.length) return;
+    if(state.lastMain==="jobs") loadJobs();
+    toast(P.changed?.length?L2(`${P.found} correos nuevos. ${P.changed.length===1?"1 candidatura actualizada":P.changed.length+" candidaturas actualizadas"}.`,`${P.found} new emails. ${P.changed.length} application${P.changed.length===1?"":"s"} updated.`):P.found?L2(P.found===1?"1 correo nuevo":`${P.found} correos nuevos`,`${P.found} new email${P.found===1?"":"s"}`):L2("No hay correos nuevos","No new emails")); },600);
+}
+async function startMail(){ try{ const d=await api("/api/mail/check",posts({})); state.mail={...state.mail,progress:d.progress}; renderMail(); }catch(e){ toast(e.message); } }
+const talkGroup=()=>mailGroups().find(g=>g.items.some(i=>i.id===ml.sel));
+async function openTalk(id,answer){
+  Object.assign(ml,{sel:id,talk:null,err:"",url:null}); const g=talkGroup(); if(!g) return;
+  drawer(g.name,g.role,h("div",{id:"ml-read"})); $("#layer dialog").classList.add("ml-dlg"); renderTalk();
+  const ids=g.items.filter(i=>!i.seen).map(i=>i.id); if(ids.length) api("/api/mail/mark",posts({ids,seen:true})).catch(()=>{});
+  try{ const d=await api("/api/mail/talk",posts({id})); if(ml.sel===id){ ml.talk=d.msgs; ml.url=d.url; } }catch(e){ if(ml.sel===id) ml.err=e.message; }
+  if(ml.sel!==id) return; renderTalk(); const last=$("#ml-read .tl li:last-child"); last?.scrollIntoView({block:"start"});
+  if(answer&&ml.talk&&!ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
+}
+const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).map((x,i)=>i%2?h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x}):x);
+function renderTalk(){
+  const g=talkGroup(), box=$("#ml-read"); if(!g||!box) return;
+  const act=(fn,msg)=>async()=>{ if(await write(fn,msg)) renderTalk(); }, last=(ml.talk?.length||0)-1;
+  let adopt=null; if(!g.app){ const pick=h("select",{"aria-label":L2("Candidatura","Application")},h("option",{value:"",text:L2("Elige una candidatura","Choose an application")}),h("option",{value:"+",text:L2("Es una nueva","It is a new one")}),...[...state.apps.values()].sort((a,b)=>a.company.localeCompare(b.company)).map(a=>h("option",{value:a.key,text:`${a.company} · ${a.role}`.slice(0,90)}))), c=h("input",{type:"text",placeholder:L2("Empresa","Company")}), r=h("input",{type:"text",placeholder:L2("Puesto","Job")}); c.value=g.items.find(i=>i.company)?.company||""; r.value=g.role;
+    adopt=h("details",{class:"ml-adopt"},h("summary",{text:L2("No está unido a ninguna candidatura. Elegir","Not linked to an application. Choose")}),h("div",{class:"row"},pick,c,r,h("button",{class:"btn small",onclick:()=>pick.value?act(()=>api("/api/mail/adopt",posts({id:g.last.id,appKey:pick.value==="+"?"":pick.value,company:c.value,role:r.value})),T("saved"))():pick.focus()},L2("Guardar","Save")))); c.hidden=r.hidden=true; pick.value=""; pick.onchange=()=>{ c.hidden=r.hidden=pick.value!=="+"; }; pick.querySelector("option").disabled=true; }
+  const line=h("ol",{class:"tl"},...(ml.talk||[]).map((m,n)=>{ const i=g.items.find(x=>x.at===m.at), body=h("div",{class:"tl-b"+(n<last&&m.text.length>200?" cut":"")},...withLinks(m.text));
+    return h("li",{class:m.mine?"mine":"",style:i?`--k:var(${MK()[i.kind][1]})`:""},h("div",{class:"tl-h"},h("b",{text:m.mine?L2("Tú","You"):sender(m.from)}),i?kindTag(i.kind):null,h("time",{text:new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ})}),m.url?h("button",{class:"lnk",title:L2("Abre este correo en Gmail","Opens this email in Gmail"),onclick:()=>api("/api/open",posts({url:m.url})).catch(e=>toast(e.message))},L2("Abrir en Gmail","Open in Gmail")):null),body,
+      body.classList.contains("cut")?h("button",{class:"lnk",onclick:e=>{ body.classList.remove("cut"); e.target.remove(); }},L2("Ver entero","Show all")):null,
+      i?.to||i?.ev?h("div",{class:"tl-c"},[i.to?`${stLabel(i.was)} → ${stLabel(i.to)}`:"",i.ev?L2("Entrevista en tu calendario","Interview in your calendar"):""].filter(Boolean).join(" · ")," ",h("button",{class:"lnk",onclick:act(()=>api("/api/mail/undo",posts({id:i.id})),L2("Deshecho","Undone"))},L2("Deshacer","Undo"))):null); }));
+  const foot=h("div",{class:"ml-reply"}), web=ml.url&&!ml.talk?.some(m=>m.url)?h("button",{class:"btn small",style:"float:right",onclick:()=>api("/api/open",posts({url:ml.url})).catch(e=>toast(e.message))},ic("mail"),ml.url.includes("google")?L2("Abrir en Gmail","Open in Gmail"):L2("Abrir en mi correo","Open in my mail")):null; box.replaceChildren(...[web,g.app?h("div",{class:"row",style:"align-items:center"},statusPill(g.app.status),h("button",{class:"lnk",onclick:()=>openApp(g.app.key)},L2("Ver candidatura","See application"))):adopt,pendingPick(g),ml.talk?line:h("div",{class:"empty",text:ml.err||L2("Abriendo la conversación…","Opening the conversation…")}),ml.talk?foot:null].filter(Boolean));
+  if(ml.talk) renderReply(foot,g);
+}
+/** First what only the person can decide, then the text, and at the end their own mail. What they write stays if they close the window. */
+function renderReply(box,g){
+  const id=ml.sel, R=ml.replies.get(id), put=x=>{ if(x) ml.replies.set(id,x); else ml.replies.delete(id); if(ml.sel===id&&box.isConnected) renderReply(box,g); };
+  const run=async(body,busy)=>{ const was=ml.replies.get(id); put({...was,busy,err:""}); try{ const d=await api("/api/mail/reply",posts({id,slots:`(${TZ})\n`+slotsText(findSlots({durationMin:60,from:todayYmd(),to:addDaysYmd(todayYmd(),14)}),TZ,60),...body})); put({...ml.replies.get(id),...d,busy:""}); }catch(e){ put({...ml.replies.get(id),busy:"",err:e.message}); } };
+  const err=R?.err?h("div",{style:"color:var(--bad)",text:R.err}):null, area=(a,v,on)=>{ const t=h("textarea",a); t.value=t.dataset.was=v; t.oninput=()=>{ t.dataset.was=t.value; on(t.value); }; return t; };
+  if(R?.busy) return box.replaceChildren(h("div",{class:"muted",role:"status",text:R.busy}));
+  if(!R||!R.questions&&R.text===undefined) return box.replaceChildren(...[err,h("div",{class:"row"},state.feat?.claude?h("button",{class:"btn "+(g.wait?"primary":""),onclick:()=>run({step:"ask"},L2("Claude está mirando qué necesita preguntarte…","Claude is working out what to ask you…"))},ic("chat"),L2("Preparar respuesta","Prepare an answer")):null,g.wait?h("button",{class:"btn",onclick:()=>{ closeLayer(); dropMail([g]); }},L2("Descartar","Dismiss")):null)].filter(Boolean));
+  if(R.text===undefined){
+    const A=R.questions.map(q=>area({rows:(q.a??q.suggestion).length>90?3:2,placeholder:L2("Si lo dejas vacío, el correo no lo menciona","If you leave it empty, the email does not mention it")},q.a??q.suggestion,v=>{ q.a=v; }));
+    return box.replaceChildren(...[h("h3",{text:R.questions.length?L2("Confirma esto antes de escribir","Confirm this before writing"):L2("No hace falta preguntarte nada","There is nothing to ask you")}),...R.questions.map((q,i)=>h("div",{class:"ml-q"},h("label",{},h("b",{text:q.q}),A[i]),q.options.length?h("div",{class:"chips"},...q.options.map(o=>h("button",{class:"chipf",type:"button",onclick:()=>{ A[i].value=o; A[i].oninput(); }},o))):null)),
+      err,h("div",{class:"row"},h("button",{class:"btn primary",onclick:()=>{ const answers=R.questions.map((q,i)=>({q:q.q,a:A[i].value})); ml.replies.set(id,{...R,answers}); run({step:"write",answers},L2("Escribiendo el correo…","Writing the email…")); }},L2("Confirmar y escribir","Confirm and write")),h("button",{class:"btn",onclick:()=>put(null)},T("cancel")))].filter(Boolean));
+  }
+  const t=area({class:"ml-draft",rows:Math.min(22,Math.max(8,R.text.split("\n").length+3)),"aria-label":L2("Borrador","Draft")},R.text,v=>{ R.text=v; }), ch=h("input",{type:"text",placeholder:L2("Pide un cambio: más corto, otro horario…","Ask for a change: shorter, another time…")}), note=h("div",{class:"muted",role:"status",text:R.sent||""});
+  const change=()=>{ if(ch.value.trim()) run({step:"write",answers:R.answers,draft:t.value,change:ch.value},L2("Cambiando el correo…","Changing the email…")); }; ch.onkeydown=e=>{ if(e.key==="Enter") change(); };
+  const open=async e=>{ const b=e.currentTarget; b.disabled=true; note.textContent=L2("Guardando el borrador en tu correo…","Saving the draft in your mailbox…"); try{ const d=await api("/api/mail/draft",posts({id,text:t.value})); R.sent=note.textContent=L2("El borrador está en tu correo, dentro de la conversación. Léelo y pulsa Enviar allí.","The draft is in your mailbox, inside the conversation. Read it and press Send there.")+(d.url?"":L2(" Abre tu correo y mira en Borradores."," Open your mail and look in Drafts.")); }catch(x){ note.textContent=x.message; b.disabled=false; } };
+  box.replaceChildren(...[h("h3",{text:L2("Tu respuesta","Your answer")}),h("div",{class:"muted",text:`${L2("Para","To")}: ${R.to}`}),t,h("div",{class:"dv-ask"},ch,h("button",{class:"btn",onclick:change},L2("Cambiar","Change"))),err,R.dead?h("div",{class:"muted",text:L2("Esa dirección no admite respuestas. Copia el texto y contesta donde te indiquen.","That address does not take answers. Copy the text and answer where they tell you.")}):null,
+    h("div",{class:"row"},R.dead?null:h("button",{class:"btn primary",onclick:open},ic("mail"),L2("Abrir borrador en mi correo","Open the draft in my mail")),h("button",{class:"btn",onclick:()=>copyText(t.value,t)},L2("Copiar texto","Copy text")),h("button",{class:"btn",style:"margin-left:auto",onclick:()=>put(null)},L2("Descartar borrador","Discard draft"))),note].filter(Boolean));
+}
+/* ---- the same, written by hand ---- */
+function openProfile(){
+  const es=LANG==="es", P=state.search||{}, first=!!state.feat?.setup;
+  const ta=(id,rows,v,ph)=>{ const e=h("textarea",{id,rows,placeholder:ph}); e.value=v||""; return e; };
+  const name=h("input",{type:"text",id:"pf-name",value:P.name||"",autocomplete:"off"});
+  const jobs=ta("pf-jobs",4,(P.jobs||[]).join("\n"),es?"administrativa\nrecepcionista":"office assistant\nreceptionist");
+  const places=ta("pf-places",2,(P.places||[]).join("\n"),es?"Madrid, España":"Madrid, Spain");
+  const remote=h("input",{type:"checkbox",id:"pf-remote"}); remote.checked=!!P.remote;
+  const tech=h("input",{type:"checkbox",id:"pf-tech"}); tech.checked=!!P.tech;
+  const avoid=h("input",{type:"text",id:"pf-avoid",value:P.avoid||"",placeholder:es?"becario, comercial":"internship, sales"});
+  const about=ta("pf-about",6,P.about,es?"Experiencia, estudios, idiomas, horario, sueldo mínimo, lo que no quieres…":"Experience, studies, languages, hours, minimum pay, what you do not want…");
+  const f=(id,label,el)=>h("div",{class:"field"},h("label",{class:"label",for:id},label),el);
+  const chk=(el,t)=>h("label",{style:"display:flex;gap:8px;align-items:center;font-size:13px"},el,t);
+  const save=async()=>{ if(!jobs.value.trim()){ toast(es?"Escribe al menos un trabajo":"Write at least one job"); jobs.focus(); return; }
+    if(await write(async()=>{ await api("/api/profile",{method:"POST",body:JSON.stringify({language:LANG,name:name.value,jobs:jobs.value,places:places.value,remote:remote.checked,tech:tech.checked,avoid:avoid.value,about:about.value})}); await api("/api/settings",{method:"POST",body:JSON.stringify({language:LANG})}); },T("saved"))){ closeLayer(); await loadScrape(); setView("jobs"); startScrape(true); } };
+  drawer(first?(es?"Hola. ¿Qué trabajo buscas?":"Hi. What job are you looking for?"):(es?"Mi perfil":"My profile"),first?(es?"Se queda en tu ordenador":"This stays on your computer"):null,
+    connectCard(),f("pf-name",es?"Tu nombre":"Your name",name),f("pf-jobs",es?"Trabajos que buscas (uno por línea)":"Jobs you are looking for (one per line)",jobs),
+    f("pf-places",es?"Dónde (un lugar por línea)":"Where (one place per line)",places),chk(remote,es?"También en remoto":"Remote too"),chk(tech,es?"Busco en informática o tecnología":"I am looking in IT or tech"),
+    f("pf-avoid",es?"No me enseñes ofertas con estas palabras":"Do not show me postings with these words",avoid),
+    h("div",{class:"field"},h("label",{class:"label",for:"pf-about"},es?"Sobre ti (Claude lo usa para elegir ofertas)":"About you (Claude uses it to pick postings)"),about),
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},es?"Guardar y buscar":"Save and search"),h("button",{class:"btn",onclick:closeLayer},T("cancel"))));
+}
+/* ---- picks: only what Claude judged worth it ---- */
+/* ---- prepare once: a posting whose application already has its PDFs shows them instead of preparing again ---- */
+function preparedApp(j){
+  const base=s=>String(s||"").split("?")[0].replace(/\/+$/,"").toLowerCase(), u=base(safeUrl(j.url));
+  if(u) for(const a of state.apps.values()) if(a.source&&base(a.source)===u) return a;
+  return trackerAppFor(j);
+}
+function prepActions(j,cls="btn"){
+  const url=safeUrl(j.url), a=preparedApp(j), made=state.docs?.[docKeyOf(j)]||a?.cvPdf;
+  const sent=async()=>{ if(a) return markApplied(a); if(await write(async()=>{ await api("/api/apps",{method:"POST",body:JSON.stringify({company:j.company||"—",role:j.title,status:"applied",source:url||""})}); await api("/api/jobs/update",{method:"POST",body:JSON.stringify({key:j.seenKey||j.key,status:"applied"})}); },T("saved"))) renderJobs(); };
+  return [h("button",{class:cls+(made?" made":""),onclick:()=>openDocs(j,a)},ic("doc"),made?L2("Ver CV y carta","See CV and letter"):L2("CV y carta","CV and letter")),payButton(j,cls),
+    !a||["new","drafted"].includes(a.status)?h("button",{class:cls,onclick:sent},T("markApplied")):null];
+}
+/* ---- fill a form: the user pastes the real form URL (the company page reached after "Apply"),
+   Claude prepares the documents first if this exact posting has none, then fills; never submits ---- */
+function fillFlow(j){
+  const posting=safeUrl(j.url);
+  const inp=h("input",{type:"url",id:"ff-url",placeholder:"https://…",autocomplete:"off",spellcheck:"false"});
+  const err=h("div",{class:"ag-sub",style:"color:#d1242f",hidden:true});
+  const q=s=>String(s||"").replace(/["\n\r]/g,"'").trim();
+  const go=()=>{
+    const form=safeUrl(inp.value.trim());
+    if(!form){ err.textContent=T("ffBad"); err.hidden=false; inp.focus(); return; }
+    closeLayer();
+    const args=[form, posting&&posting!==form?`--posting ${posting}`:"", `--role "${q(j.title)}"`, `--company "${q(j.company)}"`].filter(Boolean).join(" ");
+    workTask(`/fill-form ${args}`,`${T("pkFill")} · ${j.title} (${j.company})`);
+  };
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); go(); } });
+  drawer(T("ffTitle"),[j.title,j.company].filter(Boolean).join(" · "),
+    h("ol",{class:"ag-sub",style:"margin:0 0 12px;padding-left:18px;line-height:1.6"},...T("ffSteps").map(s=>h("li",{text:s}))),
+    posting?h("div",{class:"row",style:"margin-bottom:12px"},h("a",{class:"btn",href:posting,target:"_blank",rel:"noopener noreferrer"},T("openPosting"))):null,
+    h("div",{class:"field"},h("label",{class:"label",for:"ff-url"},T("ffFormLabel")),inp,err),
+    h("div",{class:"row"},h("button",{class:"btn primary",onclick:go},T("ffStart")),h("button",{class:"btn",onclick:closeLayer},T("cancel"))));
+  setTimeout(()=>inp.focus(),60);
+}
+function pickActions(j){
+  const url=safeUrl(j.url);
+  return h("div",{class:"pacts"},
+    url?h("a",{class:"btn primary",href:url,target:"_blank",rel:"noopener noreferrer"},T("openPosting")):null,
+    ...prepActions(j),
+    h("button",{class:"btn work-fill",onclick:()=>fillFlow(j)},T("pkFill")),
+    h("button",{class:"btn ai",onclick:()=>{ askClaude(LANG==="es"?`Háblame más de la oferta "${j.title}" en ${j.company} (${j.url}). Lee el texto si puedes y dime cómo enfocaría la candidatura.`:`Tell me more about "${j.title}" at ${j.company} (${j.url}) and how I should pitch my application.`); }},T("pkAsk")),
+    h("button",{class:"btn danger",onclick:()=>dismiss(j)},T("skip")));
+}
+function pickCard(j){
+  const sc=Number(j.rank_score)||0, cls=sc>=70?"":sc>=55?"mid":"low", url=safeUrl(j.url);
+  const pin='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m12.596 11.596-3.535 3.536a1.5 1.5 0 0 1-2.122 0l-3.535-3.536a6.5 6.5 0 1 1 9.192-9.193 6.5 6.5 0 0 1 0 9.193Zm-1.06-8.132v-.001a5 5 0 1 0-7.072 7.072L8 14.07l3.536-3.534a5 5 0 0 0 0-7.072ZM8 9a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 9Z"/></svg>';
+  const place=h("span",{class:"place"}); place.innerHTML=pin; place.append(h("span",{text:j.location||T("locUnknown")}));
+  const lvl=T("levelL")[j.radar_level]||"";
+  return h("div",{class:"pick"},
+    h("div",{class:"pscore "+cls,title:T("score"),text:String(sc)}),
+    h("div",{style:"min-width:0"},
+      url?h("a",{class:"ptitle",href:url,target:"_blank",rel:"noopener noreferrer",text:j.title}):h("span",{class:"ptitle",text:j.title}),
+      h("div",{class:"pmeta"},h("b",{style:"color:var(--fg)",text:j.company||""}),place,lvl?h("span",{class:"lbl blue",text:lvl}):null,
+        state.fresh.has(j.key)?h("span",{class:"lbl fresh",text:T("scFresh")}):null,
+        j.posted_date?h("span",{text:T("postedOn",fmtYmd(j.posted_date,{day:"numeric",month:"short"}))}):null),
+      j.radar_what?h("div",{class:"pwhat"},h("b",{text:T("pkWhat")+": "}),j.radar_what):null,
+      j.radar_why?h("div",{class:"pwhy",text:j.radar_why}):null,
+      (j.strengths?.length||j.gaps?.length)?h("div",{class:"pcols"},
+        h("div",{class:"ok"},h("div",{class:"label",text:T("pkStrengths")}),h("ul",{},...(j.strengths||[]).map(x=>h("li",{text:x})))),
+        h("div",{class:"ko"},h("div",{class:"label",text:T("pkGaps")}),h("ul",{},...(j.gaps||[]).map(x=>h("li",{text:x}))))):null,
+      pickActions(j)));
+}
+function maybeRow(j){
+  const sc=Number(j.rank_score)||0, url=safeUrl(j.url);
+  return h("div",{class:"maybe-row"},h("div",{class:"pscore "+(sc>=55?"mid":"low"),text:String(sc)}),
+    h("div",{style:"min-width:0"},url?h("a",{class:"jtitle",href:url,target:"_blank",rel:"noopener noreferrer",text:j.title}):h("span",{class:"jtitle",text:j.title}),
+      h("div",{class:"jmeta"},h("span",{text:[j.company,j.location].filter(Boolean).join(" · ")})),
+      j.radar_why?h("div",{class:"ag-sub",style:"margin-top:2px",text:j.radar_why}):null),
+    h("div",{class:"jacts"},url&&state.feat?.ownProfile?h("a",{class:"btn primary",href:url,style:"text-decoration:none"},L2("Ver oferta","See posting")):null,...prepActions(j),
+      h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key:j.key,fit:"high",status:"new"}); }},T("star")),
+      h("button",{class:"btn",onclick:()=>dismiss(j)},T("skip"))));
+}
+const openJobs=()=>state.jobs.filter(j=>!j.repeated&&!pastApp(j)&&!["skipped","applied","expired"].includes(j.status));
+/** Judged interesting by Claude, or shortlisted by the person, who has the last word. */
+const isTop=j=>j.fit==="high"&&(!!j.rank_verdict||j.status!=="ranked");
+function renderPicks(){
+  const el=$("#picks"); if(!el) return; el.replaceChildren();
+  const open=openJobs();
+  const inter=open.filter(isTop).sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
+  const maybe=open.filter(j=>j.rank_verdict&&!isTop(j)).sort((a,b)=>(Number(b.rank_score)||0)-(Number(a.rank_score)||0));
+  const info=state.jobsInfo; $("#jobs-sum").textContent=LANG==="es"?`${inter.length} interesantes · ${maybe.length} para mirar con calma · ${info?.total??"?"} vistas en total`:`${inter.length} really worth it · ${maybe.length} to look at calmly · ${info?.total??"?"} seen in total`;
+  if(!state.feat?.claude){ const list=rankedJobs("new"); $("#jobs-sum").textContent=T("jobsSum",list.length,info?.total??0);
+    el.append(h("div",{class:"box",style:"margin-top:16px"},...(list.length?list.slice(0,150).map(x=>jobRow(x)):[h("div",{class:"empty",style:"padding:16px",text:T("noJobs")})]))); return; }
+  el.append(h("div",{class:"sec-h"},h("span",{text:T("pkInteresting")}),h("span",{class:"Counter",text:String(inter.length)}),h("span",{class:"muted",text:"· "+T("pkInterestingSub")})));
+  if(inter.length) for(const j of inter) el.append(pickCard(j)); else el.append(h("div",{class:"empty-picks",text:(state.scrape?.status?.running||state.scrape?.triage?.running?L2("Buscando y leyendo ofertas para ti. Tarda unos minutos; puedes seguir hablando con Claude.","Finding and reading postings for you. It takes a few minutes; you can keep talking to Claude."):T("pkNone"))}));
+  if(maybe.length){ el.append(h("div",{class:"sec-h"},h("span",{text:T("pkMaybe")}),h("span",{class:"Counter",text:String(maybe.length)})));
+    el.append(h("div",{class:"box"},...maybe.map(maybeRow))); }
+  const pending=state.scrape?.pending||0, tr=state.scrape?.triage||{};
+  if(pending&&!tr.running) el.append(h("div",{class:"pending-bar"},h("span",{text:T("pkPending",pending)}),h("button",{class:"btn",onclick:async()=>{ try{ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"pending"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }catch(e){ toast(e.message); } }},T("pkReview"))));
+  if(tr.errors?.length) el.append(h("div",{class:"ins-note",style:"color:var(--bad)",text:(LANG==="es"?"Claude no pudo revisar algunas: ":"Claude could not review some: ")+say(tr.errors[0])}));
+  const raw=open.filter(j=>j.status==="new"&&!j.rank_verdict&&j.fit!=="high");
+  if(raw.length) el.append(h("details",{class:"adv",style:"margin-top:12px"},h("summary",{text:LANG==="es"?`Ver las ${raw.length} sin revisar`:`Show the ${raw.length} not reviewed`}),h("div",{class:"box",style:"margin-top:12px"},...sortJobs(raw,"fit").slice(0,100).map(x=>jobRow(x)))));
+  const live=state.jobs.filter(j=>["new","ranked"].includes(j.status)), twice=live.filter(j=>j.repeated).length, mine=live.filter(j=>!j.repeated&&pastApp(j)).length;
+  if(twice||mine) el.append(h("div",{class:"ins-note",text:L2("Ocultas: ","Hidden: ")+[mine?L2(`${mine} que ya ${mine>1?"están":"está"} en tus candidaturas`,`${mine} already in your applications`):"",twice?L2(`${twice} ${twice>1?"repetidas":"repetida"}`,`${twice} repeated`):""].filter(Boolean).join(L2(" y "," and "))+"."}));
+  const skippedByAi=state.jobs.filter(j=>j.rank_verdict==="skip").length;
+  if(skippedByAi) el.append(h("div",{class:"ins-note",text:T("pkSkipped",skippedByAi)}));
+}
+
+/* ---- history search over every posting ever seen ---- */
+let histTimer=null;
+function renderHistoryControls(){
+  $("#hq").placeholder=T("hPh");
+  const sel=$("#hstatus"); if(!sel.options.length||sel.dataset.lang!==LANG){ sel.replaceChildren(...[["all",T("hAll")],["ranked",LANG==="es"?"evaluada por Claude":"judged by Claude"],["new",T("stJob").new],["skipped",T("stJob").skipped],["applied",T("stJob").applied],["expired",LANG==="es"?"cerrada":"closed"]].map(([v,t])=>h("option",{value:v},t))); sel.dataset.lang=LANG; }
+  sel.value=state.hstatus;
+  if(!state.hist) runHistory();
+  else drawHistory();
+}
+async function runHistory(){
+  try{ state.hist=await api(`/api/jobs/history?q=${encodeURIComponent(state.hq)}&status=${state.hstatus==="all"?"":state.hstatus}&limit=200`); }catch(e){ state.hist={total:0,jobs:[],error:e.message}; }
+  drawHistory();
+}
+function drawHistory(){
+  const hst=state.hist||{total:0,jobs:[]};
+  $("#h-head").textContent=T("hHead",hst.total,hst.jobs.length); $("#h-sub").textContent="· "+T("hSub");
+  const box=$("#h-list"); box.replaceChildren(...(hst.jobs.length?hst.jobs.map(j=>jobRow(j)):[h("div",{class:"empty",style:"padding:16px",text:T("noJobs")})]));
+}
+
+/* ---- notes journal ---- */
+async function saveNote(n){ return write(()=>api("/api/notes",{method:"POST",body:JSON.stringify(n)}),T("saved")); }
+function noteBody(text){
+  const el=h("div",{class:"note-b"}); const parts=String(text).split(/(#[\p{L}\p{N}_-]{2,30})/u);
+  for(const part of parts){ if(/^#[\p{L}\p{N}_-]{2,30}$/u.test(part)){ const tg=part.slice(1).toLowerCase(); el.append(h("span",{class:"tag",onclick:()=>{ state.ntag=tg; renderNotes(); }},part)); } else if(part) el.append(document.createTextNode(part)); }
+  return el;
+}
+function renderNotes(){
+  const sel=$("#n-app"), keep=sel.value;
+  sel.replaceChildren(h("option",{value:""},T("noApp")),...[...state.apps.values()].filter(a=>OPEN_ST.includes(a.status)||a.key===keep).sort((x,y)=>String(x.company).localeCompare(String(y.company))).map(a=>h("option",{value:a.key},`${a.company} · ${a.role}`.slice(0,70))));
+  sel.value=keep;
+  $("#n-text").placeholder=LANG==="es"?"¿Qué ha pasado? Una entrevista, una llamada, una idea…":"What happened? An interview, a call, an idea…";
+  $("#nq").placeholder=T("nqPh");
+  const tagCount=new Map(); for(const n of state.notes) for(const t of n.tags||[]) tagCount.set(t,(tagCount.get(t)||0)+1);
+  $("#tags").replaceChildren(...(tagCount.size?[...tagCount].sort((a,b)=>b[1]-a[1]).map(([t,c])=>h("button",{"aria-pressed":String(state.ntag===t),onclick:()=>{ state.ntag=state.ntag===t?null:t; renderNotes(); }},`#${t} · ${c}`)):[h("span",{class:"muted",style:"font-size:12px",text:"—"})]));
+  $("#ntpl").replaceChildren(...T("tpl").map(([name,body])=>h("button",{onclick:()=>{ const ta=$("#n-text"); ta.value=body+(ta.value?"\n\n"+ta.value:""); ta.focus(); }},name)));
+  let list=[...state.notes]; const q=state.nq.trim().toLowerCase();
+  if(state.ntag) list=list.filter(n=>(n.tags||[]).includes(state.ntag));
+  if(q) list=list.filter(n=>`${n.text} ${state.apps.get(n.appKey)?.company||""}`.toLowerCase().includes(q));
+  list.sort((x,y)=>(y.pinned-x.pinned)||String(y.createdAt).localeCompare(String(x.createdAt)));
+  const box=$("#notes-list"); box.replaceChildren();
+  if(!list.length){ box.append(h("div",{class:"empty",text:T("noNotes")})); return; }
+  let lastDay=null;
+  for(const n of list){
+    const day=n.pinned?"__pin":String(n.createdAt).slice(0,10);
+    if(day!==lastDay){ box.append(h("div",{class:"nday",text:n.pinned?T("pinned"):fmtDay(new Date(n.createdAt),{year:"numeric"})})); lastDay=day; }
+    const a=n.appKey?state.apps.get(n.appKey):null;
+    box.append(h("div",{class:"note"+(n.pinned?" pinned":"")},
+      h("div",{class:"note-h"},h("span",{text:hm(new Date(n.createdAt))}),a?h("button",{onclick:()=>openApp(a.key)},`${T("linkedTo")}: ${a.company}`):null,h("span",{class:"sp"}),
+        h("button",{onclick:()=>saveNote({...n,pinned:!n.pinned})},n.pinned?T("unpin"):T("pin")),
+        h("button",{onclick:()=>{ state.nedit=n.id; $("#n-text").value=n.text; $("#n-app").value=n.appKey||""; $("#n-pin").checked=!!n.pinned; $("#n-text").focus(); }},T("editN")),
+        h("button",{onclick:ev=>{ const b=ev.currentTarget; if(b.dataset.c){ write(()=>api("/api/notes/"+encodeURIComponent(n.id),{method:"DELETE"}),T("deleted")); } else { b.dataset.c="1"; b.textContent=T("sure"); b.style.color="var(--bad)"; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.c; b.textContent=T("deleteN"); b.style.color=""; } },3000); } }},T("deleteN"))),
+      noteBody(n.text)));
+  }
+}
+
