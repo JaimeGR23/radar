@@ -1,5 +1,6 @@
 
 /* ---- personalization: how Radar looks, kept in this window (localStorage), applied by paintLook in page.html ---- */
+const TONES=["#ef6a4c","#f2c14e","#4cc38a","#cdeedd","#3fa7d6","#2f5bff","#1d2a6e","#7b5cff","#e5487f","#3d2519","#111111","#f4f4f4"];
 const LOOK_KEYS=["radar.palette","radar.accent","radar.theme","radar.look","radar.size","radar.radius","radar.motion","radar.mascot","radar.mascotColor","radar.mascotName","radar.mascotHat","radar.mascotExtra","radar.mascotSize","radar.mascotX","radar.fx","radar.dither","radar.led"];
 const PALETTES=()=>[["github",L2("Radar","Radar"),["#0969da","#1f883d"]],["ocean",L2("Océano","Ocean"),["#0e7490","#0f766e"]],["forest",L2("Bosque","Forest"),["#3b7d23","#2b6a1a"]],
   ["sunset",L2("Atardecer","Sunset"),["#c2410c","#d9480f"]],["lavender",L2("Lavanda","Lavender"),["#6741d9","#7048e8"]],["rose",L2("Rosa","Rose"),["#c2255c","#d6336c"]],["graphite",L2("Grafito","Graphite"),["#495057","#343a40"]]];
@@ -18,17 +19,21 @@ function openLook(){
     color.oninput=()=>{ setLook("radar.accent",color.value); }; color.onchange=()=>paint();
     const name=h("input",{type:"text",maxlength:"16",value:lsGet("radar.mascotName",""),placeholder:"Pip",style:"width:140px","aria-label":L2("Nombre de la mascota","Mascot's name")});
     name.oninput=()=>{ lsSet("radar.mascotName",name.value); for(const n of document.querySelectorAll(".m-name")) n.textContent=mascotName();  };
+    const look=lsGet("radar.look","classic"), tone=h("input",{type:"color",value:LOOK_TONE[look]?lookTone(look).tone:"#000000","aria-label":L2("Elegir otro color","Pick another colour"),style:"width:34px;height:30px;padding:0;border:0;background:none"});
+    tone.oninput=()=>setLook("radar.tone."+look,tone.value); tone.onchange=()=>paint();
     const prev=mascot(); prev.style.width=prev.style.height="64px";
     body.replaceChildren(
       h("div",{class:"lk-prev"},prev,h("div",{},h("b",{text:L2("Así se ve Radar","This is how Radar looks")}),h("div",{class:"muted",style:"font-size:12.5px",text:L2("Los cambios se ven al momento y se guardan en este ordenador.","Changes show straight away and are kept on this computer.")}),
         h("div",{class:"row",style:"margin-top:8px;gap:8px"},h("button",{class:"btn primary small"},L2("Botón","Button")),h("button",{class:"btn small"},L2("Otro","Another")),h("a",{href:"#",onclick:e=>e.preventDefault(),text:L2("un enlace","a link")})))),
+      sec(L2("Estilo","Style"),h("div",{class:"lk-looks",role:"group"},...LOOKS().map(([k,n])=>h("button",{class:"lk-look","aria-pressed":String(lsGet("radar.look","classic")===k),onclick:()=>{ setLook("radar.look",k); paint(); }},lookThumb(k),h("span",{text:n})))),
+        h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2(`Cada estilo trae su letra, sus formas y su efecto. El color lo eliges tú justo debajo.`,`Each style brings its own type, shapes and effect. You pick the colour right below.`)})),
+      ...(LOOK_TONE[look]?[sec(L2("Color del estilo","Style colour"),h("div",{class:"lk-row"},h("div",{class:"lk-sw",role:"group"},...[LOOK_TONE[look],...TONES.filter(c=>c!==LOOK_TONE[look])].map(c=>h("button",{style:`background:${c}`,"aria-label":c,title:c===LOOK_TONE[look]?L2("El suyo","Its own"):"","aria-pressed":String(lookTone(look).tone===c),onclick:()=>{ setLook("radar.tone."+look,c); paint(); }}))),tone),
+        h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("El primero es el suyo. Radar ajusta el texto para que siempre se lea bien.","The first one is its own. Radar adjusts the text so it always reads well.")}))]:[
       sec(L2("Tema","Theme"),h("div",{class:"lk-pals"},...PALETTES().map(([k,n,[a,b]])=>h("button",{class:"lk-pal","aria-pressed":String(pal===k&&!acc),onclick:()=>{ lsSet("radar.accent",""); setLook("radar.palette",k); paint(); }},h("span",{class:"dots"},h("i",{style:`background:${a}`}),h("i",{style:`background:${b}`})),h("b",{text:n}))))),
       sec(L2("Tu propio color","Your own colour"),h("div",{class:"lk-row"},h("div",{class:"lk-sw",role:"group"},...ACCENTS.map(c=>h("button",{style:`background:${c}`,"aria-label":c,"aria-pressed":String(acc===c),onclick:()=>{ setLook("radar.accent",c); paint(); }}))),color,
         acc?h("button",{class:"lnk",onclick:()=>{ setLook("radar.accent",""); paint(); }},L2("Usar el del tema","Use the theme's")):null),
         h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2("Cambia los botones principales y los enlaces.","Changes the main buttons and the links.")})),
-      sec(L2("Modo noche","Night mode"),chips("radar.theme","auto",[["auto",L2("Como el ordenador","Like the computer")],["light",L2("Claro","Light")],["dark",L2("Oscuro","Dark")],["black",L2("Negro total","Pitch black")]])),
-      sec(L2("Estilo","Style"),h("div",{class:"lk-looks",role:"group"},...LOOKS().map(([k,n])=>h("button",{class:"lk-look","aria-pressed":String(lsGet("radar.look","classic")===k),onclick:()=>{ setLook("radar.look",k); paint(); }},lookThumb(k),h("span",{text:n})))),
-        h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:L2(`Clásico y Cristal usan el tema y el color que elijas arriba. Los otros diez traen sus propios colores y letra, y dibujan a ${mascotName()} con su efecto en el panel de Claude.`,`Classic and Glass use the theme and colour you pick above. The other ten bring their own colours and type, and draw ${mascotName()} with their effect in Claude's panel.`)})),
+      sec(L2("Modo noche","Night mode"),chips("radar.theme","auto",[["auto",L2("Como el ordenador","Like the computer")],["light",L2("Claro","Light")],["dark",L2("Oscuro","Dark")],["black",L2("Negro total","Pitch black")]]))]),
       sec(L2("Tamaño del texto","Text size"),chips("radar.size","normal",[["small",L2("Pequeño","Small")],["normal",L2("Normal","Normal")],["large",L2("Grande","Large")],["xl",L2("Muy grande","Very large")]])),
       sec(L2("Esquinas","Corners"),chips("radar.radius","normal",[["sharp",L2("Rectas","Square")],["normal",L2("Normales","Normal")],["round",L2("Redondeadas","Rounded")]])),
       sec(L2("Movimiento","Motion"),chips("radar.motion","full",[["full",L2("Con animaciones","With animations")],["reduced",L2("Sin animaciones","No animations")]])),
@@ -42,7 +47,7 @@ function openLook(){
         h("div",{class:"label",style:"margin:12px 0 6px",text:L2("Tamaño","Size")}),chips("radar.mascotSize","normal",[["small",L2("Pequeño","Small")],["normal",L2("Normal","Normal")],["large",L2("Grande","Large")]]),
         h("div",{class:"lk-row",style:"margin-top:12px"},h("label",{class:"label",style:"margin:0",text:L2("Se llama","Its name")}),name),
         h("div",{class:"muted",style:"font-size:12px;margin-top:8px",text:L2(`${mascotName()} vive en el panel de Claude, encima de la caja donde escribes. Pasea, te mira, piensa cuando Claude piensa y celebra cuando termina. Arrástralo, lánzalo o tócalo; si lo zarandeas, se marea. Con el teclado: flechas para saltar, Mayúsculas + flecha para lanzarlo.`,`${mascotName()} lives in Claude's panel, on top of the box where you type. It wanders, watches you, thinks while Claude thinks and cheers when it is done. Drag it, throw it or tap it; shake it and it gets dizzy. Keyboard: arrows to hop, Shift + arrow to throw it.`)})),
-      h("div",{class:"row",style:"margin-top:22px"},h("button",{class:"btn",onclick:()=>{ for(const k of LOOK_KEYS) localStorage.removeItem(k); paintLook(); redrawMascots(); paint(); toast(L2("Aspecto como al principio","Look reset")); }},L2("Dejarlo como al principio","Reset everything"))));
+      h("div",{class:"row",style:"margin-top:22px"},h("button",{class:"btn",onclick:()=>{ for(const k of LOOK_KEYS) localStorage.removeItem(k); for(const k of Object.keys(localStorage)) if(k.startsWith("radar.tone.")) localStorage.removeItem(k); paintLook(); redrawMascots(); paint(); toast(L2("Aspecto como al principio","Look reset")); }},L2("Dejarlo como al principio","Reset everything"))));
   };
   paint(); drawer(L2("Personalización","Personalization"),"Radar",body);
 }
@@ -73,41 +78,43 @@ const BODY_EXTRA={tie:'<path d="M32 49 l-2.7 2.5 l2.7 2.5 l2.7 -2.5z M32 53.9 l-
   scarf:'<path d="M20.5 48.2 Q32 53.4 43.5 48.2 L43.5 52.4 Q32 57.4 20.5 52.4Z" fill="#f03e3e"/><path d="M37.5 51.5 l1.8 9.5 l4.2 -1 l-1.9 -8.6z" fill="#e03131"/>'};
 const petHat=()=>lsGet("radar.mascotHat","none"), petExtra=()=>lsGet("radar.mascotExtra","none");
 function mascotSvg(id,hat=petHat(),extra=petExtra()){
-  const dark="color-mix(in srgb,var(--mascot) 62%,#000)", ink="#1b1f24";
-  return `<svg viewBox="-4 -14 72 90" aria-hidden="true"><defs><radialGradient id="mg${id}" cx="36%" cy="28%" r="80%"><stop offset="0" style="stop-color:color-mix(in srgb,var(--mascot) 50%,#fff)"/><stop offset=".55" style="stop-color:var(--mascot)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--mascot) 70%,#000)"/></radialGradient></defs>
-  <ellipse class="m-shadow" cx="32" cy="71.5" rx="14" ry="2.6"/>
+  // a little cube with a screen for a face: original design, minimal on purpose
+  const dark="color-mix(in srgb,var(--mascot) 60%,#000)", ink="#17201b", scr="color-mix(in srgb,var(--mascot) 16%,#f3fbf6)";
+  return `<svg viewBox="-4 -14 72 90" aria-hidden="true">
+  <ellipse class="m-shadow" cx="32" cy="71.5" rx="16" ry="2.4"/>
   <g class="m-all">
-    <ellipse class="m-foot fl" cx="25.5" cy="68" rx="5.2" ry="3.3" fill="${dark}"/><ellipse class="m-foot fr" cx="38.5" cy="68" rx="5.2" ry="3.3" fill="${dark}"/>
-    <g transform="rotate(28 20 53)"><ellipse class="m-arm al" cx="20" cy="58" rx="3.3" ry="5.6" fill="url(#mg${id})"/></g><g transform="rotate(-28 44 53)"><ellipse class="m-arm ar" cx="44" cy="58" rx="3.3" ry="5.6" fill="url(#mg${id})"/></g>
-    <path d="M32 46.5c8.2 0 12.2 5.2 12.2 11.2 0 6.2-5.2 9.3-12.2 9.3s-12.2-3.1-12.2-9.3c0-6 4-11.2 12.2-11.2Z" fill="url(#mg${id})"/>
-    <ellipse cx="32" cy="60" rx="6.6" ry="5" fill="#fff" opacity=".26"/>
-    ${BODY_EXTRA[extra]||""}
+    <rect class="m-foot fl" x="21" y="63" width="7" height="7.5" rx="2.5" fill="${dark}"/><rect class="m-foot fr" x="36" y="63" width="7" height="7.5" rx="2.5" fill="${dark}"/>
+    <g transform="rotate(18 11 44)"><rect class="m-arm al" x="7.5" y="40" width="5" height="13" rx="2.5" fill="${dark}"/></g><g transform="rotate(-18 53 44)"><rect class="m-arm ar" x="51.5" y="40" width="5" height="13" rx="2.5" fill="${dark}"/></g>
     <g class="m-headg">
-      <g class="m-ant"><circle class="m-wave" cx="32" cy="-1" r="4.5"/><circle class="m-wave w2" cx="32" cy="-1" r="4.5"/><circle class="m-wave w3" cx="32" cy="-1" r="4.5"/>
-        <path d="M32 9 L32 2.5" stroke="${dark}" stroke-width="2.2" stroke-linecap="round"/><path d="M26.5 3 Q32 7.6 37.5 3" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="-1" r="2.8" fill="color-mix(in srgb,var(--mascot) 35%,#fff)" stroke="${dark}" stroke-width="1.1"/></g>
-      <path d="M32 7.5C50.5 7.5 57.5 18.5 57.5 30.2 57.5 42 47.5 48.5 32 48.5S6.5 42 6.5 30.2C6.5 18.5 13.5 7.5 32 7.5Z" fill="url(#mg${id})"/>
-      <ellipse cx="19.5" cy="17" rx="7.5" ry="3.6" fill="#fff" opacity=".36" transform="rotate(-26 19.5 17)"/>
+      <g class="m-ant"><circle class="m-wave" cx="32" cy="5" r="4"/><circle class="m-wave w2" cx="32" cy="5" r="4"/><circle class="m-wave w3" cx="32" cy="5" r="4"/>
+        <path d="M32 14V7.5" stroke="${dark}" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="5.5" r="2.6" fill="var(--mascot)" stroke="${dark}" stroke-width="1.2"/></g>
+      <rect x="10" y="14" width="44" height="50" rx="9" fill="var(--mascot)"/>
+      <rect x="10" y="14" width="44" height="50" rx="9" fill="none" stroke="${dark}" stroke-opacity=".35" stroke-width="1.4"/>
+      <path d="M15 19.5q0-2.5 2.5-2.5h29" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <rect x="15.5" y="20" width="33" height="27" rx="5" fill="${scr}" stroke="${dark}" stroke-opacity=".45" stroke-width="1.2"/>
+      <circle cx="24" cy="55.5" r="2.3" fill="${dark}" opacity=".55"/><rect x="31" y="54" width="10" height="3" rx="1.5" fill="${dark}" opacity=".4"/>
+      ${BODY_EXTRA[extra]?`<g transform="translate(0 6)">${BODY_EXTRA[extra]}</g>`:""}
       <g class="m-face">
-        <ellipse cx="16.5" cy="37.5" rx="4.2" ry="2.5" fill="#ff6b8a" opacity=".4"/><ellipse cx="47.5" cy="37.5" rx="4.2" ry="2.5" fill="#ff6b8a" opacity=".4"/>
+        <ellipse cx="20.5" cy="38.5" rx="2.6" ry="1.5" fill="#ff7a93" opacity=".45"/><ellipse cx="43.5" cy="38.5" rx="2.6" ry="1.5" fill="#ff7a93" opacity=".45"/>
         <g class="m-eyes">
-          <g class="m-eye"><ellipse cx="23.5" cy="29.5" rx="3.9" ry="5.3" fill="${ink}"/><circle cx="24.9" cy="27.4" r="1.5" fill="#fff"/><circle cx="22.4" cy="31.8" r=".7" fill="#fff"/></g>
-          <g class="m-eye"><ellipse cx="40.5" cy="29.5" rx="3.9" ry="5.3" fill="${ink}"/><circle cx="41.9" cy="27.4" r="1.5" fill="#fff"/><circle cx="39.4" cy="31.8" r=".7" fill="#fff"/></g>
-          <path class="m-happy" d="M19.5 31q4-5.5 8 0M36.5 31q4-5.5 8 0" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/>
-          <path class="m-closed" d="M19.5 30q4 3 8 0M36.5 30q4 3 8 0" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linecap="round"/>
-          <g class="m-spiral" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"><path d="M23.5 29.5m-1 0a1 1 0 1 1 2 0a2 2 0 1 1-4 0a3 3 0 1 1 6 0a4 4 0 1 1-8 0"/><path d="M40.5 29.5m-1 0a1 1 0 1 1 2 0a2 2 0 1 1-4 0a3 3 0 1 1 6 0a4 4 0 1 1-8 0"/></g>
-          <g class="m-wow"><circle cx="23.5" cy="29.5" r="3.4" fill="#fff" stroke="${ink}" stroke-width="1.6"/><circle cx="23.5" cy="29.5" r="1.4" fill="${ink}"/><circle cx="40.5" cy="29.5" r="3.4" fill="#fff" stroke="${ink}" stroke-width="1.6"/><circle cx="40.5" cy="29.5" r="1.4" fill="${ink}"/></g>
+          <g class="m-eye"><rect x="23" y="28" width="3.6" height="6" rx="1.8" fill="${ink}"/></g>
+          <g class="m-eye"><rect x="37.4" y="28" width="3.6" height="6" rx="1.8" fill="${ink}"/></g>
+          <path class="m-happy" d="M22.3 33q2.5-4 5 0M36.7 33q2.5-4 5 0" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+          <path class="m-closed" d="M22.3 31.5q2.5 2 5 0M36.7 31.5q2.5 2 5 0" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>
+          <g class="m-spiral" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"><path d="M24.8 31m-.8 0a.8 .8 0 1 1 1.6 0a1.6 1.6 0 1 1-3.2 0a2.4 2.4 0 1 1 4.8 0"/><path d="M39.2 31m-.8 0a.8 .8 0 1 1 1.6 0a1.6 1.6 0 1 1-3.2 0a2.4 2.4 0 1 1 4.8 0"/></g>
+          <g class="m-wow" fill="${ink}"><circle cx="24.8" cy="31" r="2.6"/><circle cx="39.2" cy="31" r="2.6"/><circle cx="25.6" cy="30.2" r=".8" fill="#fff"/><circle cx="40" cy="30.2" r=".8" fill="#fff"/></g>
         </g>
-        <path class="m-brow" d="M19 22.5l6.5 1.8M45 22.5l-6.5 1.8" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>
-        <path class="m-mouth" d="M28.5 38.5q3.5 3.2 7 0" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-        <path class="m-sadb" d="M28.5 40.5q3.5-2.8 7 0" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
-        <path class="m-ooh" d="M28 40q2-1.6 4 0t4 0" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>
-        <ellipse class="m-o" cx="32" cy="39.8" rx="2.5" ry="2.3" fill="${ink}"/>
-        ${FACE_EXTRA[extra]||""}<g class="m-cool">${FACE_EXTRA.shades}</g>
+        <path class="m-brow" d="M22 25.5l5 1.3M42 25.5l-5 1.3" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>
+        <path class="m-mouth" d="M29 38q3 2.6 6 0" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>
+        <path class="m-sadb" d="M29 40q3-2.4 6 0" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>
+        <path class="m-ooh" d="M28.6 39.5q1.7-1.3 3.4 0t3.4 0" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/>
+        <ellipse class="m-o" cx="32" cy="39.2" rx="2" ry="1.9" fill="${ink}"/>
+        ${FACE_EXTRA[extra]?`<g transform="translate(32 31) scale(.82) translate(-32 -29.5)">${FACE_EXTRA[extra]}</g>`:""}<g class="m-cool"><g transform="translate(32 31) scale(.82) translate(-32 -29.5)">${FACE_EXTRA.shades}</g></g>
       </g>
-      ${HAT_SVG[hat]||""}
-      <g class="m-stars" fill="#fcc419"><path d="M12 6l1.2 2.6 2.8.4-2 2 .5 2.8L12 12.4 9.5 13.8l.5-2.8-2-2 2.8-.4z"/><path d="M52 4l1 2.2 2.4.3-1.7 1.7.4 2.4L52 9.4l-2.1 1.2.4-2.4-1.7-1.7 2.4-.3z"/></g>
+      ${HAT_SVG[hat]?`<g transform="translate(32 16) scale(.82) translate(-32 -9)">${HAT_SVG[hat]}</g>`:""}
+      <g class="m-stars" fill="#fcc419"><path d="M9 8l1.2 2.6 2.8.4-2 2 .5 2.8L9 14.4 6.5 15.8l.5-2.8-2-2 2.8-.4z"/><path d="M55 6l1 2.2 2.4.3-1.7 1.7.4 2.4L55 11.4l-2.1 1.2.4-2.4-1.7-1.7 2.4-.3z"/></g>
     </g>
-    <text class="m-z" x="51" y="6" font-size="9" font-weight="700" fill="var(--muted)">z</text><text class="m-z z2" x="56" y="0" font-size="7" font-weight="700" fill="var(--muted)">z</text>
+    <text class="m-z" x="51" y="10" font-size="9" font-weight="700" fill="var(--muted)">z</text><text class="m-z z2" x="56" y="4" font-size="7" font-weight="700" fill="var(--muted)">z</text>
   </g></svg>`;
 }
 const mascots=new Set(); let mascotMood="idle", moodTimer=null, mascotSeq=0, lastActive=Date.now();
@@ -207,4 +214,5 @@ const SAYS=()=>L2(["¡Hola!","¡A por ese trabajo!","Aquí estoy","¿Buscamos of
 
 /* in the page: Pip lives in Claude's panel, and the palette button opens the personalization */
 (()=>{ pet.mount();
+  const tb=document.querySelector(".tabs"); if(tb) tb.addEventListener("wheel",e=>{ if(tb.scrollWidth>tb.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){ tb.scrollLeft+=e.deltaY; e.preventDefault(); } },{passive:false});
   const b=document.getElementById("look-btn"); if(b){ b.onclick=openLook; b.title=b.ariaLabel=L2("Personalización","Personalization"); } })();
