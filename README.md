@@ -20,7 +20,7 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 
 | | |
 |---|---|
-| **Searches for you** | On LinkedIn, on EURES (the European public job service, every trade) and on software and games sites. It can also search while it is closed and tell you. |
+| **Searches for you** | On LinkedIn, on EURES (the European public job service, every trade) and on software and games sites, and for remote work on Remote OK, Remotive, We Work Remotely and Working Nomads, keeping only the jobs you can take from where you live (in Spain, also companies that hire remotely on a Spanish contract). It can also search while it is closed and tell you. |
 | **Says which ones are worth it** | Claude reads each posting, scores it and explains why it fits you and what you are missing. |
 | **Writes the CV and the letter** | For each posting, using only what is in your profile. Edit them in Radar and save them as PDF. |
 | **Tells you what it pays** | The pay in the posting or, if there is none, an estimate with its sources. |
@@ -116,6 +116,6 @@ To use an [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) folder
 
 ## Credits
 
-The LinkedIn and freehire searchers come from [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (MIT) and the PDF viewer is [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). For personal use only: respect the terms of each site. Radar is an independent project, not related to Anthropic.
+The LinkedIn and freehire searchers come from [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (MIT) and the PDF viewer is [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). The remote boards were picked from [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) and the Spanish-contract companies come from [remote-es/remotes](https://github.com/remote-es/remotes); each remote posting links to the board it came from. For personal use only: respect the terms of each site. Radar is an independent project, not related to Anthropic.
 
 Made by [JaimeGR23](https://github.com/JaimeGR23).

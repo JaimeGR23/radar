@@ -416,7 +416,7 @@ function jobRow(j,{search=false}={}){
   const meta=h("div",{class:"jmeta"},h("span",{text:j.company||"—"}),
     when?h("span",{text:"· "+T("postedOn",fmtYmd(String(when).slice(0,10),{day:"numeric",month:"short"}))}):null,
     !search&&seen?h("span",{text:"· "+T("firstSeen",fmtYmd(seen,{day:"numeric",month:"short"}))}):null,
-    h("span",{text:"· "+String(j.portal||"").replace("-search","")}),
+    h("span",{text:"· "+(j.via?(LANG==="es"?"vía ":"via ")+j.via:String(j.portal||"").replace("-search",""))}),
     Number(j.rank_score)>0?h("span",{class:"score",title:T("score"),text:j.rank_score+"/100"}):null);
   const acts=h("div",{class:"jacts"},
     h("button",{class:"btn ai",onclick:()=>evaluateJob(j)},T("evaluate")),
@@ -509,7 +509,7 @@ function openScrapeCfg(){
   const c=state.scrape?.config||{sources:{}}, S=c.sources||{};
   const q=h("textarea",{id:"cfg-q",rows:10}); q.value=(S.linkedin?.queries||S.freehire?.queries||[]).join("\n");
   const l=h("textarea",{id:"cfg-l",rows:3}); l.value=(S.linkedin?.locations||[]).join("\n");
-  const games=/\bgam(e|es|ing)\b|videojuego|gameplay/i.test(q.value), portals=["linkedin","freehire","company-boards","workwithindies","tecnoempleo","eures"].filter(k=>!["company-boards","workwithindies"].includes(k)||games||S[k]?.runs||S[k]&&S[k].enabled!==false);
+  const games=/\bgam(e|es|ing)\b|videojuego|gameplay/i.test(q.value), portals=["linkedin","freehire","company-boards","workwithindies","tecnoempleo","eures","remote-boards"].filter(k=>!["company-boards","workwithindies"].includes(k)||games||S[k]?.runs||S[k]&&S[k].enabled!==false);
   const boxes=portals.map(k=>{ const cb=h("input",{type:"checkbox",id:"cfg-"+k}); cb.checked=S[k]?S[k].enabled!==false:false; return [k,cb]; });
   const inc=h("input",{type:"text",id:"cfg-inc",value:c.include||"",placeholder:"…"});
   const exc=h("input",{type:"text",id:"cfg-exc",value:c.exclude||"",placeholder:"senior, becario, …"});
@@ -524,7 +524,7 @@ function openScrapeCfg(){
     h("div",{class:"ag-sub",text:T("cfgHint")}),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),state.feat?.ownProfile?h("button",{class:"btn",style:"margin-left:auto",onclick:openProfile},LANG==="es"?"Mi perfil":"My profile"):null));
 }
-const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",eures:"EURES (empleo público, todos los oficios)"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",eures:"EURES (public employment, every trade)"};
+const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",eures:"EURES (empleo público, todos los oficios)","remote-boards":"webs de teletrabajo y empresas con contrato español en remoto"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",eures:"EURES (public employment, every trade)","remote-boards":"remote job boards and remote jobs on a Spanish contract"};
 /* ---- Claude: each person signs in with their own account, on Anthropic's page ---- */
 async function connectClaude(opts={}){ try{ await api("/api/claude/connect",{method:"POST",body:JSON.stringify(opts)}); await load(); }catch(e){ toast(e.message); } }
 function fillConnect(el){

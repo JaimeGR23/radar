@@ -1,0 +1,191 @@
+{
+ "_comment": "Companies that hire people living in Spain, fully remote, on a Spanish employment contract (not self-employed), from the community list github.com/remote-es/remotes. Only those whose careers board is on an ATS that company-boards can read; each board answered on 2026-12-07.",
+ "companies": [
+  {
+   "name": "11Onze",
+   "sector": "remote-es",
+   "ats": "breezy",
+   "slug": "11onze"
+  },
+  {
+   "name": "Affirm",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "affirm"
+  },
+  {
+   "name": "Ankorstore",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "ankorstore"
+  },
+  {
+   "name": "APIUX",
+   "sector": "remote-es",
+   "ats": "teamtailor",
+   "slug": "apiuxtech.na"
+  },
+  {
+   "name": "Appfire",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "appfire"
+  },
+  {
+   "name": "Blacklane",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "blacklane"
+  },
+  {
+   "name": "Brainly",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "brainly"
+  },
+  {
+   "name": "Capchase",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "capchase"
+  },
+  {
+   "name": "Chartboost",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "chartboost"
+  },
+  {
+   "name": "Clovr Labs",
+   "sector": "remote-es",
+   "ats": "teamtailor",
+   "slug": "clovrlabs"
+  },
+  {
+   "name": "Contentsquare",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "contentsquare"
+  },
+  {
+   "name": "dLocal",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "dlocal"
+  },
+  {
+   "name": "DocPlanner",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "docplanner"
+  },
+  {
+   "name": "EcoVadis",
+   "sector": "remote-es",
+   "ats": "smartrecruiters",
+   "slug": "ecovadis"
+  },
+  {
+   "name": "Edpuzzle",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "edpuzzle"
+  },
+  {
+   "name": "HolidayPirates",
+   "sector": "remote-es",
+   "ats": "personio",
+   "slug": "holidaypirates"
+  },
+  {
+   "name": "Kodify",
+   "sector": "remote-es",
+   "ats": "recruitee",
+   "slug": "kodify"
+  },
+  {
+   "name": "Maze",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "mazedesign"
+  },
+  {
+   "name": "mediasmart",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "mediasmart"
+  },
+  {
+   "name": "Mitek",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "miteksystems-2"
+  },
+  {
+   "name": "Mood",
+   "sector": "remote-es",
+   "ats": "breezy",
+   "slug": "mood"
+  },
+  {
+   "name": "Product Hackers",
+   "sector": "remote-es",
+   "ats": "teamtailor",
+   "slug": "producthackers"
+  },
+  {
+   "name": "Qonto",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "qonto"
+  },
+  {
+   "name": "Qualifyze",
+   "sector": "remote-es",
+   "ats": "recruitee",
+   "slug": "qualifyzegmbh"
+  },
+  {
+   "name": "Remote",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "remotecom"
+  },
+  {
+   "name": "SeQura",
+   "sector": "remote-es",
+   "ats": "recruitee",
+   "slug": "sequra"
+  },
+  {
+   "name": "Stream",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "stream"
+  },
+  {
+   "name": "The Knot Worldwide",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "theknotworldwide"
+  },
+  {
+   "name": "Twilio",
+   "sector": "remote-es",
+   "ats": "greenhouse",
+   "slug": "twilio"
+  },
+  {
+   "name": "Voicemod",
+   "sector": "remote-es",
+   "ats": "ashby",
+   "slug": "voicemod"
+  },
+  {
+   "name": "Welocalize",
+   "sector": "remote-es",
+   "ats": "lever",
+   "slug": "weloglobal"
+  }
+ ]
+}
