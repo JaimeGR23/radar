@@ -33,6 +33,8 @@ async function get(url: string, ms = 20000): Promise<Response> {
   }
   throw new Error("too many redirects");
 }
+/** A public page's HTML (same address checks as postings), or "" when it does not answer. */
+export async function readPage(url: string): Promise<string> { const r = await get(url); return r.ok ? readText(r) : ""; }
 /** The body as text, cut at a few megabytes: a posting is never bigger. */
 async function readText(r: Response): Promise<string> {
   const reader = r.body?.getReader(); if (!reader) return "";

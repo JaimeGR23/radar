@@ -10,7 +10,7 @@ import { decodeEntities, fetchJSON, fetchText, htmlToText, isoDate, xmlBlocks, x
 
 export type Ats =
   | "greenhouse" | "lever" | "lever-eu" | "ashby" | "smartrecruiters"
-  | "teamtailor" | "recruitee" | "personio" | "breezy" | "workday"
+  | "teamtailor" | "recruitee" | "personio" | "breezy" | "workday" | "workable"
 
 export interface Company {
   name: string
@@ -38,7 +38,9 @@ export interface PostingDetail extends Posting {
 
 import COMPANIES from "../companies.json"
 
-export function loadCompanies(): Company[] {
+/** The bundled list, or the person's own list (Radar's "my companies") when a file is given. */
+export function loadCompanies(file?: string): Company[] {
+  if (file) return (JSON.parse(readFileSync(file, "utf8")).companies ?? []) as Company[]
   return COMPANIES.companies as Company[]
 }
 
@@ -211,6 +213,22 @@ async function breezyDetail(c: Company, id: string): Promise<string | null> {
   return body ? htmlToText(body) : null
 }
 
+// ---------- Workable (public widget API) ----------
+interface WkJob { title: string; shortcode: string; url: string; telecommuting?: boolean; published_on?: string; city?: string; country?: string; locations?: { city?: string; country?: string }[]; description?: string }
+const wkJobs = async (c: Company, details = false) => (await fetchJSON<{ jobs: WkJob[] }>(`https://apply.workable.com/api/v1/widget/accounts/${c.slug}${details ? "?details=true" : ""}`))?.jobs ?? []
+function wkPlace(j: WkJob): string | null {
+  const places = (j.locations?.length ? j.locations : [{ city: j.city, country: j.country }]).map((l) => [l.city, l.country].filter(Boolean).join(", ")).filter(Boolean)
+  const where = [...new Set(places)].join("; ")
+  return where ? `${where}${j.telecommuting ? " (remote)" : ""}` : j.telecommuting ? "Remote" : null
+}
+async function workableList(c: Company): Promise<Posting[]> {
+  return (await wkJobs(c)).map((j) => mk(c, j.shortcode, { title: j.title.trim(), location: wkPlace(j), date: isoDate(j.published_on), url: j.url }))
+}
+async function workableDetail(c: Company, id: string): Promise<string | null> {
+  const j = (await wkJobs(c, true)).find((x) => x.shortcode === id)
+  return j?.description ? htmlToText(j.description) : null
+}
+
 // ---------- Workday (CXS JSON endpoint) ----------
 // Workday boards are large (NVIDIA lists 1,000+ roles), so they are searched
 // server-side with the query terms instead of being listed in full.
@@ -266,6 +284,7 @@ export async function listPostings(c: Company, queryTerms: string[]): Promise<Po
     case "recruitee": return recruiteeList(c)
     case "personio": return personioList(c)
     case "breezy": return breezyList(c)
+    case "workable": return workableList(c)
     case "workday": return workdayList(c, queryTerms)
   }
 }
@@ -281,6 +300,7 @@ export async function postingDescription(c: Company, jobId: string): Promise<str
     case "recruitee": return recruiteeDetail(c, jobId)
     case "personio": return personioDetail(c, jobId)
     case "breezy": return breezyDetail(c, jobId)
+    case "workable": return workableDetail(c, jobId)
     case "workday": return workdayDetail(c, jobId)
   }
 }

@@ -162,6 +162,8 @@ function pickActions(j){
     h("button",{class:"btn ai",onclick:()=>{ askClaude(LANG==="es"?`Háblame más de la oferta "${j.title}" en ${j.company} (${j.url}). Lee el texto si puedes y dime cómo enfocaría la candidatura.`:`Tell me more about "${j.title}" at ${j.company} (${j.url}) and how I should pitch my application.`); }},T("pkAsk")),
     h("button",{class:"btn danger",onclick:()=>dismiss(j)},T("skip")));
 }
+function contactsLabel(j){ const c=j.contacts; if(!c?.length) return null;
+  return h("button",{class:"lbl green",style:"background:none;cursor:pointer",title:L2("Conoces a gente en esta empresa","You know people at this company"),onclick:()=>openContacts(j),text:L2(c.length===1?`Conoces a ${c[0].name}`:`Conoces a ${c.length} personas`,c.length===1?`You know ${c[0].name}`:`You know ${c.length} people`)}); }
 function pickCard(j){
   const sc=Number(j.rank_score)||0, cls=sc>=70?"":sc>=55?"mid":"low", url=safeUrl(j.url);
   const pin='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m12.596 11.596-3.535 3.536a1.5 1.5 0 0 1-2.122 0l-3.535-3.536a6.5 6.5 0 1 1 9.192-9.193 6.5 6.5 0 0 1 0 9.193Zm-1.06-8.132v-.001a5 5 0 1 0-7.072 7.072L8 14.07l3.536-3.534a5 5 0 0 0 0-7.072ZM8 9a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 9Z"/></svg>';
@@ -173,6 +175,7 @@ function pickCard(j){
       url?h("a",{class:"ptitle",href:url,target:"_blank",rel:"noopener noreferrer",text:j.title}):h("span",{class:"ptitle",text:j.title}),
       h("div",{class:"pmeta"},h("b",{style:"color:var(--fg)",text:j.company||""}),place,lvl?h("span",{class:"lbl blue",text:lvl}):null,
         state.fresh.has(j.key)?h("span",{class:"lbl fresh",text:T("scFresh")}):null,
+        contactsLabel(j),
         j.posted_date?h("span",{text:T("postedOn",fmtYmd(j.posted_date,{day:"numeric",month:"short"}))}):null),
       j.radar_what?h("div",{class:"pwhat"},h("b",{text:T("pkWhat")+": "}),j.radar_what):null,
       j.radar_why?h("div",{class:"pwhy",text:j.radar_why}):null,
@@ -185,7 +188,7 @@ function maybeRow(j){
   const sc=Number(j.rank_score)||0, url=safeUrl(j.url);
   return h("div",{class:"maybe-row"},h("div",{class:"pscore "+(sc>=55?"mid":"low"),text:String(sc)}),
     h("div",{style:"min-width:0"},url?h("a",{class:"jtitle",href:url,target:"_blank",rel:"noopener noreferrer",text:j.title}):h("span",{class:"jtitle",text:j.title}),
-      h("div",{class:"jmeta"},h("span",{text:[j.company,j.location].filter(Boolean).join(" · ")})),
+      h("div",{class:"jmeta"},h("span",{text:[j.company,j.location].filter(Boolean).join(" · ")}),contactsLabel(j)),
       j.radar_why?h("div",{class:"ag-sub",style:"margin-top:2px",text:j.radar_why}):null),
     h("div",{class:"jacts"},url&&state.feat?.ownProfile?h("a",{class:"btn primary",href:url,style:"text-decoration:none"},L2("Ver oferta","See posting")):null,...prepActions(j),
       h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key:j.key,fit:"high",status:"new"}); }},T("star")),

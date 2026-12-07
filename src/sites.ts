@@ -16,6 +16,7 @@ export const PORTAL_INFO: Record<string, string> = {
   freehire: "freehire: software and tech jobs, mostly remote or in tech hubs",
   "company-boards": "the careers pages of about 200 video game studios",
   workwithindies: "Work With Indies: independent video game studios",
+  "remote-boards": "remote-only job boards (Remote OK, Remotive, We Work Remotely, Working Nomads), mostly tech, marketing, support and design, plus companies that hire remotely on a Spanish contract (only for people in Spain)",
 };
 
 export function sitesPrompt(jobs: string[], places: string[], remote: boolean, language: "Spanish" | "English", portals: string[]): string {

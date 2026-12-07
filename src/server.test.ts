@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
-import { parseCsv, readUsage, reword, rowKeys, STATUSES, toCsv, trackedMatcher } from "./server";
+import { parseCsv, readUsage, reword, rowKeys, scrapeTasks, STATUSES, toCsv, trackedMatcher } from "./server";
 
 // The mail tests need OpenSSL to make a certificate. Without it they show as skipped, never as passed; in CI it must be there.
 const OPENSSL = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f));
@@ -401,4 +401,12 @@ describe("postings already in the tracker", () => {
   test("same title at a company whose name holds the other", () => expect(is("Ubisoft", "Gameplay Programmer")).toBe(true));
   test("a different role at that company is new", () => expect(is("Ubisoft", "Engine Programmer")).toBe(false));
   test("short names do not match by containment", () => expect(is("EA", "Gameplay Programmer")).toBe(false));
+});
+
+test("the remote boards are searched once, with every job and where the person lives", () => {
+  const cfg = { sources: { linkedin: { enabled: false, queries: ["graphics programmer", "rendering engineer"], locations: ["Valencia, Spain"] }, "remote-boards": { enabled: true } } };
+  const t = scrapeTasks(cfg as any, 7).filter(x => x.portal === "remote-boards");
+  expect(t.length).toBe(1);
+  expect(t[0].args).toEqual(["search", "-q", "graphics programmer|rendering engineer", "--from", "Valencia, Spain", "--jobage", "7", "--format", "json"]);
+  expect(scrapeTasks({ sources: { ...cfg.sources, "remote-boards": { enabled: false } } } as any, 7).some(x => x.portal === "remote-boards")).toBe(false);
 });

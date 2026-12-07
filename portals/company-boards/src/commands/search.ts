@@ -6,6 +6,7 @@ export interface SearchOpts {
   location?: string
   exclude?: string
   sector?: string
+  file?: string
   company?: string
   jobage?: number
   page: number
@@ -46,7 +47,7 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     const sectors = splitTerms(opts.sector)
     const companyTerms = splitTerms(opts.company)
 
-    let companies: Company[] = loadCompanies()
+    let companies: Company[] = loadCompanies(opts.file)
     if (sectors.length) companies = companies.filter((c) => sectors.includes(c.sector.toLowerCase()))
     if (companyTerms.length) companies = companies.filter((c) => companyTerms.some((t) => c.name.toLowerCase().includes(t)))
 
