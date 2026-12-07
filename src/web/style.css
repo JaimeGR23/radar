@@ -837,3 +837,11 @@ body{overflow-x:clip}
 :root[data-font="mono"][data-font]{--f-body:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;--f-display:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
 :root[data-font="cond"][data-font]{--f-body:"Bahnschrift Condensed","Avenir Next Condensed","Arial Narrow",Bahnschrift,Impact,sans-serif;--f-display:"Bahnschrift Condensed","Avenir Next Condensed","Arial Narrow",Bahnschrift,Impact,sans-serif}
 :root[data-font="round"][data-font]{--f-body:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Varela Round","Segoe UI",sans-serif;--f-display:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Varela Round","Segoe UI",sans-serif}
+/* what Claude says about an email it writes for you */
+.ml-talk{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.ml-talk .msg{max-width:88%;font-size:13.5px}
+.ml-talk .msg.bot{display:flex;flex-direction:column;gap:2px}
+.ml-who{font-size:11.5px;color:var(--muted);font-weight:600}
+.ml-talk .msg.ml-wait{flex-direction:row;align-items:center;gap:8px;color:var(--muted)}
+.ml-wait .dots{display:inline-flex;gap:3px}.ml-wait .dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:m-dot 1.2s ease-in-out infinite}.ml-wait .dots i:nth-child(2){animation-delay:.2s}.ml-wait .dots i:nth-child(3){animation-delay:.4s}
+.ml-draft[readonly]{opacity:.6}
