@@ -1,5 +1,5 @@
 /**
- * Radar's engine: serves the window (index.html) on 127.0.0.1 and a small JSON API over plain files in the
+ * Radar's engine: serves the window (src/web, put together in web/page.ts) on 127.0.0.1 and a small JSON API over plain files in the
  * data folder (see root.ts): job_search_tracker.csv, job_scraper/seen_jobs.json and radar/*.json.
  * Binds to loopback only; every write needs the X-Radar header (a cross-site page cannot send it without a
  * CORS preflight, which this server never answers). AI features run Claude Code headless if it is installed.
@@ -11,7 +11,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
-import INDEX_HTML from "./index.html" with { type: "text" };
+import { INDEX_HTML } from "./web/page";
 import { readPosting } from "./posting";
 import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo } from "./profile";
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radar</title>
+<link rel="icon" href="/icon.ico?dark" sizes="16x16 32x32 48x48 256x256">
+<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const e=document.documentElement.dataset, t=get("radar.theme","auto"); e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t; }; paintLook(); q.addEventListener("change",paintLook); })();</script>
+<style>
+<!--@style-->
+</style>
+</head>
+<body>
+<header class="gh-top">
+  <div class="top-in">
+    <div class="brand">
+      <svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="logo-bg" x2="0" y2="1"><stop stop-color="#2a2d35"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient><linearGradient id="logo-sweep"><stop stop-color="#8fe3c0" stop-opacity="0"/><stop offset="1" stop-color="#8fe3c0" stop-opacity=".9"/></linearGradient></defs><rect x=".7" y=".7" width="98.6" height="98.6" rx="22.5" fill="url(#logo-bg)" stroke="#4a4f5b" stroke-width="1.4"/><path d="M50 50 26 26A34 34 0 0 1 74 26Z" fill="url(#logo-sweep)"/><g fill="none" stroke="#8fe3c0"><circle cx="50" cy="50" r="18" stroke-width="3" opacity=".5"/><circle cx="50" cy="50" r="34" stroke-width="4.5"/><path d="M50 50 73.3 26.7" stroke-width="4.5" stroke-linecap="round"/></g><circle cx="36" cy="60" r="6" fill="#fff"/></svg>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#profile" id="rh-owner" class="me-btn"></a><span class="sep">/</span><b data-i18n="repoName"></b><span class="gh-label" data-i18n="private"></span></nav>
+    </div>
+    <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text"></span><button class="ver" id="ver"></button>
+      <button class="icon-btn" id="notify" aria-pressed="false" title="Reminders"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z"/></svg></button>
+      <button class="icon-btn" id="help">?</button>
+      <button class="icon-btn" id="lang" title="Language" aria-label="Language"></button></div>
+  </div>
+</header>
+<div class="repohead">
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" data-view="overview" aria-selected="true"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75C0 1.784.784 1 1.75 1ZM1.5 2.75v10.5c0 .138.112.25.25.25h4V2.5h-4a.25.25 0 0 0-.25.25Zm5.75-.25v11h7a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25Z"/></svg><span data-i18n="tabOverview"></span></span></button>
+    <button class="tab" role="tab" data-view="calendar" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.75 0a.75.75 0 0 1 .75.75V2h5V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 0 1 4.75 0ZM2.5 7.5v6.75c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V7.5Zm10.75-4H2.75a.25.25 0 0 0-.25.25V6h11V3.75a.25.25 0 0 0-.25-.25Z"/></svg><span data-i18n="tabCalendar"></span><span class="Counter" id="cnt-events"></span></span></button>
+    <button class="tab" role="tab" data-view="apps" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg><span data-i18n="tabApps"></span><span class="Counter" id="cnt-apps"></span></span></button>
+    <button class="tab" role="tab" data-view="mail" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 2h12.5c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 14H1.75A1.75 1.75 0 0 1 0 12.25v-8.5C0 2.784.784 2 1.75 2ZM1.5 12.251c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V5.809L8.38 9.397a.75.75 0 0 1-.76 0L1.5 5.809v6.442Zm13-8.181v-.32a.25.25 0 0 0-.25-.25H1.75a.25.25 0 0 0-.25.25v.32L8 7.88Z"/></svg><span data-i18n="tabMail"></span><span class="Counter" id="cnt-mail"></span></span></button>
+    <button class="tab" role="tab" data-view="jobs" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.75 0h2.5C10.216 0 11 .784 11 1.75V3h3.25c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-8.5C0 3.784.784 3 1.75 3H5V1.75C5 .784 5.784 0 6.75 0ZM3.5 9.5a3.49 3.49 0 0 1-2-.627v4.377c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V8.873a3.49 3.49 0 0 1-2 .627Zm-1.75-5a.25.25 0 0 0-.25.25V6a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V4.75a.25.25 0 0 0-.25-.25H1.75ZM9.5 3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25V3Z"/></svg><span data-i18n="tabJobs"></span><span class="Counter" id="cnt-jobs"></span></span></button>
+    <button class="tab" role="tab" data-view="prep" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(0 1)" d="M8 1.5 0 5l8 3.5L14.5 5.66V10a.75.75 0 0 0 1.5 0V5L8 1.5Zm0 1.64L12.25 5 8 6.86 3.75 5 8 3.14ZM3 7.7v3.05c0 .3.18.57.45.69C4.6 11.94 6.2 12.5 8 12.5s3.4-.56 4.55-1.06a.75.75 0 0 0 .45-.69V7.7l-1.5.66v1.89A9.4 9.4 0 0 1 8 11a9.4 9.4 0 0 1-3.5-.75V8.36L3 7.7Z"/></svg><span data-i18n="tabPrep"></span><span class="Counter" id="cnt-prep"></span></span></button>
+    <button class="tab" role="tab" data-view="notes" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></svg><span data-i18n="tabNotes"></span><span class="Counter" id="cnt-notes"></span></span></button>
+    <button class="tab" role="tab" data-view="insights" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.28 9.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.25-3.25a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/></svg><span data-i18n="tabInsights"></span></span></button>
+    <button class="tab tab-chat-btn" role="tab" data-view="chat" aria-selected="false"><span class="tab-in"><svg class="oc" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg><span data-i18n="tabChat"></span></span></button>
+  </nav>
+</div>
+
+<div class="shell" id="shell">
+  <main class="main">
+    <div class="banner" id="banner" hidden></div>
+
+    <section class="view" id="view-overview">
+      <div class="hero">
+        <div class="next" id="next-card"></div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+      <div class="card" style="margin-bottom:16px"><h2><span data-i18n="yourWeek"></span> <span class="muted" style="font-family:var(--f-body);font-weight:400;font-size:12.5px" data-i18n="yourWeekSub"></span></h2><div class="weekstrip" id="weekstrip"></div></div>
+      <div class="cols3">
+        <div class="card"><h2><span data-i18n="next14"></span> <span class="count" id="ag-count"></span></h2><div class="agenda" id="agenda"></div></div>
+        <div class="card"><h2><span data-i18n="todo"></span> <span class="count" id="todo-count"></span></h2><div class="todo" id="todo"></div></div>
+        <div class="grid" style="align-content:start">
+          <div class="card"><h2 data-i18n="funnel"></h2><div class="funnel" id="funnel"></div></div>
+          <div class="card"><h2><span data-i18n="topJobs"></span> <span class="count" id="topjobs-count"></span></h2><div class="mini-jobs" id="topjobs"></div></div>
+          <div class="card"><h2 data-i18n="activity"></h2><div class="act" id="activity"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-jobs" hidden>
+      <div class="page-title"><h2 data-i18n="jobsTitle"></h2><span class="muted" id="jobs-sum"></span>
+        <div class="seg" role="group" style="margin-left:auto"><button id="jm-top" aria-pressed="true" data-i18n="jmTop"></button><button id="jm-search" aria-pressed="false" data-i18n="jmSearch"></button></div></div>
+      <div id="jobs-top">
+        <div class="scrape-card" id="scrape-card">
+          <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div>
+            <div class="sc-prog" id="sc-prog" hidden><div class="sc-bar"><span id="sc-bar"></span></div><div class="sc-msg" id="sc-msg"></div></div></div>
+          <div class="sc-acts"><button class="btn primary" id="sc-btn" data-i18n="scGo"></button><button class="btn" id="sc-cfg" data-i18n="scCfg"></button><button class="btn" id="sc-al"></button></div>
+        </div>
+        <div id="picks"></div>
+        <div hidden><div class="chips" id="jobs-chips"></div><select id="jsort"></select><input type="search" id="jq"><b id="jobs-head"></b><span id="jobs-head-sub"></span><div id="jobs-list"></div></div>
+      </div>
+      <div id="jobs-search" hidden>
+        <div class="jobs-toolbar"><input type="search" id="hq" style="max-width:none;flex:1" aria-label="Search history"><select id="hstatus" style="width:auto" aria-label="Status"></select></div>
+        <div class="box" style="margin-bottom:16px"><div class="box-head"><b id="h-head"></b><span class="muted" id="h-sub"></span></div><div id="h-list"></div></div>
+        <details class="adv"><summary data-i18n="advSearch"></summary>
+        <div class="box" style="margin-top:12px">
+          <form class="searchform" id="sform">
+            <div class="field"><label class="label" for="s-q" data-i18n="sQuery"></label><input type="text" id="s-q"></div>
+            <div class="field"><label class="label" for="s-loc" data-i18n="sLoc"></label><input type="text" id="s-loc" value="European Union"></div>
+            <div class="field"><label class="label" for="s-portal" data-i18n="sPortal"></label><select id="s-portal"><option value="linkedin">LinkedIn</option><option value="freehire">freehire</option></select></div>
+            <div class="field"><label class="label" for="s-age" data-i18n="sAge"></label><select id="s-age"><option value="1">24 h</option><option value="3">3 d</option><option value="7" selected>7 d</option><option value="14">14 d</option><option value="30">30 d</option></select></div>
+            <div class="field"><label class="label" for="s-remote" data-i18n="sRemote"></label><select id="s-remote"><option value="" data-i18n="sAny"></option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></div>
+            <div class="field"><label class="label" for="s-pages" data-i18n="sPages"></label><select id="s-pages"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></div>
+            <button class="btn primary" type="submit" id="s-go" data-i18n="search"></button>
+          </form>
+          <div class="searchstatus" id="s-status"></div>
+          <div id="s-results"></div>
+        </div>
+        <div class="chips" id="s-presets" style="margin-top:12px"></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="view" id="view-profile" hidden><div class="pf-wrap" id="profile-body"></div></section>
+    <section class="view" id="view-prep" hidden>
+      <div class="page-title"><h2 data-i18n="prepTitle"></h2><span class="muted" data-i18n="prepSub"></span></div>
+      <div class="pr-wrap"><div class="grid" id="pr-main"></div><aside class="grid" id="pr-side"></aside></div>
+    </section>
+    <section class="view" id="view-mail" hidden>
+      <div class="page-title"><h2 data-i18n="tabMail"></h2><span class="muted" id="ml-when"></span><span class="ml-btns"><button class="btn" id="ml-boxes"></button><button class="btn primary" id="ml-check"></button></span></div>
+      <div id="ml-prog" class="ml-prog" hidden><div class="ml-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div role="status"></div></div>
+      <div id="ml-none" class="card ml-none" hidden></div>
+      <div class="ml" id="ml"><section class="card ml-now" id="ml-now"></section>
+        <div class="ml-hist"><h3 data-i18n="mailHist"></h3><input type="search" id="ml-q"><div class="chips" id="ml-f"></div></div><div id="ml-items"></div></div>
+    </section>
+
+    <section class="view" id="view-notes" hidden>
+      <div class="page-title"><h2 data-i18n="notesTitle"></h2><span class="muted" data-i18n="notesSub"></span></div>
+      <div class="notes-wrap">
+        <div style="min-width:0">
+          <form class="composer" id="ncomp"><textarea id="n-text" aria-label="Note"></textarea>
+            <div class="bar"><select id="n-app" aria-label="Application"></select><label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="n-pin"><span data-i18n="pin"></span></label><span class="muted" style="font-size:12px;margin-left:auto" data-i18n="notesHint"></span><button class="btn primary small" type="submit" data-i18n="addNote"></button></div></form>
+          <div id="notes-list"></div>
+        </div>
+        <aside class="grid" style="align-content:start">
+          <input type="search" id="nq" aria-label="Search notes">
+          <div class="card"><h2 data-i18n="tags"></h2><div class="taglist" id="tags"></div></div>
+          <div class="card"><h2 data-i18n="templates"></h2><div class="taglist" id="ntpl"></div></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-insights" hidden>
+      <div class="page-title"><h2 data-i18n="insTitle"></h2><span class="muted" id="ins-range"></span></div>
+      <div class="ins-kpis" id="ins-kpis"></div>
+      <div class="card ins-card"><h2 data-i18n="insWeekly"></h2><div id="ins-weekly"></div></div>
+      <div class="card ins-card"><h2><span data-i18n="insStatus"></span> <span class="count" id="ins-total"></span></h2><div class="chart"><div class="langbar" id="langbar"></div><div class="lang-legend" id="langlegend"></div><div class="tip" id="lang-tip" hidden></div></div></div>
+      <div class="ins-grid">
+        <div class="card"><h2 data-i18n="insFunnel"></h2><div id="ins-funnel"></div></div>
+        <div class="card"><h2 data-i18n="insRole"></h2><div id="ins-role"></div></div>
+        <div class="card"><h2 data-i18n="insChannel"></h2><div id="ins-channel"></div></div>
+        <div class="card" id="ins-fit-card"><h2 data-i18n="insFit"></h2><div id="ins-fit"></div></div>
+      </div>
+      <div class="card ins-card" style="margin-top:16px"><h2><span data-i18n="insHeat"></span></h2><div class="chart"><div class="heat-wrap"><div class="heat" id="heat"></div></div><div class="heat-foot"><span id="heat-sum"></span><span class="heat-legend"><span data-i18n="less"></span><i style="background:var(--heat0)"></i><i style="background:var(--heat1)"></i><i style="background:var(--heat2)"></i><i style="background:var(--heat3)"></i><i style="background:var(--heat4)"></i><span data-i18n="more2"></span></span></div><div class="tip" id="heat-tip" hidden></div></div></div>
+    </section>
+
+    <section class="view" id="view-calendar" hidden>
+      <div class="cal-head">
+        <button class="btn small" id="cal-prev" aria-label="Previous">←</button>
+        <button class="btn small" id="cal-today" data-i18n="today"></button>
+        <button class="btn small" id="cal-next" aria-label="Next">→</button>
+        <h2 id="cal-title"></h2>
+        <div class="seg" style="margin-left:auto" role="group">
+          <button id="cal-mode-week" aria-pressed="true" data-i18n="week"></button>
+          <button id="cal-mode-month" aria-pressed="false" data-i18n="month"></button>
+        </div>
+        <button class="btn small" id="cal-add" data-i18n="addEvent"></button>
+        <a class="btn small" id="cal-ics" href="/api/events.ics" download="radar.ics" style="text-decoration:none;color:inherit" data-i18n="exportIcs"></a>
+      </div>
+      <div class="cal-wrap">
+        <div style="min-width:0">
+          <div id="cal-body"></div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--avail);border:1px dashed var(--avail-line)"></i><span data-i18n="lgFree"></span></span>
+            <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--surface-3) 0 3px,transparent 3px 6px)"></i><span data-i18n="lgFixed"></span></span>
+            <span><i class="sw" style="background:var(--accent)"></i><span data-i18n="k_interview"></span></span>
+            <span><i class="sw" style="background:#8a4fd1"></i><span data-i18n="k_test"></span></span>
+            <span><i class="sw" style="background:var(--good)"></i><span data-i18n="k_call"></span></span>
+            <span><i class="sw" style="background:var(--amber)"></i><span data-i18n="lgFollow"></span></span>
+          </div>
+        </div>
+        <aside class="card finder">
+          <h2 data-i18n="findSlot"></h2>
+          <div class="row">
+            <div class="field"><label class="label" for="f-dur" data-i18n="duration"></label>
+              <select id="f-dur"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option><option value="120">2 h</option></select></div>
+            <div class="field"><label class="label" for="f-tz" data-i18n="theirTz"></label><select id="f-tz"></select></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="field"><label class="label" for="f-from" data-i18n="from"></label><input type="date" id="f-from"></div>
+            <div class="field"><label class="label" for="f-to" data-i18n="to"></label><input type="date" id="f-to"></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn primary" id="f-run" data-i18n="search"></button>
+            <button class="btn" id="f-copy" disabled data-i18n="copyText"></button>
+            <button class="btn" id="f-avail" data-i18n="myHours"></button>
+          </div>
+          <div class="slots" id="f-slots"></div>
+          <pre class="outtext" id="f-text" hidden></pre>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-apps" hidden>
+      <div class="apps-head">
+        <input type="search" id="q" aria-label="Search">
+        <select id="sort" aria-label="Sort" style="width:auto"></select>
+        <div class="seg" role="group"><button id="mode-board" aria-pressed="true" data-i18n="board"></button><button id="mode-table" aria-pressed="false" data-i18n="table"></button></div>
+        <button class="btn primary" id="new-app" style="margin-left:auto" data-i18n="newApp"></button>
+      </div>
+      <div class="chips" id="filters" style="margin-bottom:14px"></div>
+      <div class="board" id="board"></div>
+      <div class="tbl-wrap" id="tablewrap" hidden></div>
+    </section>
+    <div class="footer-hint" id="hints"></div>
+  </main>
+
+  <aside class="chatpanel" id="chatpanel" aria-label="Claude">
+    <div class="ch-resize" id="ch-resize" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0"></div>
+    <div class="ch-h">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l1.9 5.2 5.6.2-4.4 3.4 1.6 5.4L10 12.5l-4.7 3.2 1.6-5.4L2.5 6.9l5.6-.2z" fill="var(--amber)"/></svg>
+      <h2 data-i18n="askClaude"></h2>
+      <button class="btn small" id="ch-new" data-i18n="newChat"></button>
+    </div>
+    <div class="ch-use" id="ch-use" hidden></div>
+    <div class="workbar" id="workbar" hidden><span class="wdot"></span><span id="workbar-text"></span><button class="btn small" id="work-exit"></button></div>
+    <div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>
+    <div class="ch-sugg" id="ch-sugg"></div>
+    <form class="ch-in" id="ch-form">
+      <textarea id="ch-input" rows="1" aria-label="Message"></textarea>
+      <button class="btn primary" id="ch-send" type="submit" data-i18n="send"></button>
+      <button class="btn" id="ch-stop" type="button" hidden data-i18n="stop"></button>
+    </form>
+  </aside>
+</div>
+<div id="layer"></div>
+
+<script>
+<!--@script-->
+</script>
+</body>
+</html>
