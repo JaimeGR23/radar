@@ -1269,6 +1269,10 @@ function streamChat(body: any, signal: AbortSignal): Response {
     "--allowedTools", "Read", "Grep", "Glob",
     "--strict-mcp-config", "--disable-slash-commands",
     "--append-system-prompt-file", file];
+  // Only the repo's settings (its permissions, guard hooks and CLAUDE.md), never the user's own plugins and hooks:
+  // measured 2026-12-08, a user plugin's start-up text added ~1,300 tokens to every chat message and told Claude
+  // to follow workflows that do not exist here.
+  cmd.push("--setting-sources", "project,local");
   if (sid) cmd.push("--resume", sid);
   const enc = new TextEncoder();
   // Events follow the AG-UI protocol (https://github.com/ag-ui-protocol/ag-ui): RUN_STARTED,
