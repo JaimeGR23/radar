@@ -38,7 +38,9 @@ export interface PostingDetail extends Posting {
 
 import COMPANIES from "../companies.json"
 
-export function loadCompanies(): Company[] {
+/** The bundled list, or the person's own list (Radar's "my companies") when a file is given. */
+export function loadCompanies(file?: string): Company[] {
+  if (file) return (JSON.parse(readFileSync(file, "utf8")).companies ?? []) as Company[]
   return COMPANIES.companies as Company[]
 }
 

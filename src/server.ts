@@ -12,7 +12,10 @@ import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
 import { INDEX_HTML } from "./web/page";
-import { readPosting } from "./posting";
+import { readPage, readPosting } from "./posting";
+import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
+import { type Contact, contactMatcher, parseConnections } from "./contacts";
+import { listPostings } from "../portals/company-boards/src/boards";
 import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo } from "./profile";
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
@@ -28,6 +31,7 @@ import { VERSION, checkUpdate, update } from "./update";
 export const TRACKER = join(ROOT, "job_search_tracker.csv");
 export const DATA_DIR = join(ROOT, "radar");
 const EVENTS = join(DATA_DIR, "events.json");
+export const MY_COMPANIES = join(DATA_DIR, "companies.json"), CONTACTS = join(DATA_DIR, "contacts.json");
 const SETTINGS = join(DATA_DIR, "settings.json");
 const PROFILE_MD = join(ROOT, "CLAUDE.md");
 const HEADER = ["date", "company", "sector", "role", "role_type", "channel", "status", "contact_person", "fit_rating", "notes", "cv_file", "cover_letter_file", "source", "deadline"];
@@ -248,7 +252,7 @@ function snapshot() {
     notes: readNotes(),
     settings: readJson<any>(SETTINGS, {}),
     search: currentProfile(),
-    topics: topics(), sites: readSites(), portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
+    topics: topics(), sites: readSites(), myCompanies: myCompanies(), contacts: readContacts().length, portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
     cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
@@ -494,7 +498,8 @@ function listJobs(days: number) {
   }
   const mine = trackerMatcher();
   const hide = repeated(jobs.filter(j => OPEN_JOB.includes(j.status)).map(j => Object.assign(j, { tracked: mine(j.company, j.title, j.url) }))); // of two copies, the one with an application stays
-  return { total: Object.keys(seen).length, counts, since, jobs: jobs.map(j => ({ ...j, print: undefined, ...(hide.has(j) ? { repeated: true } : {}) })) };
+  const known = readContacts(), who = known.length ? contactMatcher(known) : null;
+  return { total: Object.keys(seen).length, counts, since, jobs: jobs.map(j => { const c = who?.(j.company ?? "").slice(0, 6); return { ...j, print: undefined, ...(hide.has(j) ? { repeated: true } : {}), ...(c?.length ? { contacts: c } : {}) }; }) };
 }
 function updateJob(body: any) {
   const doc = readSeen(); const key = String(body.key ?? ""); const v = doc.seen[key];
@@ -618,6 +623,7 @@ export function scrapeTasks(cfg: ScrapeCfg, days: number): { portal: string; arg
     if (S.freehire.remote !== false) t.push({ portal: "freehire", serial: false, label: `freehire · ${q} · remote`, args: ["search", "-q", q, "--remote", "remote", "--jobage", age, "--no-description", "--format", "json"] });
   }
   if (on("company-boards")) for (const r of S["company-boards"].runs ?? [["-q", mine.join(",")]]) t.push({ portal: "company-boards", serial: false, label: `Company boards · ${r[1] ?? ""}`, args: ["search", ...r.map(String), "--jobage", age, "--format", "json"] });
+  if (myCompanies().length && S["my-companies"]?.enabled !== false) t.push({ portal: "company-boards", serial: false, label: "My companies", args: ["search", ...(mine.length ? ["-q", mine.join(",")] : []), "--file", MY_COMPANIES, "--jobage", age, "--format", "json"] });
   if (on("workwithindies")) for (const r of S.workwithindies.runs ?? [["-q", mine.join(",")]]) t.push({ portal: "workwithindies", serial: false, label: "Work With Indies", args: ["search", ...r.map(String), "--format", "json"] });
   // remote-only boards and Spanish-contract companies: postings an employer can fill from where they live
   if (on("remote-boards") && mine.length) t.push({ portal: "remote-boards", serial: false, label: "Remote boards", args: ["search", "-q", (S["remote-boards"].queries ?? mine).join("|"), "--from", [...new Set([...(S.linkedin?.locations ?? []), ...(S.linkedin?.extra ?? []).map((e: any) => String(e.l ?? ""))].filter(Boolean))].join("|"), "--jobage", age, "--format", "json"] });
@@ -637,6 +643,38 @@ export function boardsFailed(parsed: any): string | null {
 /* ---------------- where to look: the job sites that carry this kind of job in this place ---------------- */
 const SITES = join(DATA_DIR, "sites.json"), GENERAL_PORTALS = ["linkedin", "eures"];
 export const readSites = () => readJson<SitesDoc | null>(SITES, null);
+/* ---------------- my companies: careers pages the person added ---------------- */
+export const myCompanies = () => readJson<{ companies: MyCompany[] }>(MY_COMPANIES, { companies: [] }).companies ?? [];
+/** A careers page pasted by the person: the job board system it uses, checked live before it is kept. */
+export async function addCompany(body: any): Promise<{ company: MyCompany; open: number }> {
+  let url = String(body.url ?? "").trim(); if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  url = url.replace(/^http:/i, "https:");
+  let board = detectBoard(url), title: string | null = null;
+  if (!board) {
+    const html = await readPage(url).catch(() => "");
+    if (!html) throw new HttpError(400, inLang("Esa página no se ha podido abrir. Comprueba la dirección.", "That page could not be opened. Check the address."));
+    board = detectBoard(html); title = /<title[^>]*>([^<]{1,200})/i.exec(html)?.[1] ?? null;
+  }
+  if (!board) throw new HttpError(400, inLang("En esa página no encuentro un sistema de empleo que Radar sepa leer (Greenhouse, Lever, Ashby, Workable, Teamtailor, Recruitee, Personio, Breezy, SmartRecruiters o Workday). Prueba con el enlace de \"ver ofertas\" de la empresa.", "I cannot find a job board system Radar can read on that page (Greenhouse, Lever, Ashby, Workable, Teamtailor, Recruitee, Personio, Breezy, SmartRecruiters or Workday). Try the company's \"see openings\" link."));
+  const list = myCompanies();
+  if (list.some(c => sameBoard(c, board!))) throw new HttpError(400, inLang("Esa empresa ya está en tu lista.", "That company is already on your list."));
+  const name = String(body.name ?? "").trim().slice(0, 60) || companyName(board, title);
+  const company: MyCompany = { name, sector: "mine", ...board, added: today() };
+  let open: number;
+  try { open = (await listPostings(company as any, [])).length; } catch { throw new HttpError(400, inLang("Su lista de ofertas no responde ahora. Prueba más tarde.", "Its list of openings does not answer now. Try later.")); }
+  if (!open && board.ats === "workday") throw new HttpError(400, inLang("Su lista de ofertas no responde ahora. Prueba más tarde.", "Its list of openings does not answer now. Try later."));
+  writeJson(MY_COMPANIES, { companies: [...list, company] });
+  const cfg = readScrapeCfg(); cfg.sources["my-companies"] = { ...(cfg.sources["my-companies"] ?? {}), enabled: true }; cfg.wide = true; writeJson(SCRAPE_CFG, cfg);
+  return { company, open };
+}
+export function removeCompany(body: any) { writeJson(MY_COMPANIES, { companies: myCompanies().filter(c => !sameBoard(c, body)) }); }
+/* ---------------- contacts from LinkedIn's export: kept here, never sent to Claude ---------------- */
+export const readContacts = () => readJson<Contact[]>(CONTACTS, []);
+export function importContacts(body: any): { count: number } {
+  const text = String(body.csv ?? ""); if (text.length > 20e6) throw new HttpError(400, "File too big");
+  let list: Contact[]; try { list = parseConnections(parseCsv(text)); } catch { throw new HttpError(400, inLang("Ese archivo no es el Connections.csv de LinkedIn.", "That file is not LinkedIn's Connections.csv.")); }
+  writeJson(CONTACTS, list); return { count: list.length };
+}
 let sitesTriedFor = ""; // once per kind of job and place each time Radar opens, even if Claude failed
 const sitesStale = () => { const P = currentProfile(); return !!P.jobs.length && readSites()?.for !== sitesFor(P.jobs, P.places, P.remote); };
 let auditing: Promise<SitesDoc | null> | null = null;
@@ -1668,6 +1706,10 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/sites") { sitesTriedFor = ""; return json(await auditSites()); }
         if (m === "POST" && p === "/api/triage") return json(await runTriage(body.scope === "pending" || body.scope === "all" ? body.scope : Array.isArray(body.keys) ? "keys" : "fresh", Array.isArray(body.keys) ? body.keys.map(String).slice(0, 80) : []));
         if (m === "POST" && p === "/api/scrape/config") { saveScrapeCfg(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/companies/add") return json(await addCompany(body));
+        if (m === "POST" && p === "/api/companies/remove") { removeCompany(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/contacts/import") return json(importContacts(body));
+        if (m === "POST" && p === "/api/contacts/clear") { writeJson(CONTACTS, []); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/update") { updateJob(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/locate") return json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80))));
         if (m === "POST" && p === "/api/jobs/save") return json({ key: saveJob(body) });

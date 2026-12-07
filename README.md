@@ -21,6 +21,8 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 | | |
 |---|---|
 | **Searches for you** | On LinkedIn, on EURES (the European public job service, every trade) and on software and games sites, and for remote work on Remote OK, Remotive, We Work Remotely and Working Nomads, keeping only the jobs you can take from where you live (in Spain, also companies that hire remotely on a Spanish contract). It can also search while it is closed and tell you. |
+| **Watches the companies you like** | Paste a company's careers page and Radar finds the job board behind it (Greenhouse, Lever, Ashby, Workable, Teamtailor, Recruitee, Personio, Breezy, SmartRecruiters or Workday) and looks at its openings on every search. |
+| **Shows who you know** | Upload LinkedIn's export of your contacts: postings at a company where someone you know works say so, with a message to ask them for a referral that you send yourself. |
 | **Says which ones are worth it** | Claude reads each posting, scores it and explains why it fits you and what you are missing. |
 | **Writes the CV and the letter** | For each posting, using only what is in your profile. Edit them in Radar and save them as PDF. |
 | **Tells you what it pays** | The pay in the posting or, if there is none, an estimate with its sources. |
@@ -92,7 +94,7 @@ To start again or remove everything, delete that folder, and also:
 - **The window's own data** (chat history and display preferences): `%LOCALAPPDATA%\Radar\window` on Windows, `~/.radar-window` on a Mac that opens Radar in Chrome or Edge.
 - **Reply drafts** Radar left in your mailbox.
 
-When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Job sites only receive the job and the place you search for. Radar reads their public job pages, without your account and slowly, for you alone. LinkedIn's terms do not allow automated tools and EURES's limit reusing its postings, so the search settings let you turn any site off.
+When you use Claude, your profile, your applications and the text of the postings are sent to Anthropic under your account. Your LinkedIn contacts are not: they stay in `radar/contacts.json`, without their email addresses. Job sites only receive the job and the place you search for. Radar reads their public job pages, without your account and slowly, for you alone. LinkedIn's terms do not allow automated tools and EURES's limit reusing its postings, so the search settings let you turn any site off.
 
 **Email is optional.** If you connect a mailbox, Claude reads the emails that look like they are about jobs. Do not connect one that holds anything confidential: a mailbox used only for your job search is best. Radar never deletes email, never writes to anyone for you and does not keep its text on your computer. If you ask for help with a reply, it leaves a draft in your mailbox. The only email it sends is the optional alert about new postings, from your address to itself.
 

@@ -407,6 +407,7 @@ async function evaluateJob(j){
 function jobRow(j,{search=false}={}){
   const url=safeUrl(j.url), st=search?j.seenStatus:j.status, fit=search?j.seenFit:j.fit, key=search?(j.seenKey||j.key):j.key;
   const labels=h("span",{class:"jlabels"},state.fresh.has(key)?h("span",{class:"lbl fresh",text:T("scFresh")}):null,fit?h("span",{class:"lbl "+({high:"green",medium:"blue",low:""}[fit]||""),text:T("fitL")[fit]}):null,
+    contactsLabel(j),
     (()=>{ const ta=trackerAppFor(j); return ta?h("button",{class:"lbl purple",style:"background:none;cursor:pointer",onclick:()=>openApp(ta.key),text:`${T("inTracker")}: ${stLabel(ta.status)}`}):null; })(),
     st&&!(st==="new"&&trackerAppFor(j))?h("span",{class:"lbl "+({new:"blue",skipped:"red",applied:"purple"}[st]||""),text:T("stJob")[st]}):(!st&&search?h("span",{class:"lbl green",text:T("seenNo")}):null));
   const when=j.date||j.posted_date, seen=j.first_seen;
@@ -519,6 +520,7 @@ function openScrapeCfg(){
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-l"},T("cfgLocs")),l),
     h("div",{class:"field"},h("span",{class:"label"},T("cfgPortals")),h("div",{class:"row",style:"gap:14px"},...boxes.map(([k,cb])=>h("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},cb,PORTAL_NAMES()[k]))),
       h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:LANG==="es"?"Radar lee las páginas públicas de empleo de cada web, sin tu cuenta y despacio, solo para ti. Las condiciones de LinkedIn no permiten herramientas automáticas y las de EURES limitan copiar sus ofertas: si prefieres no usarlas, desmárcalas.":"Radar reads each site's public job pages, without your account and slowly, only for you. LinkedIn's terms do not allow automated tools and EURES's limit copying its postings: if you would rather not use them, untick them."})),
+    companiesField(),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-inc"},T("cfgInclude")),inc),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
     h("div",{class:"ag-sub",text:T("cfgHint")}),
@@ -542,3 +544,30 @@ function fillConnect(el){
     h("button",{type:"button",class:"lnk",onclick:()=>connectClaude({console:true})},es?"Prefiero pagar por uso (cuenta de Anthropic Console)":"I prefer to pay per use (Anthropic Console account)")].filter(Boolean));
 }
 function connectCard(){ const el=h("div",{}); fillConnect(el); return el; }
+
+/* ---- my companies: careers pages the person adds ---- */
+const ATS_NAMES={greenhouse:"Greenhouse",lever:"Lever","lever-eu":"Lever",ashby:"Ashby",workable:"Workable",smartrecruiters:"SmartRecruiters",teamtailor:"Teamtailor",recruitee:"Recruitee",personio:"Personio",breezy:"Breezy",workday:"Workday"};
+function companiesField(){
+  const box=h("div",{class:"field"}), url=h("input",{type:"text",id:"cfg-co",placeholder:L2("https://empresa.com/empleo","https://company.com/careers")});
+  const add=h("button",{class:"btn"},L2("Añadir","Add"));
+  const paint=()=>box.replaceChildren(h("label",{class:"label",for:"cfg-co"},L2("Mis empresas","My companies")),
+    h("div",{class:"muted",style:"font-size:12px;margin-bottom:6px",text:L2("Pega la página de empleo de una empresa que te interese: Radar mira sus ofertas en cada búsqueda.","Paste the careers page of a company you like: Radar looks at its openings on every search.")}),
+    state.myCompanies.length?h("div",{class:"pf-chips",style:"margin-bottom:8px"},...state.myCompanies.map(c=>h("span",{title:ATS_NAMES[c.ats]||c.ats},c.name,h("button",{class:"lnk","aria-label":L2("Quitar ","Remove ")+c.name,style:"margin-left:6px",onclick:async()=>{ await write(()=>api("/api/companies/remove",posts(c)),T("deleted")); paint(); }},"✕")))):null,
+    h("div",{class:"row",style:"gap:8px"},url,add));
+  add.onclick=async()=>{ if(!url.value.trim()) return; add.disabled=true; add.textContent=L2("Comprobando…","Checking…");
+    try{ const r=await api("/api/companies/add",posts({url:url.value})); await load(); toast(L2(`${r.company.name} añadida: ${r.open} ofertas abiertas ahora`,`${r.company.name} added: ${r.open} open roles now`)); paint(); }
+    catch(e){ toast(e.message); add.disabled=false; add.textContent=L2("Añadir","Add"); } };
+  url.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); add.click(); } });
+  paint(); return box;
+}
+/* ---- people they know at a company (from LinkedIn's Connections.csv; stays on this computer) ---- */
+function referralText(c,j){ const first=c.name.split(" ")[0], me=state.search?.name||"", link=safeUrl(j.url)?` (${String(j.url).replace(/[?&]utm_[^&#]*/g,"").replace(/[?&]$/,"")})`:"";
+  return L2(`Hola ${first}, ¿qué tal? He visto que en ${j.company} buscan ${j.title}${link} y encaja mucho con lo que hago. ¿Conoces al equipo o te parecería bien recomendarme? Si te viene bien, te paso mi CV. ¡Gracias!${me?"\n"+me:""}`,
+    `Hi ${first}, hope you're well. I saw ${j.company} is hiring a ${j.title}${link} and it fits what I do. Do you know the team, or would you be happy to refer me? I can send you my CV. Thanks!${me?"\n"+me:""}`); }
+function openContacts(j){
+  drawer(L2(`Conoces a gente en ${j.company}`,`People you know at ${j.company}`),j.title,
+    h("p",{class:"muted",text:L2("Una recomendación de dentro multiplica las posibilidades. Copia el mensaje, cámbialo a tu manera y envíaselo tú por LinkedIn.","A referral from inside multiplies your chances. Copy the message, make it yours and send it yourself on LinkedIn.")}),
+    ...j.contacts.map(c=>{ const msg=h("textarea",{rows:6,style:"width:100%"}); msg.value=referralText(c,j); const u=safeUrl(c.url);
+      return h("section",{class:"pf-sec",style:"margin-top:12px"},h("div",{class:"pf-sh"},h("h2",{text:c.name})),c.position?h("div",{class:"muted",text:c.position}):null,msg,
+        h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"btn primary",onclick:e=>copyText(msg.value,msg)},L2("Copiar mensaje","Copy message")),u?h("a",{class:"btn",href:u,target:"_blank",rel:"noopener noreferrer"},L2("Abrir su LinkedIn","Open their LinkedIn")):null)); }));
+}

@@ -46,6 +46,7 @@ SEARCH FLAGS
                           EU/EEA/Swiss country and major studio city. e.g. "eu,remote"
   --exclude, -x <terms>   Drop titles containing any of these, e.g. "senior,lead,principal"
   --sector, -s <list>     games | trading | tech (comma-separated)
+  --file <path>           read the employers from this JSON file ({"companies":[...]}) instead of companies.json
   --company, -c <terms>   Only companies whose name contains a term, e.g. "ubisoft,imc"
   --jobage <days>         Posted within N days (postings without a date are kept)
   --page <n>              1-indexed page of 50 results. Default 1.
@@ -62,7 +63,7 @@ The employer list lives in ../companies.json — add companies there.
 `
 
 const KNOWN_FLAGS: Record<string, Set<string>> = {
-  search: new Set(["query", "location", "exclude", "sector", "company", "jobage", "page", "limit", "format", "help", "h"]),
+  search: new Set(["query", "location", "exclude", "sector", "company", "file", "jobage", "page", "limit", "format", "help", "h"]),
   detail: new Set(["format", "help", "h"]),
 }
 
@@ -92,7 +93,7 @@ async function main(): Promise<number> {
   }
 
   if (cmd === "search") {
-    for (const name of ["query", "location", "exclude", "sector", "company"]) {
+    for (const name of ["query", "location", "exclude", "sector", "company", "file"]) {
       if (flags[name] !== undefined && (typeof flags[name] !== "string" || !(flags[name] as string).trim())) {
         return fail(`--${name} requires a non-empty value`, "BAD_ARG")
       }
@@ -115,6 +116,7 @@ async function main(): Promise<number> {
       exclude: flags.exclude as string | undefined,
       sector: flags.sector as string | undefined,
       company: flags.company as string | undefined,
+      file: flags.file as string | undefined,
       jobage: ints.jobage,
       page: ints.page ?? 1,
       limit: ints.limit,

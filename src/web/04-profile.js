@@ -114,7 +114,7 @@ function renderProfile(){
       has("about")?sec("about",L2("Algo más","Anything else"),list("about")):null),
     h("aside",{},has("skills")?sec("skills",U.skills[0],chips(rowsOf("skills",1).map(r=>r[0]))):null,has("languages")?sec("languages",U.languages[0],langs()):null,
       ...["conditions","now","basics","contact"].filter(has).map(id=>sec(id,U[id][0],facts(id))),
-      photoCard(),lookCard(),
+      photoCard(),contactsCard(),lookCard(),
       h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:"Radar"})),h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:openAlerts},L2("Avisos de ofertas nuevas","Alerts for new postings")),h("button",{class:"lnk",onclick:openMailboxes},L2("Correo para las respuestas","Email for the answers")),
         state.feat.ownProfile&&state.feat.claude?h("button",{class:"lnk",onclick:openImport},L2("Traer datos de ai-job-search","Bring data from ai-job-search")):null,
         state.oldFiles?h("button",{class:"lnk",onclick:()=>{ if(confirm(L2(`Se borrarán ${state.oldFiles} documentos de candidaturas que ya te rechazaron. Las candidaturas se quedan. ¿Los borro?`,`${state.oldFiles} documents of applications that were already rejected will be deleted. The applications stay. Delete them?`))) write(()=>api("/api/tidy",{method:"POST",body:"{}"}),T("deleted")); }},L2(`Borrar ${state.oldFiles} documentos de rechazadas`,`Delete ${state.oldFiles} documents of rejected ones`)):null,updateLine())))),
@@ -265,3 +265,16 @@ function openHelp(){ const tab=v=>document.querySelector(`.tab[data-view="${v}"]
   drawer(L2("Ayuda","Help"),"",sec(L2("Para empezar","To start"),h("ol",{style:"margin:0;padding-left:20px;line-height:1.7"},...[L2("Conecta Claude con tu cuenta.","Connect Claude with your account."),L2("Cuéntale quién eres: pulsa tu nombre, arriba a la izquierda.","Say who you are: press your name, top left."),L2("En Ofertas, pulsa Buscar ofertas nuevas.","In Postings, press Search new postings.")].map(t=>h("li",{text:t})))),
     sec(L2("Las pantallas","The screens"),...SCREENS().map(([v,t])=>h("button",{class:"help-row",onclick:()=>{ closeLayer(); setView(v); }},h("b",{text:tab(v)}),h("span",{text:t})))),
     h("p",{class:"muted",style:"margin:0",text:L2("Deja el ratón quieto sobre un botón para ver qué hace. Y si tienes una duda, pregúntasela a Claude en el chat.","Rest the mouse on a button to see what it does. And if you have a question, ask Claude in the chat.")})); }
+
+function contactsCard(){
+  const pick=()=>{ const inp=h("input",{type:"file",accept:".csv,text/csv",style:"display:none"}); document.body.append(inp);
+    inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
+      try{ const r=await api("/api/contacts/import",posts({csv:await f.text()})); await load(); toast(L2(`${r.count} contactos guardados`,`${r.count} contacts saved`)); renderAll(); }catch(e){ toast(e.message); } });
+    inp.click(); };
+  return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Gente que conoces","People you know")})),
+    h("p",{class:"muted pf-small",style:"margin:0 0 8px",text:state.contacts?L2(`${state.contacts} contactos de LinkedIn. En las ofertas de sus empresas verás a quién conoces y un mensaje para pedir que te recomiende.`,`${state.contacts} LinkedIn contacts. Postings at their companies show who you know and a message to ask for a referral.`)
+      :L2("Sube tus contactos de LinkedIn y Radar te avisa cuando una oferta es de una empresa donde conoces a alguien. Se consiguen en LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Contactos. Llega por correo un archivo Connections.csv.","Upload your LinkedIn contacts and Radar tells you when a posting is at a company where you know someone. Get them on LinkedIn: Settings › Data privacy › Get a copy of your data › Connections. A Connections.csv file arrives by email.")}),
+    h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:pick},state.contacts?L2("Subir otra vez","Upload again"):L2("Subir Connections.csv","Upload Connections.csv")),
+      state.contacts?h("button",{class:"lnk",onclick:()=>{ if(confirm(L2("¿Borro tus contactos de Radar?","Delete your contacts from Radar?"))) write(()=>api("/api/contacts/clear",posts({})),T("deleted")); }},L2("Borrarlos","Delete them")):null),
+    h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Se quedan solo en este ordenador: Radar no se los envía a Claude ni a nadie, y no guarda sus correos.","They stay on this computer only: Radar does not send them to Claude or anyone, and does not keep their emails.")}));
+}
