@@ -31,7 +31,7 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 | **Gets you ready** | Practise the interview with Claude, which corrects every answer, and keep a study list. |
 | **Reminds you** | The day before and an hour before each interview, even when Radar is closed. |
 
-**Make it yours.** Seven colour themes or your own colour, light, dark or pitch-black night mode, glass style, text size, corners and motion, all from the palette button. Claude's panel has Pip, a small radar blob that thinks while Claude thinks, cheers when it is done and naps when you are away; give it another colour or name, or hide it.
+**Make it yours.** Seven colour themes or your own colour, light, dark or pitch-black night mode, glass style, text size, corners and motion, all from the palette button. Pip, a big-headed little radar robot, lives in Claude's panel on top of the message box: it wanders, watches the pointer, thinks while Claude thinks and cheers when it is done. Drag it, throw it (it bounces off the walls) or tap it for a reaction; shake it and it gets dizzy. Dress it with a hat (grad cap, beanie, crown, Santa…) and an extra (glasses, tie, scarf…), change its colour, size or name, or hide it.
 
 You talk to it normally: "I'd rather work from home now", "show me part-time jobs first". The app is in English and Spanish.
 
