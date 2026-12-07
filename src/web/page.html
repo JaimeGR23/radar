@@ -6,12 +6,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
 <link rel="icon" href="/icon.ico?dark" sizes="16x16 32x32 48x48 256x256">
-<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.paintLook=()=>{ const r=document.documentElement, e=r.dataset, t=get("radar.theme","auto"), a=get("radar.accent",""), mc={green:"#3fb950",blue:"#4c8dff",pink:"#f783ac",orange:"#ff922b",purple:"#9775fa",yellow:"#fcc419",mint:"#38d9a9",gray:"#adb5bd"}[get("radar.mascotColor","auto")];
-  e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t==="black"?"dark":t; e.oled=t==="black"?"1":""; e.palette=get("radar.palette","github"); e.radius=get("radar.radius","normal"); e.motion=get("radar.motion","full"); e.mascot=get("radar.mascot","on"); e.fx=get("radar.fx","none"); e.dither=get("radar.dither","duo"); e.led=get("radar.led","off");
+<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.LOOK_TONE={ascii:"#ef6a4c",bit1:"#000000",glow:"#3fe6d6",sand:"#3d2519",duo:"#1d2a6e",led:"#ffae2e",cutout:"#2f5bff",grey:"#111111",dots:"#cdeedd",stars:"#0a1030",goth:"#b3123e",candy:"#ffe3ef"};
+  /* a look's colour: the tone you chose (or its own), a readable ink for it, and the text colour on top of that ink */
+  window.lookTone=k=>{ let t=get("radar.tone."+k,LOOK_TONE[k]); if(!/^#[0-9a-f]{6}$/i.test(t)) t=LOOK_TONE[k]; const n=parseInt(t.slice(1),16), c=[n>>16,n>>8&255,n&255], L=c=>(.299*c[0]+.587*c[1]+.114*c[2])/255, mx=(c,d,f)=>c.map((v,i)=>Math.round(v+(d[i]-v)*f)), hx=c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("");
+    if({ascii:1,sand:1,dots:1,stars:1,candy:1}[k]){ const light=L(c)>.45, ink=mx(c,light?[0,0,0]:[255,255,255],light?.8:.88); return {tone:t,ink:hx(ink),on:t,theme:light?"light":"dark"}; }
+    const light={bit1:1,duo:1,grey:1}[k]; let d=c; const lo=k==="goth"?.34:.5; for(let i=0;i<14&&(light?L(d)>.36:L(d)<lo);i++) d=mx(d,light?[0,0,0]:[255,255,255],.16); return {tone:t,ink:hx(d),on:L(d)>.55?"#111111":"#ffffff",theme:light?"light":"dark"}; };
+  window.paintLook=()=>{ const r=document.documentElement, e=r.dataset, t=get("radar.theme","auto"), a=get("radar.accent",""), mc={green:"#3fb950",blue:"#4c8dff",pink:"#f783ac",orange:"#ff922b",purple:"#9775fa",yellow:"#fcc419",mint:"#38d9a9",gray:"#adb5bd"}[get("radar.mascotColor","auto")];
+  e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t==="black"?"dark":t; e.oled=t==="black"?"1":""; e.palette=get("radar.palette","github"); e.radius=get("radar.radius","normal"); e.motion=get("radar.motion","full"); e.mascot=get("radar.mascot","on"); const fl={ascii:"light",bit1:"light",glow:"dark",sand:"dark",duo:"light",led:"dark",cutout:"dark",grey:"light",dots:"light",stars:"dark",goth:"dark",candy:"light"}[e.look]; e.fx="none"; e.dither="duo"; e.led="off";
+  if(fl){ const lt=lookTone(e.look); e.theme=lt.theme; e.oled=""; e.palette="github"; r.style.setProperty("--tone",lt.tone); r.style.setProperty("--tone-ink",lt.ink); r.style.setProperty("--tone-on",lt.on); e.fx={bit1:"dither",grey:"dither",duo:"dither",sand:"grain",stars:"stars",glow:"stars",goth:"grain"}[e.look]||"none"; e.dither={bit1:"mono",grey:"grey"}[e.look]||"duo"; e.led=e.look==="led"||e.look==="dots"?"on":"off"; }
+  e.font=get("radar.font","style");
   r.style.zoom=String({small:.92,large:1.1,xl:1.22}[get("radar.size","normal")]||1);
-  if(/^#[0-9a-f]{6}$/i.test(a)){ const n=parseInt(a.slice(1),16), lum=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255; e.accent="custom"; r.style.setProperty("--accent",a); r.style.setProperty("--btn-primary",a); r.style.setProperty("--btn-primary-fg",lum>.62?"#1f2328":"#ffffff"); r.style.setProperty("--accent-fg",lum>.62?"#1f2328":"#ffffff"); }
+  if(/^#[0-9a-f]{6}$/i.test(a)&&!fl){ const n=parseInt(a.slice(1),16), lum=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255; e.accent="custom"; r.style.setProperty("--accent",a); r.style.setProperty("--btn-primary",a); r.style.setProperty("--btn-primary-fg",lum>.62?"#1f2328":"#ffffff"); r.style.setProperty("--accent-fg",lum>.62?"#1f2328":"#ffffff"); }
   else { e.accent=""; for(const k of ["--accent","--btn-primary","--btn-primary-fg","--accent-fg"]) r.style.removeProperty(k); }
-  r.style.setProperty("--mascot",mc||"var(--btn-primary)"); }; paintLook(); q.addEventListener("change",paintLook); })();</script>
+  if(!fl) for(const k of ["--tone","--tone-ink","--tone-on"]) r.style.removeProperty(k);
+  if(mc) r.style.setProperty("--mascot",mc,"important"); else r.style.setProperty("--mascot","var(--btn-primary)"); }; paintLook(); q.addEventListener("change",paintLook); })();</script>
 <style>
 <!--@style-->
 </style>
