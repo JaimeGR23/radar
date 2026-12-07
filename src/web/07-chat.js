@@ -131,11 +131,10 @@ function quickAnswers(a){
   el.append(h("button",{type:"button",class:"skip",onclick:()=>askClaude(L2("Saltar esta pregunta","Skip this question"))},L2("Saltar","Skip")));
   return el;
 }
-const hello={m:null}; // the big mascot of an empty chat, kept between renders
 function renderChat(){
   let quick=null; const box=$("#ch-msgs"); box.replaceChildren();
   if(state.loaded!==undefined&&state.feat&&!state.feat.claude) box.append(connectCard());
-  else if(!chat.turns.length) box.append(h("div",{class:"m-hello"},hello.m||(hello.m=mascot()),h("span",{class:"m-name",text:mascotName()})),h("div",{class:"msg bot"},h("p",{text:T("chatHello")})));
+  else if(!chat.turns.length) box.append(h("div",{class:"msg bot"},h("p",{text:T("chatHello")})));
   const wb=$("#workbar"); if(wb){ wb.hidden=chat.mode!=="work"; $("#workbar-text").textContent=T("workBar"); $("#work-exit").textContent=T("workExit"); $("#work-exit").disabled=chat.busy; }
   chat.turns.forEach((t,ti)=>{
     if(t.role==="note"){ box.append(h("div",{class:"msg note",text:t.content})); return; }
