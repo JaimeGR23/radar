@@ -5,18 +5,28 @@ import CSS from "./style.css" with { type: "text" };
 import I18N from "./01-i18n.js" with { type: "text" };
 import CORE from "./02-core.js" with { type: "text" };
 import VIEWS from "./03-views.js" with { type: "text" };
-import PROFILE from "./04-profile.js" with { type: "text" };
-import MAIL from "./05-mail-postings-notes.js" with { type: "text" };
-import PRACTICE from "./06-practice.js" with { type: "text" };
-import CHAT from "./07-chat.js" with { type: "text" };
-import WIRING from "./08-wiring.js" with { type: "text" };
-import LOOK from "./09-look.js" with { type: "text" };
-import FXS from "./10-fx.js" with { type: "text" };
-import STYLES from "./11-styles.js" with { type: "text" };
+import POSTINGS from "./04-postings.js" with { type: "text" };
+import PROFILE from "./05-profile.js" with { type: "text" };
+import MAIL from "./06-mail.js" with { type: "text" };
+import LINKEDIN from "./07-linkedin.js" with { type: "text" };
+import NOTES from "./08-notes.js" with { type: "text" };
+import PREP from "./09-prep.js" with { type: "text" };
+import DRAWERS from "./10-drawers.js" with { type: "text" };
+import CHAT from "./11-chat.js" with { type: "text" };
+import LOOK from "./12-look.js" with { type: "text" };
+import FXS from "./13-fx.js" with { type: "text" };
+import STYLES from "./14-styles.js" with { type: "text" };
+import WIRING from "./15-wiring.js" with { type: "text" };
 import { REDACT_SOURCE } from "../redact.js";
 
 const s = (x: unknown) => x as unknown as string;
-/** The script of the window: one script, in this order (later parts use what earlier ones define). */
-export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, PROFILE, MAIL, PRACTICE, CHAT, LOOK, FXS, STYLES, WIRING].map(s).join("");
+/**
+ * The script of the window: one script, in this order (later parts use what earlier ones define). All parts share one scope:
+ * 01 words in both languages, 02 state, helpers, time and the API, 03 overview, calendar, applications and statistics,
+ * 04 job postings and the search, 05 profile, documents, pay, alerts and help, 06 email, 07 LinkedIn messages, 08 notes,
+ * 09 interview preparation, 10 the side drawers (an application, an event), 11 Claude's chat, 12-14 looks and Pip,
+ * 15 the wiring of buttons and the first load.
+ */
+export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING].map(s).join("\n");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
 export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);

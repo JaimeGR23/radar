@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { notify, scheduleAt } from "./alerts";
 import { COMPILED, SELF } from "./root";
-import { DATA_DIR, inLang, readEvents, readJson, readTracker, rowKeys, writeJson } from "./server";
+import { DATA_DIR, inLang, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { readPractice } from "./practice";
 
 export const LEADS = [1440, 60, 15]; // minutes before

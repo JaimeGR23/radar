@@ -74,7 +74,7 @@ const EXTRA: Record<string, string> = {
   "drawer-review": "openReview(state.events.get('ev-past')); 1", "drawer-help": "openHelp(); 1", "drawer-alerts": "openAlerts(); 1",
   "drawer-search": "openScrapeCfg(); 1", "drawer-mailboxes": "openMailboxes(); 1",
 };
-const problems: string[] = [];
+const problems: string[] = [], timings: [string, number][] = [];
 const VIEWS = ["overview", "calendar", "apps", "mail", "jobs", "prep", "notes", "insights", "profile"];
 const BAD_TEXT = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date|\bnull\b(?! ?[-:])/;
 let app: ReturnType<typeof Bun.spawn> | null = null, browser: ReturnType<typeof Bun.spawn> | null = null, page: Cdp | null = null;
@@ -114,7 +114,7 @@ try {
     for (const [w, hgt] of [[1400, 900], [820, 1000]]) {
       await size(w, hgt); where = `${lang} ${w}px start`; await open(lang);
       for (const v of VIEWS) {
-        where = `${lang} ${w}px ${v}`; await js(`setView(${JSON.stringify(v)}); 1`); await sleep(500);
+        where = `${lang} ${w}px ${v}`; timings.push([where, await js(`(()=>{ const t=performance.now(); setView(${JSON.stringify(v)}); return performance.now()-t; })()`)]); await sleep(500);
         await look(where, "#view-" + v); if (w === 1400) await shot(`${lang}-${v}`);
       }
       if (w === 1400) {
@@ -129,5 +129,7 @@ finally {
   page?.close(); browser?.kill(); app?.kill();
   await sleep(800); for (const d of [dir, profileDir]) try { rmSync(d, { recursive: true, force: true }); } catch {}
 }
+const slow = timings.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, ms]) => `${k} ${ms.toFixed(0)} ms`).join(", ");
+console.log(`Slowest views to draw: ${slow}`);
 console.log(problems.length ? `${problems.length} problem(s):\n` + [...new Set(problems)].map(p => "- " + p).join("\n") : `The window works: ${VIEWS.length} views in two languages and two widths. Screenshots in ${out}`);
 process.exit(problems.length ? 1 : 0);

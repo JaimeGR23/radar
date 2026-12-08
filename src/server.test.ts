@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { placeCode } from "../portals/eures/src/cli";
 import { topicsFromRepo } from "./profile";
-import { parseCsv, readUsage, reword, rowKeys, scrapeTasks, STATUSES, toCsv, trackedMatcher } from "./server";
+import { parseCsv, rowKeys, STATUSES, toCsv } from "./store";
+import { readUsage } from "./claude";
+import { reword, trackedMatcher } from "./triage";
+import { scrapeTasks } from "./jobs";
 
 // The mail tests need OpenSSL to make a certificate. Without it they show as skipped, never as passed; in CI it must be there.
 const OPENSSL = Bun.which("openssl") ?? ["C:/Program Files/Git/usr/bin/openssl.exe", "C:/Program Files/Git/mingw64/bin/openssl.exe"].find(f => require("node:fs").existsSync(f));
@@ -40,7 +43,7 @@ test("status vocabulary is stable", () => {
 });
 
 test("iCalendar export: timed + all-day events, skips pending/cancelled, escapes text", () => {
-  const { eventsIcs } = require("./server");
+  const { eventsIcs } = require("./apps");
   const ics: string = eventsIcs([
     { id: "a", title: "Acme, tech; round", start: "2026-11-25T09:15:00.000Z", end: "2026-11-25T10:15:00.000Z", status: "scheduled", where: "Teams" },
     { id: "b", title: "Follow-up", date: "2026-11-26", status: "scheduled" },
@@ -58,7 +61,7 @@ test("iCalendar export: timed + all-day events, skips pending/cancelled, escapes
 
 describe("posting keys match tools/job_key.py", () => {
   // Expected values produced by python tools/job_key.py make_key().
-  const { makeJobKey } = require("./server");
+  const { makeJobKey } = require("./jobs");
   test.each([
     ["AMD", "Senior Rendering Development Engineer.", "", "amd_senior-rendering-development-engineer"],
     ["Deloitte", "Junior Cybersecurity Analyst (OT/IoT)", "", "deloitte_junior-cybersecurity-analyst-ot-iot"],
@@ -69,7 +72,7 @@ describe("posting keys match tools/job_key.py", () => {
 });
 
 describe("two postings with the same company and title", () => {
-  const { canonUrl, newPostingKey } = require("./server");
+  const { canonUrl, newPostingKey } = require("./jobs");
   test("addresses keep what names the posting and drop what tracks the visit", () => {
     expect(canonUrl("https://Jobs.Acme.com/apply/?jobId=42&utm_source=x&refId=abc#top")).toBe("https://jobs.acme.com/apply?jobId=42");
     expect(canonUrl("https://acme.com/a?jobId=1")).not.toBe(canonUrl("https://acme.com/a?jobId=2"));
@@ -87,7 +90,7 @@ describe("two postings with the same company and title", () => {
 });
 
 describe("relevance filter", () => {
-  const { classifyPosting } = require("./server");
+  const { classifyPosting } = require("./jobs");
   const cfg = { exclude: "senior, becario, c++" };
   test.each([
     ["Administrativo/a", true], ["Secretaria/o", true],
@@ -177,14 +180,14 @@ describe("documents, alerts and updates", () => {
 });
 
 test("an applications file saved by Excel is still understood", () => {
-  const { readTable } = require("./server");
+  const { readTable } = require("./store");
   const excel = Buffer.from("date;company;role;deadline\r\n3/12/2026;Panader\xeda Sol;Camarera;\r\n", "latin1"); // semicolons, old Windows letters, Spanish date
   expect(readTable(excel)).toEqual([["date", "company", "role", "deadline"], ["2026-12-03", "Panadería Sol", "Camarera", ""]]);
   expect(readTable(Buffer.from("date,company,role\n2026-01-02,\"A; B, C\",ñ\n"))).toEqual([["date", "company", "role"], ["2026-01-02", "A; B, C", "ñ"]]);
 });
 
 test("dates with the month first are understood too", () => {
-  const { readTable } = require("./server");
+  const { readTable } = require("./store");
   expect(readTable(Buffer.from("date,company\n3/12/2026,A\n3/25/26,B\n")).slice(1)).toEqual([["2026-03-12", "A"], ["2026-03-25", "B"]]);
 });
 
@@ -285,7 +288,7 @@ Current week (all models): 13% used · resets Jan 2, 12pm (Europe/Berlin)
 
 describe("saved PDFs", () => {
   test("go to the application's own folder", () => {
-    const { pdfFolder } = require("./server");
+    const { pdfFolder } = require("./application-docs");
     expect(pdfFolder("documents/applications/acme_dev/cv.pdf", "", "")).toBe("acme_dev");
     expect(pdfFolder("cv/main_acme_dev.pdf", "", "")).toBe("acme_dev");
     expect(pdfFolder("", "Acme S.L.", "Backend Developer")).toBe("acme_sl_backend_developer");
@@ -311,12 +314,14 @@ describe("audit fixes", () => {
     expect(savedPassFor("ana@empresa.es", "imap.gmail.com", { host: "mail.empresa.es" })).toEqual({ box: false, alerts: false });
   });
 
+  // Every module of the engine as one object, as server.ts was before it was split.
+  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "settings", "apps", "jobs", "triage", "claude", "application-docs", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
   // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
   const inRadar = (files: Record<string, string>, code: string) => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
     const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-audit-"));
     for (const [f, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); }
-    const run = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+    const run = Bun.spawnSync([process.execPath, "-e", `${LOAD} ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
     return { dir, ok: run.exitCode === 0, out: run.stdout.toString() + run.stderr.toString() };
   };
   const HEAD = "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n";
@@ -335,21 +340,21 @@ describe("audit fixes", () => {
     expect(r.out.trim()).toBe("failed");
     for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(true);
     rmSync(join(r.dir, "job_search_tracker.csv.radar-tmp"), { recursive: true });
-    const again = Bun.spawnSync([process.execPath, "-e", `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}); s.markApplied(s.rowKeys(s.readTracker().rows)[0]);`], { env: { ...process.env, RADAR_DIR: r.dir } });
+    const again = Bun.spawnSync([process.execPath, "-e", `${LOAD} s.markApplied(s.rowKeys(s.readTracker().rows)[0]);`], { env: { ...process.env, RADAR_DIR: r.dir } });
     expect(again.exitCode).toBe(0);
     const csv = readFileSync(join(r.dir, "job_search_tracker.csv"), "utf8");
     expect(csv).toContain("documents/applications/acme/cv_draft.tex"); expect(csv).toContain("documents/applications/acme/cover_letter.tex");
     for (const f of ["cv/main_acme.tex", "cv/main_acme.pdf", "cover_letters/cover_acme.tex"]) expect(existsSync(join(r.dir, f))).toBe(false);
   }, 30000);
   test("a late verdict from Claude does not undo what the person changed meanwhile", () => {
-    const { freshVerdicts } = require("./server");
+    const { freshVerdicts } = require("./triage");
     const seen: any = { a: { status: "skipped" }, b: { status: "new" }, c: { status: "new" } };
     const batch = [{ key: "a", status: "new" }, { key: "b", status: "new" }]; // "a" was dismissed while Claude read it
     const got = freshVerdicts(batch, [{ key: "a", verdict: "interesting" }, { key: "b", verdict: "maybe" }, { key: "c", verdict: "skip" }, null], seen);
     expect(got.map(([, v]: any) => v.key)).toEqual(["b"]);
   });
   test("a search where every board failed is a failure, not an empty result", () => {
-    const { boardsFailed } = require("./server");
+    const { boardsFailed } = require("./jobs");
     expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 12 }, results: [] })).toBe("all 12 boards failed");
     expect(boardsFailed({ meta: { count: 3, boards: 12, failed: 2 }, results: [] })).toBe("2 of 12 boards failed");
     expect(boardsFailed({ meta: { count: 0, boards: 12, failed: 0 }, results: [] })).toBeNull();
@@ -363,7 +368,7 @@ describe("audit fixes", () => {
     expect(await publicUrl("https://8.8.8.8/jobs")).toBe(true);
   });
   test("postings to compare: same title only, at most the limit, and the same answer as comparing every pair", () => {
-    const { toCompare } = require("./server"), { maybeSame, sameAd } = require("./repeats");
+    const { toCompare } = require("./jobs"), { maybeSame, sameAd } = require("./repeats");
     const open: [string, any][] = [];
     for (let i = 0; i < 400; i++) open.push([`k${i}`, { title: `Role ${i % 50}`, company: `Firm ${i}`, location: i % 3 ? "Madrid, Spain" : "Vigo, Spain", ...(i % 7 ? {} : { print: [1, 2, 3] }) }]);
     const slow = open.filter(([, v]) => !v.print && open.some(([, o]) => o !== v && maybeSame(o, v) && !sameAd(o, v)));
