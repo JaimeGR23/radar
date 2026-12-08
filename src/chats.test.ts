@@ -137,3 +137,24 @@ describe("dismissing a chat", () => {
     expect(cleanChat({ ...c, id: "../../x" })).toBeNull(); expect(cleanChat(null)).toBeNull();
   });
 });
+
+describe("whose turn it is", () => {
+  const { settle, turn } = require("./chats");
+  const base = addNotices([], [notice("t1", "2026-12-07T10:00:00.000Z")], () => null)[0];
+  test("a new notice waits to be pasted; the last message says whose turn", () => {
+    expect(base.state).toBe("new");
+    expect(turn({ msgs: [{ from: "Ana P.", me: false, text: "¿Hablamos?" }] })).toBe("reply");
+    expect(turn({ msgs: [{ from: "Ana P.", me: false, text: "¿Hablamos?" }, { from: "Sam", me: true, text: "Claro" }] })).toBe("waiting");
+  });
+  test("a chat saved before: its text becomes messages, and \"Done\" with their question pending is the person's turn", () => {
+    const old = { ...base, state: undefined, done: true, pastedAt: "2026-12-08T10:00:00.000Z", text: "Ana P. sent the following message at 9:18 AM\nAna P.\n9:18 AM\n\nCan you talk on Monday?" };
+    const c = settle(old);
+    expect(c.msgs.map((m: any) => [m.me, m.text])).toEqual([[false, "Can you talk on Monday?"]]);
+    expect([c.text, c.state, c.done]).toEqual([undefined, "reply", false]);
+    expect(settle({ ...base, state: undefined, done: true }).state).toBe("closed");
+  });
+  test("they write again: back to new, the old draft goes", () => {
+    const c = addNotices([{ ...base, state: "waiting", draft: "x" }], [notice("t1", "2026-12-09T10:00:00.000Z")], () => null)[0];
+    expect([c.state, c.draft, c.done]).toEqual(["new", undefined, false]);
+  });
+});

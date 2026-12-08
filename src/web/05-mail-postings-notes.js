@@ -283,17 +283,13 @@ function renderNotes(){
 }
 
 /* ---- LinkedIn messages: the email says who wrote; the person pastes the conversation ---- */
-const li={old:false,edit:new Set(),open:new Set(),busy:new Set()};
-const chatsWaiting=()=>(state.mail?.chats||[]).filter(c=>!c.done);
+const li={old:false,edit:new Set(),open:new Set(),busy:new Set(),all:new Set()};
 const LI_WHY=()=>L2("LinkedIn no deja que ningún programa abra ni lea tus mensajes por ti: sus normas prohíben el acceso automático y podrían restringirte la cuenta. Por eso Radar solo usa el correo que LinkedIn te manda cuando alguien te escribe (quién es, cuándo y el enlace al chat). Tú abres el chat, copias la conversación y la pegas aquí. Una vez al mes puedes subir el export oficial de LinkedIn (messages.csv) para comprobar que no falta nada.",
   "LinkedIn does not let any program open or read your messages for you: its rules forbid automated access and your account could be restricted. So Radar only uses the email LinkedIn sends when someone writes (who, when and the link to the chat). You open the chat, copy the conversation and paste it here. Once a month you can upload LinkedIn's official export (messages.csv) to check nothing is missing.");
 const LI_EXPORT=()=>L2("En LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Mensajes. Llega por correo un archivo con messages.csv dentro.","On LinkedIn: Settings › Data privacy › Get a copy of your data › Messages. A file with messages.csv inside arrives by email.");
 const markChat=(id,p)=>write(()=>api("/api/linkedin/mark",posts({id,...p})));
 /** Gone from Radar without a trace; if they write again, it shows as new. */
 async function discardChat(c){ try{ await api("/api/linkedin/discard",posts({id:c.id})); await load(); renderAll(); toast(L2(`${c.name} descartado. Si vuelve a escribir, aparecerá otra vez.`,`${c.name} dismissed. If they write again, it shows again.`),async()=>{ try{ await api("/api/linkedin/restore",posts({chat:c})); await load(); renderAll(); }catch(e){ toast(e.message); } }); }catch(e){ toast(e.message); } }
-async function pasteChat(c,text){ li.busy.add(c.id); renderChats();
-  try{ await api("/api/linkedin/paste",posts({id:c.id,text})); li.edit.delete(c.id); await load(); toast(text?L2("Conversación guardada","Conversation saved"):L2("Texto borrado","Text deleted")); }catch(e){ toast(e.message); }
-  li.busy.delete(c.id); renderAll(); }
 function importChats(){ const inp=h("input",{type:"file",accept:".csv,text/csv",style:"display:none"}); document.body.append(inp);
   inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
     try{ const r=await api("/api/linkedin/import",posts({csv:await f.text()})); await load(); toast(L2(`${r.conversations} conversaciones en el export; ${r.matched} de Radar comprobadas`,`${r.conversations} conversations in the export; ${r.matched} of Radar's checked`)); renderAll(); }catch(e){ toast(e.message); } });
@@ -302,38 +298,78 @@ function chatAppPick(c){ const apps=[...state.apps.values()].sort((a,b)=>String(
   return h("select",{class:"ml-li-app","aria-label":L2("Candidatura","Application"),onchange:e=>markChat(c.id,{appKey:e.target.value||null})},
     h("option",{value:"",text:L2("Sin candidatura","No application")}),...apps.map(a=>h("option",{value:a.key,selected:a.key===c.appKey,text:`${a.company}${a.role?" · "+a.role:""}`}))); }
 const checkTag=c=>c.check==="same"?h("span",{class:"ml-li-ok",text:L2("✓ Coincide con LinkedIn","✓ Matches LinkedIn")}):c.check==="more"?h("span",{class:"ml-wait",text:L2("El export tiene mensajes que no pegaste","The export has messages you did not paste")}):!c.text&&c.export?.length?h("span",{class:"ml-li-ok",text:L2("Texto del export de LinkedIn","Text from LinkedIn's export")}):null;
+const chatSlots=()=>`(${TZ})\n`+slotsText(findSlots({durationMin:60,from:todayYmd(),to:addDaysYmd(todayYmd(),14)}),TZ,60);
+const chatState=c=>c.state||(c.done?"closed":"new");
+const chatsWaiting=()=>(state.mail?.chats||[]).filter(c=>["new","reply"].includes(chatState(c)));
+const firstName=c=>String(c.name||"").split(/\s+/)[0];
+const STATE_TAG={new:c=>[L2("Mensaje nuevo","New message"),"hot"],reply:c=>[L2("Te toca responder","Your turn to reply"),"hot"],waiting:c=>[L2(`Esperando a ${firstName(c)}`,`Waiting for ${firstName(c)}`),""],closed:c=>[L2("Cerrada","Closed"),""]};
+const stateTag=c=>{ const [t,k]=STATE_TAG[chatState(c)](c); return h("span",{class:"ml-li-st "+k,text:t}); };
+const msgWhen=m=>m.at?new Date(m.at).toLocaleString(LOC(),{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):(m.time||"");
+/** The conversation as a chat: the person on one side, the other on the other. The last few, the rest on request. */
+function chatThread(c,last=4){
+  const all=c.msgs||[]; if(!all.length) return null; const open=li.all.has(c.id), shown=open?all:all.slice(-last);
+  return h("div",{class:"ml-talk ml-li-talk"},
+    all.length>shown.length?h("button",{class:"lnk",onclick:()=>{ li.all.add(c.id); renderAll(); }},(n=>n===1?L2("Ver el anterior","See the earlier one"):L2(`Ver los ${n} anteriores`,`See the ${n} earlier ones`))(all.length-shown.length)):null,
+    ...shown.map(m=>h("div",{class:"msg "+(m.me?"user":"bot")},h("span",{class:"ml-li-meta",text:`${m.me?L2("Tú","You"):m.from}${msgWhen(m)?" · "+msgWhen(m):""}`}),h("div",{class:"ml-li-said"},...hidden(m.text))))); }
+async function pasteChat(c,text){ li.busy.add(c.id); renderChats();
+  try{ const r=await api("/api/linkedin/paste",posts({id:c.id,text,slots:chatSlots()})); li.edit.delete(c.id); await load();
+    toast(r.msgs?.length?L2(`${r.msgs.length} mensajes en la conversación`,`${r.msgs.length} messages in the conversation`):L2("Texto guardado","Text saved")); }catch(e){ toast(e.message); }
+  li.busy.delete(c.id); renderAll(); }
+async function rethink(c){ li.busy.add(c.id); renderChats(); try{ await api("/api/linkedin/think",posts({id:c.id,slots:chatSlots()})); await load(); }catch(e){ toast(e.message); } li.busy.delete(c.id); renderAll(); }
+function chatDraft(c){
+  if(chatState(c)!=="reply") return null; const busy=li.busy.has(c.id);
+  if(!c.draft) return state.feat?.claude&&(c.msgs?.length||c.text)?h("div",{class:"acts"},h("button",{class:"btn small ai",disabled:busy,onclick:()=>rethink(c)},busy?L2("Pensando…","Thinking…"):L2("Proponer respuesta","Suggest an answer"))):null;
+  const ta=h("textarea",{rows:Math.min(8,2+c.draft.split("\n").length),class:"ml-li-draft-t","aria-label":L2("Respuesta propuesta","Suggested answer")}); ta.value=c.draft;
+  return h("div",{class:"ml-li-draft"},h("span",{class:"label",text:L2("Respuesta propuesta por Claude · revísala y envíala tú en LinkedIn","Answer suggested by Claude · check it and send it yourself on LinkedIn")}),ta,
+    h("div",{class:"acts"},h("button",{class:"btn small primary",onclick:()=>copyText(ta.value,ta)},L2("Copiar","Copy")),
+      h("button",{class:"btn small",onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
+      h("button",{class:"lnk",disabled:busy,onclick:()=>rethink(c)},busy?L2("Pensando…","Thinking…"):L2("Otra propuesta","Another one")))); }
 function chatBody(c){
-  const exp=c.export?.length&&(!c.text||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
+  const exp=c.export?.length&&(!(c.msgs?.length||c.text)||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
     h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),...hidden(m.text))))):null;
-  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Conversación pegada","Pasted conversation")}),h("div",{class:"ml-li-text"},...hidden(c.text))):null,exp]; }
+  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatThread(c),
+    c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Texto pegado","Pasted text")}),h("div",{class:"ml-li-text"},...hidden(c.text))):null,exp,chatDraft(c)]; }
+const PASTE_HINT=()=>L2("En LinkedIn, selecciona con el ratón los mensajes que quieras guardar, cópialos (Ctrl+C) y pégalos aquí. Radar se queda solo con los mensajes. Si ya pegaste antes, basta con los nuevos.","On LinkedIn, select with the mouse the messages you want to keep, copy them (Ctrl+C) and paste them here. Radar keeps only the messages. If you pasted before, the new ones are enough.");
 function chatRow(c){
-  const app=state.apps.get(c.appKey), editing=li.edit.has(c.id)||!c.text&&!c.done&&!c.export?.length, busy=li.busy.has(c.id);
-  const ta=editing?h("textarea",{rows:6,placeholder:L2("Pega aquí la conversación copiada de LinkedIn (Ctrl+A, Ctrl+C en el chat).","Paste the conversation copied from LinkedIn here (Ctrl+A, Ctrl+C in the chat)."),disabled:busy}):null; if(ta&&c.text) ta.value=c.text;
-  return h("li",{class:"ml-chat"+(c.done?" done":"")},
-    h("div",{class:"ml-who"},h("b",{text:c.name}),c.count>1?h("span",{class:"ml-wait",text:L2(`${c.count} avisos`,`${c.count} notices`)}):null,!c.done&&!c.text?h("span",{class:"ml-wait",text:L2("Sin leer","Unread")}):null,checkTag(c),h("time",{text:mailDate(c.at)})),
+  const app=state.apps.get(c.appKey), st=chatState(c), has=!!(c.msgs?.length||c.text), editing=li.edit.has(c.id)||st==="new"&&!has&&!c.export?.length, busy=li.busy.has(c.id);
+  const ta=editing?h("textarea",{rows:5,placeholder:PASTE_HINT(),disabled:busy}):null;
+  const save=()=>{ const t=ta.value.trim(); if(t) pasteChat(c,t); else ta.focus(); };
+  if(ta) ta.addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)) save(); });
+  const stBtn=(label,s,title)=>h("button",{class:"btn small",title,onclick:()=>markChat(c.id,{state:s})},label);
+  return h("li",{class:"ml-chat st-"+st,id:"chat-"+c.id},
+    h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),c.count>1&&st==="new"?h("span",{class:"ml-wait",text:L2(`${c.count} avisos`,`${c.count} notices`)}):null,checkTag(c),h("time",{text:mailDate(c.at)})),
     c.headline?h("div",{class:"muted ml-li-head",text:c.headline}):null,
     h("div",{class:"row ml-li-link"},chatAppPick(c),app?h("button",{class:"lnk",onclick:()=>openApp(app.key)},L2("Ver candidatura","See application")):null),
     ...chatBody(c),
     ta?h("div",{class:"ml-li-paste"},ta):null,
     h("div",{class:"acts"},
-      h("button",{class:"btn small"+(c.text?"":" primary"),title:L2("Abre la conversación en LinkedIn, en tu navegador","Opens the conversation on LinkedIn, in your browser"),onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
-      ta?h("button",{class:"btn small primary",disabled:busy,onclick:()=>{ const t=ta.value.trim(); if(t||c.text) pasteChat(c,t); else ta.focus(); }},busy?(state.feat?.claude?L2("Resumiendo…","Summing up…"):L2("Guardando…","Saving…")):L2("Guardar","Save")):h("button",{class:"btn small",onclick:()=>{ li.edit.add(c.id); renderChats(); }},c.text?L2("Cambiar texto","Change text"):L2("Pegar conversación","Paste conversation")),
-      editing&&c.text?h("button",{class:"lnk",onclick:()=>{ li.edit.delete(c.id); renderChats(); }},L2("Cancelar","Cancel")):null,
-      c.done?h("button",{class:"lnk",onclick:()=>markChat(c.id,{done:false})},L2("Volver a pendientes","Back to pending")):h("button",{class:"btn small",title:L2("Ya lo has leído y apuntado. Si vuelve a escribir, sale otra vez.","You have read it and noted it. If they write again, it shows again."),onclick:()=>markChat(c.id,{done:true})},L2("Hecho","Done")),
+      st==="reply"&&c.draft?null:h("button",{class:"btn small"+(st==="new"&&!has?" primary":""),title:L2("Abre la conversación en LinkedIn, en tu navegador","Opens the conversation on LinkedIn, in your browser"),onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
+      ta?h("button",{class:"btn small primary",disabled:busy,onclick:save},busy?(state.feat?.claude?L2("Leyendo…","Reading…"):L2("Guardando…","Saving…")):L2("Guardar mensajes","Save messages")):h("button",{class:"btn small",onclick:()=>{ li.edit.add(c.id); renderChats(); }},has?L2("Añadir mensajes","Add messages"):L2("Pegar mensajes","Paste messages")),
+      editing&&has?h("button",{class:"lnk",onclick:()=>{ li.edit.delete(c.id); renderChats(); }},L2("Cancelar","Cancel")):null,
+      st==="reply"?stBtn(L2("Ya le he respondido","I have replied"),"waiting",L2("Lo marca como esperando su respuesta. Pega tu mensaje si quieres que quede guardado.","Marks it as waiting for their answer. Paste your message if you want it kept.")):null,
+      st==="waiting"?stBtn(L2("Me toca a mí","My turn"),"reply"):null,
+      st==="closed"?stBtn(L2("Reabrir","Reopen"),c.msgs?.length&&c.msgs[c.msgs.length-1].me?"waiting":"reply"):stBtn(L2("Cerrar","Close"),"closed",L2("No queda nada pendiente. Se guarda en Cerradas; si vuelve a escribir, sale otra vez.","Nothing left to do. It goes to Closed; if they write again, it shows again.")),
       h("button",{class:"lnk ml-li-drop",title:L2("No te interesa: lo borra de Radar sin dejar registro. Si vuelve a escribir, aparecerá otra vez.","Not interested: deletes it from Radar without a trace. If they write again, it shows again."),onclick:()=>discardChat(c)},L2("Descartar","Dismiss")))); }
+const ST_ORDER={new:0,reply:1,waiting:2,closed:3};
 function renderChats(){
-  const box=$("#ml-li"); if(!box) return; const all=state.mail?.chats||[], wait=all.filter(c=>!c.done), old=all.filter(c=>c.done), at=state.mail?.exportAt;
+  const box=$("#ml-li"); if(!box) return; const all=[...(state.mail?.chats||[])].sort((a,b)=>ST_ORDER[chatState(a)]-ST_ORDER[chatState(b)]||String(b.at).localeCompare(String(a.at)));
+  const open=all.filter(c=>chatState(c)!=="closed"), old=all.filter(c=>chatState(c)==="closed"), hot=chatsWaiting().length, at=state.mail?.exportAt;
   box.hidden=!all.length&&!(state.settings.mail||[]).length; if(box.hidden) return;
-  box.classList.toggle("hot",!!wait.length);
+  box.classList.toggle("hot",!!hot);
   box.replaceChildren(...[
     h("header",{},h("h3",{text:L2("Mensajes de LinkedIn","LinkedIn messages")}),h("button",{class:"ml-help",type:"button",title:LI_WHY(),"aria-label":LI_WHY(),onclick:()=>toast(LI_WHY())},"?"),
-      wait.length?h("span",{class:"Counter hot",text:String(wait.length)}):null,h("span",{class:"grow"}),
+      hot?h("span",{class:"Counter hot",text:String(hot)}):null,h("span",{class:"grow"}),
       h("button",{class:"lnk",title:LI_EXPORT(),onclick:importChats},at?L2("Subir otro messages.csv","Upload another messages.csv"):L2("Subir messages.csv","Upload messages.csv"))),
     at?h("p",{class:"muted pf-small",text:L2("Comprobado con el export de LinkedIn ","Checked against LinkedIn's export ")+fmtShort(new Date(at))}):null,
-    wait.length?h("ul",{},...wait.map(chatRow)):h("p",{class:"muted",text:all.length?L2("Has leído todos tus mensajes de LinkedIn.","You have read all your LinkedIn messages."):L2("Cuando alguien te escriba por LinkedIn, aparecerá aquí al revisar el correo.","When someone writes to you on LinkedIn, it shows here when you check your email.")}),
-    old.length?h("button",{class:"lnk",onclick:()=>{ li.old=!li.old; renderChats(); }},li.old?L2("Ocultar anteriores","Hide earlier ones"):L2(`Anteriores (${old.length})`,`Earlier ones (${old.length})`)):null,
+    open.length?h("ul",{},...open.map(chatRow)):h("p",{class:"muted",text:all.length?L2("No tienes conversaciones de LinkedIn pendientes.","No LinkedIn conversations pending."):L2("Cuando alguien te escriba por LinkedIn, aparecerá aquí al revisar el correo.","When someone writes to you on LinkedIn, it shows here when you check your email.")}),
+    old.length?h("button",{class:"lnk",onclick:()=>{ li.old=!li.old; renderChats(); }},li.old?L2("Ocultar cerradas","Hide closed ones"):L2(`Cerradas (${old.length})`,`Closed (${old.length})`)):null,
     li.old&&old.length?h("ul",{class:"ml-li-old"},...old.map(chatRow)):null].filter(Boolean));
 }
+/** In an application: its LinkedIn conversations. */
+function appChats(a){ const cs=(state.mail?.chats||[]).filter(c=>c.appKey===a.key); if(!cs.length) return null;
+  return h("div",{},h("span",{class:"label"},`LinkedIn · ${cs.length}`),...cs.map(c=>h("div",{class:"ml-chat ap-chat"},
+    h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),h("time",{text:mailDate(c.at)})),c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatThread(c,3),chatDraft(c),
+    h("div",{class:"acts"},h("button",{class:"btn small",onclick:()=>{ closeLayer(); setView("mail"); requestAnimationFrame(()=>document.getElementById("chat-"+c.id)?.scrollIntoView({block:"center"})); }},L2("Ir al chat en Correo","Go to the chat in Email")))))); }
 /* ---- the optional encrypted copy of the job emails (src/mailcopy.ts) ---- */
 function renderKeep(){ const b=$("#ml-keep"); if(!b) return; const K=state.mail?.keep||{}; b.hidden=!(state.settings.mail||[]).length; if(b.hidden) return;
   b.onclick=openKeep; b.classList.toggle("on",!!K.on); b.title=L2("Qué es, por qué y cómo funciona","What it is, why and how it works");

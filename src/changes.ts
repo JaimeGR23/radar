@@ -4,6 +4,15 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.16.0", es: [
+    "Chats de LinkedIn: selecciona los mensajes en LinkedIn, cópialos y pégalos. Radar se queda solo con los mensajes y los enseña como un chat, también en la ficha de la candidatura.",
+    "Cada chat dice a quién le toca: «Te toca responder», «Esperando a…» o «Cerrada». Lo pendiente ya no se esconde.",
+    "Cuando te toca responder, Claude te propone una respuesta con tus huecos libres. La copias y la envías tú en LinkedIn.",
+  ], en: [
+    "LinkedIn chats: select the messages on LinkedIn, copy and paste them. Radar keeps only the messages and shows them as a chat, also in the application.",
+    "Each chat says whose turn it is: \"Your turn to reply\", \"Waiting for…\" or \"Closed\". What is pending no longer hides.",
+    "When it is your turn, Claude suggests an answer with your free times. You copy it and send it yourself on LinkedIn.",
+  ] },
   { version: "1.15.0", es: [
     "Novedades como esta: cuando Radar se actualiza, te enseña qué trae.",
     "Mensajes de LinkedIn: «Descartar» borra de Radar a quien no te interesa, sin dejar registro. Si vuelve a escribir, aparece otra vez.",
