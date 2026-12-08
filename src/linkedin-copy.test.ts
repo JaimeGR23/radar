@@ -128,3 +128,8 @@ Ana
     expect(all.map(x => x.text.slice(0, 10))).toEqual(["Hola Sam, ", "Buenos día", "Te escribí", "¿Lo has vi"]);
   });
 });
+
+test("an answer marked as sent goes after the messages without a day", () => {
+  const old = [{ from: "Ana", me: false, text: "¿Hablamos el lunes?", time: "9:18 AM" }];
+  expect(mergeMsgs(old, [{ from: "Sam", me: true, text: "Claro, a las 19:00", at: "2026-12-08T12:00:00.000Z" }]).map(m => [m.me, m.text])).toEqual([[false, "¿Hablamos el lunes?"], [true, "Claro, a las 19:00"]]);
+});

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { redact } from "./redact.js";
 import { type Msg, mergeMsgs, parseCopy } from "./linkedin-copy";
-import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, readEvents, readJson, readTracker, rowKeys, writeJson } from "./server";
+import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./server";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
 export type Chat = {
@@ -130,6 +130,9 @@ const find = (d: Doc, id: unknown) => { const c = d.chats.find(x => x.id === Str
 export function markChat(b: any) {
   const d = doc(), c = find(d, b.id), keys = new Set(apps().map(r => r.key));
   const st: ChatState | undefined = STATES.includes(b.state) ? b.state : typeof b.done === "boolean" ? (b.done ? "closed" : turn(c)) : undefined;
+  // "I have replied" with the suggested answer: it goes into the chat as sent, so the chat shows who wrote last
+  const sent = st === "waiting" && typeof b.sent === "string" ? redact(b.sent.replace(/\r\n?/g, "\n").trim()).slice(0, 5000) : "";
+  if (sent) c.msgs = mergeMsgs(c.msgs ?? [], [{ from: profileName() || "Me", me: true, text: sent, at: new Date().toISOString() }]);
   if (st) { c.state = st; c.done = st === "closed"; if (st !== "reply") { c.draft = undefined; c.talk = undefined; } }
   if (b.appKey === null || typeof b.appKey === "string" && keys.has(b.appKey)) c.appKey = b.appKey;
   keep(d); return c;
