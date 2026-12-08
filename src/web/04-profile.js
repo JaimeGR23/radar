@@ -126,6 +126,10 @@ function photoCard(){
   return h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:L2("Foto en los CV","Picture on CVs")})),h("label",{class:"dv-chk",for:"cv-photo"},c,L2("Poner mi foto en los CV","Put my picture on my CVs")),
     h("p",{class:"muted pf-small",style:"margin:8px 0 0",text:L2("Vale para los CV nuevos. En España ayuda en hostelería, tiendas y trato con clientes. En informática, Reino Unido o Estados Unidos, mejor sin foto. En cada CV verás qué aconseja Claude y podrás cambiarlo.","Applies to new CVs. In Spain it helps in hospitality, shops and work with customers. In software, the UK or the US, better without. Each CV shows what Claude advises, and you can change it there.")}));
 }
+/** Once after an update: what the new version brings (src/changes.ts), also the versions skipped. */
+function showNews(){ const list=state.news||[]; if(!list.length) return; state.news=[]; api("/api/news/seen",posts({})).catch(()=>{});
+  drawer(L2("Novedades de Radar","What's new in Radar"),L2(`Ahora tienes la versión ${state.app?.version||""}`,`You now have version ${state.app?.version||""}`),
+    ...list.map(c=>h("div",{class:"nt-sec news"},list.length>1?h("h3",{text:L2("Versión ","Version ")+c.version}):null,h("ul",{},...c.lines.map(l=>h("li",{text:l})))))); }
 function updateLine(){ const u=state.app?.update||{}, t={checking:L2("buscando una versión nueva","looking for a new version"),downloading:L2("descargando la versión nueva","downloading the new version"),ready:L2("la versión nueva se usará al volver a abrir Radar","the new version starts when you open Radar again"),latest:L2("es la última","it is the latest"),private:L2("todavía no hay versiones publicadas","no published versions yet"),move:L2("para que se actualice sola, cierra Radar y arrástralo a Aplicaciones","to update by itself, close Radar and drag it to Applications"),error:L2("no se ha podido actualizar","it could not update")}[u.state];
   return h("div",{class:"muted pf-small",text:`${L2("Versión","Version")} ${state.app?.version||""}${t?": "+t:""}`}); }
 

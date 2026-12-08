@@ -114,7 +114,7 @@ async function api(path,opts={}){
 async function load(){
   try{
     const d=await api("/api/data");
-    state.version=d.version; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
+    state.version=d.version; state.news=d.news||[]; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
     state.apps=new Map(d.apps.map(a=>[a.key,{...a,followUp:followUpOf(a.notes)}]));
     const evs=new Map((d.events||[]).map(e=>[e.id,e]));
     // Follow-up dates written in tracker notes ("Follow-up ~YYYY-MM-DD") show on the calendar too.

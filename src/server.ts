@@ -28,12 +28,14 @@ import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { COMPILED, ROOT, SELF } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
+import { newsSince } from "./changes";
 
 export const TRACKER = join(ROOT, "job_search_tracker.csv");
 export const DATA_DIR = join(ROOT, "radar");
 const EVENTS = join(DATA_DIR, "events.json");
 export const MY_COMPANIES = join(DATA_DIR, "companies.json"), CONTACTS = join(DATA_DIR, "contacts.json");
 const SETTINGS = join(DATA_DIR, "settings.json");
+const FIRST_RUN = !existsSync(SETTINGS); // a new install has no news to show
 const PROFILE_MD = join(ROOT, "CLAUDE.md");
 const HEADER = ["date", "company", "sector", "role", "role_type", "channel", "status", "contact_person", "fit_rating", "notes", "cv_file", "cover_letter_file", "source", "deadline"];
 export const STATUSES = ["drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn"];
@@ -255,7 +257,7 @@ function snapshot() {
     search: currentProfile(),
     topics: topics(), sites: readSites(), myCompanies: myCompanies(), contacts: readContacts().length, portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
-    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
+    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, news: news(), oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
 }
 
@@ -669,6 +671,10 @@ export async function addCompany(body: any): Promise<{ company: MyCompany; open:
   return { company, open };
 }
 export function removeCompany(body: any) { writeJson(MY_COMPANIES, { companies: myCompanies().filter(c => !sameBoard(c, body)) }); }
+/* ---------------- what is new: shown once after an update ---------------- */
+// Before this existed nobody had a "seen" version: those who already used Radar see what came after 1.14.1.
+function news() { if (FIRST_RUN && !readJson<any>(SETTINGS, {}).seenVersion) newsSeen(); const seen = readJson<any>(SETTINGS, {}).seenVersion || "1.14.1"; return newsSince(seen, VERSION).map(c => ({ version: c.version, lines: inLang("es", "en") === "en" ? c.en : c.es })); }
+export function newsSeen() { writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), seenVersion: VERSION }); }
 /* ---------------- contacts from LinkedIn's export: kept here, never sent to Claude ---------------- */
 export const readContacts = () => readJson<Contact[]>(CONTACTS, []);
 export function importContacts(body: any): { count: number } {
@@ -1721,6 +1727,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/linkedin/paste") return json(await pasteChat(body));
         if (m === "POST" && p === "/api/linkedin/mark") return json(markChat(body));
         if (m === "POST" && p === "/api/linkedin/import") return json(importMessages(body));
+        if (m === "POST" && p === "/api/news/seen") { newsSeen(); return json({ ok: true }); }
         if (m === "POST" && p === "/api/linkedin/discard") { discardChat(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/linkedin/restore") { restoreChat(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/contacts/clear") { writeJson(CONTACTS, []); return json({ ok: true }); }

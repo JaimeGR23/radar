@@ -75,7 +75,7 @@ state.jobSort=lsGet("radar.jobsort","fit");
 state.appsMode=lsGet("radar.appsmode",innerWidth<700?"board":"board"); state.filter=lsGet("radar.filter","open");
 applyI18n(); setSync("",T("loading"));
 const hashView=location.hash.slice(1); const startView=["overview","calendar","apps","mail","jobs","prep","notes","insights","profile","chat"].includes(hashView)?hashView:lsGet("radar.view","overview"); setView(startView==="chat"&&innerWidth>1100?"overview":startView);
-renderChat(); load().then(()=>checkMail());
+renderChat(); load().then(()=>{ checkMail(); showNews(); });
 // While Radar is open, a draft turns into "sent" by itself when the company's receipt arrives: look every 10 minutes, only while there are drafts
 setInterval(()=>{ if(![...(state.apps?.values()||[])].some(a=>a.status==="drafted")) return; checkMail();
   if((state.settings?.mail||[]).length&&state.feat?.claude&&!state.mail?.progress?.running&&!ml.timer) api("/api/mail/check",posts({})).then(d=>{ state.mail={...state.mail,progress:d.progress}; followMail(true); }).catch(()=>{}); },10*60000);
