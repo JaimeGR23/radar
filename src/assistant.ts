@@ -97,7 +97,14 @@ export function streamChat(body: any, signal: AbortSignal): Response {
   // measured 2026-12-08, a user plugin's start-up text added ~1,300 tokens to every chat message and told Claude
   // to follow workflows that do not exist here.
   cmd.push("--setting-sources", "project,local");
-  if (sid) cmd.push("--resume", sid);
+  return claudeStream(cmd, data?.text ?? message, signal, { file, sid, onDone: r => { if (!r.error && data) told.set(r.sessionId, data.mark); } });
+}
+
+/** One answer of Claude Code, streamed as AG-UI events. `input` is the user's message as Claude Code reads it;
+ *  `file` (the system prompt) is removed when it ends; `onDone` gets the whole answer once it is complete. */
+export function claudeStream(cmd: string[], input: string, signal: AbortSignal, o: { file: string; sid?: string; cwd?: string; onDone?: (r: { sessionId: string; text: string; all: string; cost: number | null; error?: string }) => void }): Response {
+  const file = o.file, sid = o.sid ?? "";
+  if (sid) cmd = [...cmd, "--resume", sid];
   const enc = new TextEncoder();
   // Events follow the AG-UI protocol (https://github.com/ag-ui-protocol/ag-ui): RUN_STARTED,
   // TEXT_MESSAGE_START/CONTENT/END, TOOL_CALL_START/ARGS/END, RUN_FINISHED, RUN_ERROR, sent as SSE
@@ -108,14 +115,14 @@ export function streamChat(body: any, signal: AbortSignal): Response {
       const send = (obj: Record<string, unknown>) => { try { controller.enqueue(enc.encode(`data: ${JSON.stringify({ ...obj, timestamp: Date.now() })}\n\n`)); } catch {} };
       let proc: ReturnType<typeof Bun.spawn>;
       try {
-        proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: ROOT, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, RADAR_PORT: String(serverPort) } });
+        proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: o.cwd ?? ROOT, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, RADAR_PORT: String(serverPort) } });
       } catch (e) {
         rmSync(file, { force: true }); send({ type: "RUN_ERROR", message: `Could not start Claude Code. Is it installed?` }); controller.close(); return;
       }
       signal.addEventListener("abort", () => { try { proc.kill(); } catch {} });
-      (proc.stdin as any).write(data?.text ?? message); (proc.stdin as any).end();
+      (proc.stdin as any).write(input); (proc.stdin as any).end();
       (async () => {
-        const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader(); const dec = new TextDecoder(); let buf = ""; let finalText = ""; let sessionId = String(body?.sessionId ?? "");
+        const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader(); const dec = new TextDecoder(); let buf = ""; let finalText = ""; let sessionId = sid, said = "";
         let ended = false, msgId: string | null = null, msgN = 0; const toolsSeen = new Set<string>();
         const endMsg = () => { if (msgId) { send({ type: "TEXT_MESSAGE_END", messageId: msgId }); msgId = null; } };
         send({ type: "RUN_STARTED", threadId: sessionId || null, runId });
@@ -129,8 +136,8 @@ export function streamChat(body: any, signal: AbortSignal): Response {
             let m: any; try { m = JSON.parse(line); } catch { continue; }
             if (m.session_id) sessionId = m.session_id;
             const ev = m.type === "stream_event" ? m.event : null;
-            if (ev?.type === "content_block_start" && ev.content_block?.type === "text") { endMsg(); msgId = `${runId}-m${++msgN}`; send({ type: "TEXT_MESSAGE_START", messageId: msgId, role: "assistant" }); }
-            else if (ev?.type === "content_block_delta" && ev.delta?.type === "text_delta") { if (!msgId) { msgId = `${runId}-m${++msgN}`; send({ type: "TEXT_MESSAGE_START", messageId: msgId, role: "assistant" }); } send({ type: "TEXT_MESSAGE_CONTENT", messageId: msgId, delta: ev.delta.text }); }
+            if (ev?.type === "content_block_start" && ev.content_block?.type === "text") { endMsg(); if (said && !said.endsWith("\n")) said += "\n\n"; msgId = `${runId}-m${++msgN}`; send({ type: "TEXT_MESSAGE_START", messageId: msgId, role: "assistant" }); }
+            else if (ev?.type === "content_block_delta" && ev.delta?.type === "text_delta") { if (!msgId) { msgId = `${runId}-m${++msgN}`; send({ type: "TEXT_MESSAGE_START", messageId: msgId, role: "assistant" }); } send({ type: "TEXT_MESSAGE_CONTENT", messageId: msgId, delta: ev.delta.text }); said += ev.delta.text; }
             else if (m.type === "assistant") for (const c of m.message?.content ?? []) {
               if (c.type !== "tool_use" || toolsSeen.has(c.id)) continue; toolsSeen.add(c.id); endMsg();
               const detail = String(c.input?.command ?? c.input?.file_path ?? c.input?.pattern ?? c.input?.path ?? c.input?.description ?? c.input?.url ?? "").replaceAll(ROOT.replace(/\\/g, "/"), "").replaceAll(ROOT, "").slice(0, 160);
@@ -142,7 +149,7 @@ export function streamChat(body: any, signal: AbortSignal): Response {
               finalText = m.result || (m.errors ?? []).join(" ");
               if (m.is_error && /log ?in|authenticat|401/i.test(finalText)) checkClaude();
               if (m.is_error) send({ type: "RUN_ERROR", message: finalText || "Claude Code reported an error" });
-              else if (data) told.set(m.session_id ?? sessionId, data.mark);
+              o.onDone?.({ sessionId: m.session_id ?? sessionId, text: finalText, all: said || finalText, cost, error: m.is_error ? finalText || "error" : undefined });
               if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: cost } }); }
           }
         }

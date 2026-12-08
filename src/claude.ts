@@ -105,9 +105,9 @@ export async function claudeUsage() {
   return usage.list;
 }
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
-export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false): Promise<any> {
+export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false, ms?: number): Promise<any> { // ms: how long it may take (research on the web takes minutes)
   const t = Date.now();
-  try { return await askOnce(system, prompt, tools, schema, undefined, secret); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, 140000, secret); }
+  try { return await askOnce(system, prompt, tools, schema, ms, secret); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, ms ?? 140000, secret); }
 }
 async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
   const base = claudeCmd(), file = promptFile(system);

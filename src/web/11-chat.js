@@ -36,9 +36,11 @@ function docButtons(text,el){
 function md(text){
   const lines=redact(String(text)).split("\n"),out=[]; let list=null,inCode=false,code=[],tbl=null;
   const tblHtml=t=>`<table><thead><tr>${t.head.map(c=>`<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  const inline=s=>hiddenHtml(esc(s)).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https:\/\/[^\s)&]+)\)/g,'<a href="$2">$1</a>')
+  const inline=s=>hiddenHtml(esc(s)).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s).,;:!?])/g,"$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)&]+)\)/g,'<a href="$2">$1</a>').replace(/(^|[\s(])(https:\/\/[^\s<>"')]*[^\s<>"').,;:!?])/g,'$1<a href="$2">$2</a>')
     .replace(/(^|[\s(>])((?:cv|cover_letters|documents\/applications)\/[\w.\/-]+\.(?:pdf|md))/g,(m0,pre,path)=>`${pre}<a class="file" href="/api/file?path=${encodeURIComponent(path)}" target="_blank" rel="noopener">${path}</a>`);
-  const flush=()=>{ if(list){ out.push(`<${list.t}>${list.items.map(i=>`<li>${i}</li>`).join("")}</${list.t}>`); list=null; } };
+  let quote=null; const flushQ=()=>{ if(quote){ out.push(`<blockquote>${quote.join("<br>")}</blockquote>`); quote=null; } };
+  const flush=()=>{ flushQ(); if(list){ out.push(`<${list.t}>${list.items.map(i=>`<li>${i}</li>`).join("")}</${list.t}>`); list=null; } };
   for(const ln of lines){
     if(/^```/.test(ln)){ if(inCode){ out.push(`<pre>${hiddenHtml(esc(code.join("\n")))}</pre>`); code=[]; inCode=false; } else { flush(); inCode=true; } continue; }
     if(inCode){ code.push(ln); continue; }
@@ -47,10 +49,12 @@ function md(text){
       if(cells.every(c=>/^:?-{2,}:?$/.test(c))) continue;
       if(!tbl){ tbl={head:cells,rows:[]}; } else tbl.rows.push(cells); continue; }
     if(tbl){ out.push(tblHtml(tbl)); tbl=null; }
+    if((m=/^\s*>\s?(.*)$/.exec(ln))){ if(list){ const q=quote; quote=null; flush(); quote=q; } (quote||=[]).push(inline(m[1])); continue; }
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(ln)){ flush(); out.push("<hr>"); continue; }
     if((m=/^\s*[-*•]\s+(.*)$/.exec(ln))){ if(!list||list.t!=="ul"){ flush(); list={t:"ul",items:[]}; } list.items.push(inline(m[1])); continue; }
     if((m=/^\s*\d+[.)]\s+(.*)$/.exec(ln))){ if(!list||list.t!=="ol"){ flush(); list={t:"ol",items:[]}; } list.items.push(inline(m[1])); continue; }
     flush();
-    if((m=/^#{1,4}\s+(.*)$/.exec(ln))) out.push(`<p><b>${inline(m[1])}</b></p>`); else if(ln.trim()) out.push(`<p>${inline(ln)}</p>`);
+    if((m=/^#{1,4}\s+(.*)$/.exec(ln))) out.push(`<h4>${inline(m[1])}</h4>`); else if(ln.trim()) out.push(`<p>${inline(ln)}</p>`);
   }
   if(inCode) out.push(`<pre>${hiddenHtml(esc(code.join("\n")))}</pre>`); if(tbl) out.push(tblHtml(tbl)); flush(); return out.join("");
 }

@@ -26,15 +26,18 @@ import { DOCS, PHOTO, REJECTED, SALARIES, contactLine, docFile, docKey, docKeys,
 import { VIEW, currentProfile, features, saveProfile, saveSettings, tidyProfile, topics, viewOf } from "./settings";
 import { asking, checkClaude, claudeUsage, connect, connectClaude, quiet } from "./claude";
 import { SCRAPE_PORTALS, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen } from "./jobs";
-import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, readNotes, updateApp, upsertEvent, upsertNote } from "./apps";
+import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, readNotes, updateApp, upsertEvent, upsertNote, folderName } from "./apps";
 import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts";
 import { newLanguage, runTriage, triage } from "./triage";
 import { checkConfirmations, loginCode } from "./gmail";
 import { streamChat } from "./assistant";
+import { clearPrepChat, deletePrep, prepChat, readPreps, startPrep, tickPrep } from "./interview-prep";
 
 /* ---------------- data snapshot ---------------- */
+/** The posting as it was when they applied, kept with the application's documents. */
+const keptPosting = (company: string, role: string) => { const f = `documents/applications/${folderName(company || "", role || "")}/job_posting.md`; return existsSync(join(ROOT, f)) ? f : null; };
 export const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
-const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(join(ROOT, "job_scraper", "seen_jobs.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
+const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "prep.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(join(ROOT, "job_scraper", "seen_jobs.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
 /** A CV or similar document the person picked in the window. */
 async function saveDocument(req: Request, name: string): Promise<{ path: string }> {
   const ext = /\.(pdf|docx|odt|txt|md|png|jpe?g)$/i.exec(name)?.[0].toLowerCase();
@@ -83,7 +86,7 @@ function snapshot() {
       channel: r.channel, status: normStatus(r.status || ""), contact: r.contact_person,
       fit: r.fit_rating === "" || r.fit_rating == null ? null : Number(r.fit_rating),
       notes: r.notes, cvFile: r.cv_file, coverFile: r.cover_letter_file, source: r.source, deadline: r.deadline,
-      cvPdf: docPdf(r.cv_file, "cv"), coverPdf: docPdf(r.cover_letter_file, "cover"), docKey: docKey({ company: r.company, title: r.role, url: r.source }),
+      cvPdf: docPdf(r.cv_file, "cv"), coverPdf: docPdf(r.cover_letter_file, "cover"), posting: keptPosting(r.company, r.role), docKey: docKey({ company: r.company, title: r.role, url: r.source }),
     })),
     events: readEvents(), mail: mailState(),
     notes: readNotes(),
@@ -91,7 +94,7 @@ function snapshot() {
     search: currentProfile(),
     topics: topics(), sites: readSites(), myCompanies: myCompanies(), contacts: readContacts().length, portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
-    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), app: { version: VERSION, update, restarts: process.platform === "win32" }, news: news(), oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
+    cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), preps: readPreps().preps, app: { version: VERSION, update, restarts: process.platform === "win32" }, news: news(), oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
 }
 /* ---------------- what is new: shown once after an update ---------------- */
@@ -294,6 +297,11 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/practice/answer") { await answerMock(body); return json({ ok: true }); }
         if (m === "DELETE" && p.startsWith("/api/practice/mock/")) { deleteMock(decodeURIComponent(p.slice(19))); return json({ ok: true }); }
         if (m === "POST" && p === "/api/chat") return streamChat(body, req.signal);
+        if (m === "POST" && p === "/api/prep/start") return json(await startPrep(body));
+        if (m === "POST" && p === "/api/prep/tick") return json(tickPrep(body));
+        if (m === "POST" && p === "/api/prep/chat") return prepChat(body, req.signal);
+        if (m === "POST" && p === "/api/prep/chat/clear") { clearPrepChat(String(body.appKey)); return json({ ok: true }); }
+        if (m === "DELETE" && p.startsWith("/api/prep/")) { deletePrep(decodeURIComponent(p.slice(10))); return json({ ok: true }); }
         return json({ error: "Not found" }, 404);
       } catch (e: any) {
         return json({ error: inLang(SPANISH[e?.message] ?? e?.message, e?.message) ?? "Server error" }, e instanceof HttpError ? e.status : 500);

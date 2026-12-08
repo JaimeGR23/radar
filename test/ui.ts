@@ -44,6 +44,17 @@ export function fixture(root: string) {
   writeFileSync(join(root, "radar", "practice.json"), JSON.stringify({ topics: [
     { id: "t1", title: "Percentage-closer filtering", why: "Came up in the first call", tip: "Average several shadow-map comparisons around the point.", from: "Northwind Games", times: 2, done: false, at: at(-5, 11) },
   ], reviews: {}, mocks: [] }, null, 2));
+  const k = key(rows[1]);
+  writeFileSync(join(root, "radar", "prep.json"), JSON.stringify({ preps: { [k]: { appKey: k, company: "Northwind Games", role: "Graphics Programmer", eventId: "ev-next", lang: "es", status: "ready", startedAt: at(-1, 9), at: at(-1, 9.1), checked: [0],
+    sheet: { summary: "A technical round about rendering.", stage: "60 minutes with a rendering lead.",
+      company: { about: "A studio that makes racing games.", facts: ["About 200 people."], news: ["Shipped a new title."], culture: "Small teams." },
+      interviewer: { name: "Sam Rivera", found: false, about: "Could not confirm the public profile.", angle: "Expect depth on your shadow work." },
+      process: ["Call with HR (done).", "Technical round (this one)."],
+      match: [{ need: "Real-time shadows", you: "Cascaded shadow maps in your engine.", level: "strong" }, { need: "Console experience", you: "None yet.", level: "gap" }],
+      questions: [{ q: "How do you filter shadow maps?", kind: "technical", why: "It is in your CV.", how: "Explain PCF with your numbers." }],
+      cvTerms: [{ term: "Percentage-closer filtering", explain: "Average several depth comparisons.", say: "I used a 3x3 kernel." }],
+      ask: ["What does the team ship next?"], checklist: ["Test the Teams link."], sources: [{ title: "Company site", url: "https://example.com" }] },
+    chat: { sid: null, turns: [{ role: "user", text: "Explain PCF", at: at(-1, 10) }, { role: "assistant", text: "### The idea\nAverage **several** comparisons.\n\n> I used a 3x3 kernel.\n\n```topic\n{\"title\":\"PCF\",\"tip\":\"Average comparisons.\"}\n```", at: at(-1, 10.01) }] } } } }, null, 2));
 }
 
 /* ---- a browser with its DevTools port ---- */
@@ -117,6 +128,10 @@ try {
         where = `${lang} ${w}px ${v}`; timings.push([where, await js(`(()=>{ const t=performance.now(); setView(${JSON.stringify(v)}); return performance.now()-t; })()`)]); await sleep(500);
         await look(where, "#view-" + v); if (w === 1400) await shot(`${lang}-${v}`);
       }
+      where = `${lang} ${w}px interview prep`; await js(`openPrep(${JSON.stringify("")}+[...state.apps.keys()].find(k=>k.includes("northwind"))); 1`); await sleep(600); await look(where, "#view-prep"); if (w === 1400) await shot(`${lang}-prep-sheet`);
+      const prep = await js(`({topic:!!document.querySelector(".ip-topic"),quote:!!document.querySelector(".ip-md blockquote"),h4:!!document.querySelector(".ip-md h4"),cv:!!document.querySelector(".ip-docs")})`);
+      for (const [k, v] of Object.entries(prep)) if (!v) problems.push(`[${where}] missing ${k}`);
+      await js("closePrep(); 1");
       if (w === 1400) {
         where = `${lang} application drawer`; await js(`openApp([...state.apps.keys()][0]); 1`); await sleep(400); await look(where, "#layer"); await shot(`${lang}-drawer-app`); await js("closeLayer(); 1");
         where = `${lang} event drawer`; await js(`openEvent("ev-next"); 1`); await sleep(400); await look(where, "#layer"); await shot(`${lang}-drawer-event`); await js("closeLayer(); 1");

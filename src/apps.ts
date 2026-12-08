@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { relinkMail } from "./mail";
+import { relinkPreps } from "./interview-prep";
 import { ROOT } from "./root";
 import { DATA_DIR, HEADER, HttpError, type Row, STATUSES, TRACKER, normStatus, readEvents, readJson, readTracker, rowKeys, today, writeEvents, writeJson, writeTracker } from "./store";
 import { docFile } from "./application-docs";
@@ -11,7 +12,7 @@ import { readSeen, writeSeen } from "./jobs";
 function relink(before: string[], after: (string | null)[], name = "") {
   const to = new Map(before.map((k, i) => [k, after[i]]).filter(([k, v]) => k !== v) as [string, string | null][]); if (!to.size) return;
   const fix = (x: any) => to.has(x.appKey) ? { ...x, appKey: to.get(x.appKey), ...(to.get(x.appKey) === null && x.kind && !x.title ? { title: name } : {}) } : x;
-  relinkMail(to); const events = readEvents(), notes = readNotes();
+  relinkMail(to); relinkPreps(to); const events = readEvents(), notes = readNotes();
   if (events.some(e => to.has(e.appKey))) writeEvents(events.map(fix));
   if (notes.some(n => to.has(n.appKey))) writeJson(NOTES, { version: 1, notes: notes.map(fix) });
 }

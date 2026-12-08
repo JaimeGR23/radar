@@ -42,7 +42,8 @@ function renderOverview(){
     nc.append(h("div",{class:"label",text:`${T("nextUp")} · ${T("k_"+nextTimed.kind)}`}),
       h("div",{class:"when",text:`${fmtDay(s,{month:"short"})}, ${hm(s)}–${hm(e)}`}),
       h("div",{class:"who",text:evLabel(nextTimed)+(a&&nextTimed.title&&!nextTimed.title.includes(a.company)?` · ${a.company}`:"")}),
-      h("div",{class:"meta"},h("span",{class:"countdown",text:relTime(s)}),nextTimed.with?h("span",{text:nextTimed.with}):null,nextTimed.where?h("span",{text:nextTimed.where}):null));
+      h("div",{class:"meta"},h("span",{class:"countdown",text:relTime(s)}),nextTimed.with?h("span",{text:nextTimed.with}):null,nextTimed.where?h("span",{text:nextTimed.where}):null,
+        a&&MEET.includes(nextTimed.kind)?h("button",{class:"btn small primary",style:"margin-left:auto",onclick:ev=>{ ev.stopPropagation(); openPrep(a.key); }},prepOf(a.key)?.sheet?L2("Ver la preparación","See the preparation"):L2("Preparar","Prepare")):null));
     nc.style.cursor="pointer"; nc.onclick=()=>openEvent(nextTimed.id);
   } else nc.append(h("div",{class:"label",text:T("nextUp")}),h("div",{class:"when",text:T("nothingScheduled")}),h("div",{class:"muted",text:T("nothingScheduledSub")}));
 
@@ -66,6 +67,7 @@ function renderOverview(){
   const todo=[],t=todayYmd();
   for(const e of eventsList()) if(e.status==="pending") todo.push({ico:"?",cls:"st-interview",t:`${T("todoSchedule")}: ${evLabel(e)}`,s:e.notes||T("k_"+e.kind),go:()=>openEvent(e.id),o:0});
   for(const e of toReview(7)) todo.push({ico:"?",cls:"st-interview",t:L2("¿Qué tal fue? ","How did it go? ")+evLabel(e),s:L2("Apunta lo que te preguntaron","Write down what they asked"),go:()=>openReview(e),o:0});
+  for(const {key,ev} of interviewsToPrep()) if(ev?.start&&!prepOf(key)?.sheet&&evStart(ev)-Date.now()<7*864e5){ const a=state.apps.get(key); todo.push({ico:"★",cls:"st-interview",t:L2("Prepara tu entrevista: ","Prepare your interview: ")+a.company,s:`${fmtShort(evStart(ev))} · ${relTime(evStart(ev))}`,go:()=>openPrep(key),o:0}); }
   for(const a of open){
     const hasNext=up.some(e=>e.appKey===a.key&&!e.virtual);
     if(a.status!=="drafted"&&!hasNext&&a.followDue&&a.followUp<=addDaysYmd(t,3)){ const late=a.followUp<t; todo.push({ico:late?"!":"→",cls:late?"st-rejected":"st-drafted",t:`${T(late?"todoLate":"todoFollow")}: ${a.company}`,s:`${a.role} · ${fmtYmd(a.followUp)}`,go:()=>openApp(a.key),o:late?1:2}); }
