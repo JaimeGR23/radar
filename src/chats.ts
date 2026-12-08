@@ -4,6 +4,7 @@
  *  The pasted text is their own and stays on this computer. LinkedIn's own export (messages.csv) checks it later. */
 import { join } from "node:path";
 import { companyKey } from "./contacts";
+import { redact } from "./redact.js";
 import { DATA_DIR, HttpError, askObject, claudeReady, inLang, parseCsv, readJson, readTracker, rowKeys, writeJson } from "./server";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
@@ -63,7 +64,7 @@ export function parseMessagesCsv(rows: string[][]): CsvMsg[] {
   const at = rows.findIndex(r => r.some(c => /^conversation id$/i.test(c.trim())) && r.some(c => /^content$/i.test(c.trim())));
   if (at < 0) throw new Error("This is not LinkedIn's messages.csv");
   const head = rows[at].map(c => c.trim().toLowerCase()), col = (r: string[], n: string) => String(r[head.indexOf(n)] ?? "").trim();
-  return rows.slice(at + 1).map(r => { const d = new Date(col(r, "date").replace(" UTC", "Z").replace(" ", "T")); return { conv: col(r, "conversation id"), from: col(r, "from"), profile: col(r, "sender profile url"), at: isNaN(+d) ? "" : d.toISOString(), text: strip(col(r, "content")).slice(0, 5000) }; })
+  return rows.slice(at + 1).map(r => { const d = new Date(col(r, "date").replace(" UTC", "Z").replace(" ", "T")); return { conv: col(r, "conversation id"), from: col(r, "from"), profile: col(r, "sender profile url"), at: isNaN(+d) ? "" : d.toISOString(), text: redact(strip(col(r, "content"))).slice(0, 5000) }; })
     .filter(m => m.conv && m.text);
 }
 
@@ -115,7 +116,7 @@ export function markChat(b: any) {
 }
 /** What they pasted from LinkedIn; Claude, if connected, says what it is about in a line and which application. */
 export async function pasteChat(b: any): Promise<Chat> {
-  const text = String(b.text ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 20000); let d = doc(), c = find(d, b.id);
+  const text = redact(String(b.text ?? "").replace(/\r\n?/g, "\n").trim()).slice(0, 20000); let d = doc(), c = find(d, b.id);
   Object.assign(c, { text: text || undefined, pastedAt: text ? new Date().toISOString() : undefined, say: undefined });
   c.check = recheck(c);
   keep(d); if (!text || !claudeReady()) return c;

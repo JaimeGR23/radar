@@ -4,6 +4,7 @@ import { connect } from "node:tls";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { chatNotices, chatsStarted, chatsState, isLinkedinMessage, relinkChats, storeChats } from "./chats";
+import { redact } from "./redact.js";
 import { syncReminders } from "./reminders";
 import { DATA_DIR, HttpError, TRACKER, aboutMe, addApp, askObject, claudeReady, currentProfile, deleteEvent, docFile, inLang, markApplied, normStatus, profileName, readEvents, readJson, readTracker, rowKeys, updateApp, upsertEvent, writeJson } from "./server";
 
@@ -45,7 +46,7 @@ export async function openMailbox(m: Login) {
 const bytes = (s: string) => Buffer.from(s, "latin1");
 const decode = (b: Buffer, charset = "utf-8") => { try { return new TextDecoder(charset as any).decode(b); } catch { return b.toString("utf8"); } };
 const qp = (s: string) => s.replace(/=\r?\n/g, "").replace(/=([0-9a-f]{2})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)));
-export const words = (s: string) => decode(bytes(s)).replace(/(\?=)\s+(?==\?)/g, "$1").replace(/=\?([^?*]+)[^?]*\?([bq])\?([^?]*)\?=/gi, (_, c, e, t) => decode(/b/i.test(e) ? Buffer.from(t, "base64") : bytes(qp(t.replace(/_/g, " "))), c)).replace(/\s+/g, " ").trim();
+export const words = (s: string) => redact(decode(bytes(s)).replace(/(\?=)\s+(?==\?)/g, "$1").replace(/=\?([^?*]+)[^?]*\?([bq])\?([^?]*)\?=/gi, (_, c, e, t) => decode(/b/i.test(e) ? Buffer.from(t, "base64") : bytes(qp(t.replace(/_/g, " "))), c)).replace(/\s+/g, " ").trim());
 export function headers(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const l of raw.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) { const i = l.indexOf(":"); if (i > 0) out[l.slice(0, i).toLowerCase()] ??= l.slice(i + 1).trim(); }
@@ -68,7 +69,7 @@ export function mailText(raw: string, max = 3000): string {
   walk(raw, 0);
   const text = (got.plain?.trim() ? got.plain : plain(got.html ?? "")).replace(/[ \t ​-‏͏]+/g, " ").replace(/[ \r]*\n[ \r]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const when = (got.calendar?.slice(got.calendar.indexOf("BEGIN:VEVENT")) ?? "").split(/\r?\n/).filter(l => /^(DTSTART|DTEND|LOCATION|STATUS)/.test(l)).join("\n");
-  return text.slice(0, max) + (when ? `\nCalendar invitation:\n${when.slice(0, 500)}` : "");
+  return redact(text).slice(0, max) + (when ? `\nCalendar invitation:\n${when.slice(0, 500)}` : "");
 }
 /** Only what this email adds, without the earlier ones quoted under it. */
 export function ownWords(text: string): string {

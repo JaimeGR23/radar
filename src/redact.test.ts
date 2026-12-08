@@ -44,3 +44,15 @@ describe("very personal data is hidden", () => {
     expect(redact("")).toBe(""); expect(redact(undefined as any)).toBe("");
   });
 });
+
+describe("where it applies", () => {
+  test("the text of an email, so Claude, the screen and the copy never get it", () => {
+    const { mailText } = require("./mail");
+    expect(mailText("Content-Type: text/plain\r\n\r\nAdjunto mi DNI 12345678Z y mi IBAN ES9121000418450200051332.")).toBe("Adjunto mi DNI ⟦DNI⟧ y mi IBAN ⟦IBAN⟧.");
+  });
+  test("pasted LinkedIn chats and LinkedIn's export", () => {
+    const { parseMessagesCsv } = require("./chats"), { parseCsv } = require("./server");
+    const csv = "CONVERSATION ID,FROM,SENDER PROFILE URL,DATE,CONTENT\nt1,Ana,https://www.linkedin.com/in/ana,2026-12-07 07:00:00 UTC,Mi DNI es 12345678Z\n";
+    expect(parseMessagesCsv(parseCsv(csv))[0].text).toBe("Mi DNI es ⟦DNI⟧");
+  });
+});
