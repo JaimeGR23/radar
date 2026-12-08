@@ -22,7 +22,16 @@ def draw(n: int, margin: float = 0.0) -> Image.Image:
     small = n < 32  # fewer and thicker lines
     grow, w = (1.12 if small else 1.05 if n < 64 else 1) * box / 100, 8 if small else 6 if n < 64 else 4.5
     c = S / 2
+    P = S / n  # drawing pixels per icon pixel
+    hint = n <= 48  # small: every edge on a whole pixel, or the taskbar shows a soft, grey ring
+    def px(v):  # a length in icon pixels, whole
+        return max(1, round(v * grow / P)) * P
     def ring(d, r, w, fill):
+        if hint:
+            o = round((r + w / 2) * grow / P) * P
+            for x, f in ((o, fill), (o - px(w), 0)):
+                d.ellipse((c - x, c - x, c + x, c + x), fill=f)
+            return
         for x in (r + w / 2, r - w / 2):
             d.ellipse((c - x * grow, c - x * grow, c + x * grow, c + x * grow), fill=fill if x > r else 0)
     def paint(mask, color):
@@ -40,10 +49,13 @@ def draw(n: int, margin: float = 0.0) -> Image.Image:
     e = ImageDraw.Draw(lines)
     ring(e, 34, w, 255)
     end = c + 33 * grow * math.cos(math.radians(45)), c - 33 * grow * math.sin(math.radians(45))
-    e.line((c, c, *end), fill=255, width=round(w * grow))
-    e.ellipse((c - w * grow / 2, c - w * grow / 2, c + w * grow / 2, c + w * grow / 2), fill=255)
+    lw = px(w) if hint else round(w * grow)
+    e.line((c, c, *end), fill=255, width=round(lw))
+    e.ellipse((c - lw / 2, c - lw / 2, c + lw / 2, c + lw / 2), fill=255)
     paint(lines, HIT)
     x, y, q = c - 14 * grow, c + 10 * grow, (8 if small else 6) * grow
+    if hint:  # the dot: a whole number of pixels across, on the pixel grid
+        q2 = max(2, round(2 * q / P)); x = round(x / P - q2 / 2) * P + q2 * P / 2; y = round(y / P - q2 / 2) * P + q2 * P / 2; q = q2 * P / 2
     d.ellipse((x - q, y - q, x + q, y + q), fill=WHITE)
     im.putalpha(shape)
     return im.resize((n, n), Image.BOX if n < 256 else Image.LANCZOS)
