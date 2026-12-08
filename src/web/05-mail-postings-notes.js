@@ -30,14 +30,17 @@ function topRow(g){ const i=g.wait||g.last;
 function renderMail(){
   const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
   $("#ml-boxes").textContent=L2("Correos conectados","Connected mailboxes"); $("#ml-boxes").hidden=!boxes.length; go.hidden=!boxes.length; go.disabled=!!P.running; go.textContent=P.running?L2("Revisando…","Checking…"):L2("Revisar correo","Check email");
-  $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P);
+  $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P); renderKeep();
   renderChats(); $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
   if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
   $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
     top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
   const F=[["all",L2("Todo","All"),()=>true],["interview",L2("Entrevistas","Interviews"),["interview","test","offer"]],["rejected",L2("Rechazos","Rejections"),["rejected"]],["received",L2("Confirmaciones","Confirmations"),["received"]]], pass=F.find(f=>f[0]===ml.f)[2], q=norm(ml.q);
   $("#ml-f").replaceChildren(...F.map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; ml.max=30; renderMail(); }},t)));
-  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)));
+  const K=state.mail?.keep; // with the copy, the search also looks inside the emails
+  if(K?.on&&q.trim().length>=3&&ml.hitsFor!==q){ clearTimeout(ml.st); ml.st=setTimeout(()=>api("/api/mail/search",posts({q:ml.q})).then(r=>{ ml.hits=new Set(r.ids); ml.hitsFor=q; renderMail(); }).catch(()=>{}),300); }
+  const inText=g=>!!K?.on&&ml.hitsFor===q&&g.items.some(i=>ml.hits?.has(i.id));
+  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)||inText(g)));
   $("#ml-items").replaceChildren(...(rest.length?rest.slice(0,ml.max).map(g=>h("button",{class:"ml-row",onclick:()=>openTalk(g.last.id)},kindTag(g.last.kind),h("b",{text:g.name}),h("span",{class:"ml-sub",text:g.last.say||g.last.subject||g.role}),h("time",{text:mailDate(g.last.at)}))):[h("div",{class:"empty",text:q?L2("Nada con esa búsqueda.","Nothing matches."):L2("Nada por aquí.","Nothing here.")})]),rest.length>ml.max?h("button",{class:"btn small",style:"margin-top:10px",onclick:()=>{ ml.max+=60; renderMail(); }},L2(`Ver más (${rest.length-ml.max})`,`Show more (${rest.length-ml.max})`)):"");
   if(!ml.asked&&boxes.length&&all.length&&!P.running){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderAll(); }).catch(e=>toast(e.message)); }
   if(P.running) followMail();
@@ -65,7 +68,7 @@ async function openTalk(id,answer){
   if(ml.sel!==id) return; renderTalk(); const last=$("#ml-read .tl li:last-child"); last?.scrollIntoView({block:"start"});
   if(answer&&ml.talk&&!ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
 }
-const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).map((x,i)=>i%2?h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x}):x);
+const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).flatMap((x,i)=>i%2?[h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x})]:hidden(x));
 function renderTalk(){
   const g=talkGroup(), box=$("#ml-read"); if(!g||!box) return;
   const act=(fn,msg)=>async()=>{ if(await write(fn,msg)) renderTalk(); }, last=(ml.talk?.length||0)-1;
@@ -299,8 +302,8 @@ function chatAppPick(c){ const apps=[...state.apps.values()].sort((a,b)=>String(
 const checkTag=c=>c.check==="same"?h("span",{class:"ml-li-ok",text:L2("✓ Coincide con LinkedIn","✓ Matches LinkedIn")}):c.check==="more"?h("span",{class:"ml-wait",text:L2("El export tiene mensajes que no pegaste","The export has messages you did not paste")}):!c.text&&c.export?.length?h("span",{class:"ml-li-ok",text:L2("Texto del export de LinkedIn","Text from LinkedIn's export")}):null;
 function chatBody(c){
   const exp=c.export?.length&&(!c.text||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
-    h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),m.text)))):null;
-  return [c.say?h("div",{class:"ml-say",text:c.say}):null,c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Conversación pegada","Pasted conversation")}),h("div",{class:"ml-li-text",text:c.text})):null,exp]; }
+    h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),...hidden(m.text))))):null;
+  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Conversación pegada","Pasted conversation")}),h("div",{class:"ml-li-text"},...hidden(c.text))):null,exp]; }
 function chatRow(c){
   const app=state.apps.get(c.appKey), editing=li.edit.has(c.id)||!c.text&&!c.done&&!c.export?.length, busy=li.busy.has(c.id);
   const ta=editing?h("textarea",{rows:6,placeholder:L2("Pega aquí la conversación copiada de LinkedIn (Ctrl+A, Ctrl+C en el chat).","Paste the conversation copied from LinkedIn here (Ctrl+A, Ctrl+C in the chat)."),disabled:busy}):null; if(ta&&c.text) ta.value=c.text;
@@ -328,3 +331,23 @@ function renderChats(){
     old.length?h("button",{class:"lnk",onclick:()=>{ li.old=!li.old; renderChats(); }},li.old?L2("Ocultar anteriores","Hide earlier ones"):L2(`Anteriores (${old.length})`,`Earlier ones (${old.length})`)):null,
     li.old&&old.length?h("ul",{class:"ml-li-old"},...old.map(chatRow)):null].filter(Boolean));
 }
+/* ---- the optional encrypted copy of the job emails (src/mailcopy.ts) ---- */
+function renderKeep(){ const b=$("#ml-keep"); if(!b) return; const K=state.mail?.keep||{}; b.hidden=!(state.settings.mail||[]).length; if(b.hidden) return;
+  b.onclick=openKeep; b.classList.toggle("on",!!K.on); b.title=L2("Qué es, por qué y cómo funciona","What it is, why and how it works");
+  b.replaceChildren(ic("lock"),K.on?(K.fill?L2(`Guardando copia cifrada… ${K.fill.done}/${K.fill.total}`,`Saving encrypted copy… ${K.fill.done}/${K.fill.total}`):L2("Copia cifrada activada","Encrypted copy on")):L2("Copia local: desactivada","Local copy: off"));
+  if(K.fill&&!ml.keepTimer) ml.keepTimer=setTimeout(async()=>{ ml.keepTimer=null; try{ const d=await api("/api/mail/progress"); state.mail={...state.mail,keep:d.keep}; renderKeep(); }catch{} },2500); }
+function openKeep(){ const K=state.mail?.keep||{}, li=t=>h("li",{text:t});
+  const flip=async on=>{ if(!on&&!confirm(L2("¿Desactivo la copia y borro todo lo guardado? Tus correos siguen en tu buzón.","Turn the copy off and delete everything saved? Your emails stay in your mailbox."))) return;
+    try{ state.mail=await api("/api/mail/keep",posts({on})); closeLayer(); renderMail(); toast(on?L2("Copia activada. Se guarda en segundo plano.","Copy on. It is saved in the background."):L2("Copia desactivada y borrada.","Copy off and deleted.")); }catch(e){ toast(e.message); } };
+  drawer(L2("Copia cifrada de tus correos de trabajo","Encrypted copy of your job emails"),L2("Opcional. Desactivada salvo que la actives.","Optional. Off unless you turn it on."),
+    h("div",{class:"nt-sec ml-keep-info"},
+      h("p",{text:L2("Normalmente Radar no guarda el texto de ningún correo: lo vuelve a leer de tu buzón cada vez. Si activas la copia, guarda en este ordenador el texto de los correos de trabajo que ya encuentra (nunca el resto de tu buzón). Así puedes buscar palabras dentro de ellos y las conversaciones se abren al momento.","Normally Radar keeps the text of no email: it reads it again from your mailbox each time. With the copy on, it keeps on this computer the text of the job emails it already finds (never the rest of your mailbox). So you can search words inside them and conversations open at once.")}),
+      h("h3",{text:L2("Cómo se protege","How it is protected")}),
+      h("ul",{},li(L2("Va cifrada (AES-256). La clave se guarda en el almacén seguro del sistema (Administrador de credenciales en Windows, Llavero en Mac), no junto al archivo: si alguien copia la carpeta, una copia de seguridad o un archivo sincronizado, no puede leerla.","It is encrypted (AES-256). The key is kept in the system's secure vault (Credential Manager on Windows, Keychain on Mac), not next to the file: a copied folder, a backup or a synced file cannot be read.")),
+        li(L2("Antes de guardar nada se tapan el DNI y el NIE, el IBAN, las tarjetas, el nº de la Seguridad Social, los pasaportes, las contraseñas y los códigos de acceso. Este filtro funciona siempre, también sin copia: en lo que lee Claude y en lo que ves en pantalla, chat incluido.","Before anything is kept, ID numbers, IBANs, cards, social security numbers, passports, passwords and access codes are hidden. This filter always works, also without the copy: in what Claude reads and in what you see, chat included.")),
+        li(L2("A los 7 días de que una candidatura pase a rechazada se borra todo lo suyo: correos y chats de LinkedIn. Los correos que no son de ninguna candidatura, a los 60 días.","7 days after an application is rejected, everything about it goes: emails and LinkedIn chats. Emails of no application, after 60 days.")),
+        li(L2("Al desactivarla se borran el archivo y su clave.","Turning it off deletes the file and its key."))),
+      h("h3",{text:L2("Lo que no puede hacer","What it cannot do")}),
+      h("p",{class:"muted",text:L2("Un programa malicioso que ya funcione con tu usuario podría pedir la clave igual que Radar. Tus correos siguen siempre en tu buzón, actives o no la copia.","A malicious program already running as you could ask for the key just like Radar. Your emails always stay in your mailbox, copy or not.")}),
+      K.on?h("p",{class:"muted",text:K.fill?L2(`Guardando… ${K.fill.done} de ${K.fill.total} conversaciones.`,`Saving… ${K.fill.done} of ${K.fill.total} conversations.`):L2(`${K.threads} conversaciones guardadas.`,`${K.threads} conversations saved.`)}):null,
+      h("div",{class:"row",style:"margin-top:8px"},K.on?h("button",{class:"btn",onclick:()=>flip(false)},L2("Desactivar y borrar la copia","Turn off and delete the copy")):h("button",{class:"btn primary",onclick:()=>flip(true)},ic("lock"),L2("Activar la copia cifrada","Turn on the encrypted copy"))))); }

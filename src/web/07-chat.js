@@ -34,13 +34,13 @@ function docButtons(text,el){
   el.append(row);
 }
 function md(text){
-  const lines=String(text).split("\n"),out=[]; let list=null,inCode=false,code=[],tbl=null;
+  const lines=redact(String(text)).split("\n"),out=[]; let list=null,inCode=false,code=[],tbl=null;
   const tblHtml=t=>`<table><thead><tr>${t.head.map(c=>`<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  const inline=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https:\/\/[^\s)&]+)\)/g,'<a href="$2">$1</a>')
+  const inline=s=>hiddenHtml(esc(s)).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https:\/\/[^\s)&]+)\)/g,'<a href="$2">$1</a>')
     .replace(/(^|[\s(>])((?:cv|cover_letters|documents\/applications)\/[\w.\/-]+\.(?:pdf|md))/g,(m0,pre,path)=>`${pre}<a class="file" href="/api/file?path=${encodeURIComponent(path)}" target="_blank" rel="noopener">${path}</a>`);
   const flush=()=>{ if(list){ out.push(`<${list.t}>${list.items.map(i=>`<li>${i}</li>`).join("")}</${list.t}>`); list=null; } };
   for(const ln of lines){
-    if(/^```/.test(ln)){ if(inCode){ out.push(`<pre>${esc(code.join("\n"))}</pre>`); code=[]; inCode=false; } else { flush(); inCode=true; } continue; }
+    if(/^```/.test(ln)){ if(inCode){ out.push(`<pre>${hiddenHtml(esc(code.join("\n")))}</pre>`); code=[]; inCode=false; } else { flush(); inCode=true; } continue; }
     if(inCode){ code.push(ln); continue; }
     let m;
     if(/^\s*\|.*\|\s*$/.test(ln)){ flush(); const cells=ln.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
@@ -52,7 +52,7 @@ function md(text){
     flush();
     if((m=/^#{1,4}\s+(.*)$/.exec(ln))) out.push(`<p><b>${inline(m[1])}</b></p>`); else if(ln.trim()) out.push(`<p>${inline(ln)}</p>`);
   }
-  if(inCode) out.push(`<pre>${esc(code.join("\n"))}</pre>`); if(tbl) out.push(tblHtml(tbl)); flush(); return out.join("");
+  if(inCode) out.push(`<pre>${hiddenHtml(esc(code.join("\n")))}</pre>`); if(tbl) out.push(tblHtml(tbl)); flush(); return out.join("");
 }
 function splitActions(text){
   const actions=[]; const clean=String(text).replace(/```radar-action\s*\n([\s\S]*?)```/g,(_,body)=>{ try{ const a=JSON.parse(body.trim()); if(a&&typeof a==="object") actions.push(a); }catch{} return ""; });
@@ -138,7 +138,7 @@ function renderChat(){
   const wb=$("#workbar"); if(wb){ wb.hidden=chat.mode!=="work"; $("#workbar-text").textContent=T("workBar"); $("#work-exit").textContent=T("workExit"); $("#work-exit").disabled=chat.busy; }
   chat.turns.forEach((t,ti)=>{
     if(t.role==="note"){ box.append(h("div",{class:"msg note",text:t.content})); return; }
-    if(t.role==="user"){ box.append(h("div",{class:"msg user",text:t.content})); return; }
+    if(t.role==="user"){ box.append(h("div",{class:"msg user"},...hidden(redact(t.content)))); return; }
     const {clean,actions}=splitActions(t.content);
     if(clean){ const m=h("div",{class:"msg bot"}); m.innerHTML=md(clean); docButtons(clean,m); if(/```/.test(clean)) m.append(h("button",{class:"btn small copy",onclick:()=>{ const c=/```[a-z]*\n([\s\S]*?)```/.exec(clean); copyText(c?c[1].trim():clean,m); }},T("copy"))); box.append(m); }
     actions.forEach((a,ai)=>{ const pid=`${ti}.${ai}`,st=chat.proposals[pid]||"open";

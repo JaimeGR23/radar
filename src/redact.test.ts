@@ -56,3 +56,20 @@ describe("where it applies", () => {
     expect(parseMessagesCsv(parseCsv(csv))[0].text).toBe("Mi DNI es ⟦DNI⟧");
   });
 });
+
+describe("found on a real mailbox", () => {
+  test("a phone number that happens to pass the card check stays", () => {
+    expect(redact("T +1 4111 1111 1111 1111")).toBe("T +1 4111 1111 1111 1111");
+    expect(redact("<tel:+41111111111111111>")).toBe("<tel:+41111111111111111>");
+    expect(redact("Call 411 111 111 111 1111")).toBe("Call 411 111 111 111 1111"); // phone-like groups
+    expect(redact("Card 4111111111111111")).toBe("Card ⟦CARD⟧");
+  });
+  test("the passcode of an interview meeting stays: it is needed to join", () => {
+    expect(redact("Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf")).toBe("Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf");
+    expect(redact("Zoom: código de acceso 482913")).toBe("Zoom: código de acceso 482913");
+    expect(redact("Your login code: 482913")).toBe("Your login code: ⟦CODE⟧");
+  });
+});
+test("an interview link's passcode stays (Huawei-style invitation)", () => {
+  expect(redact("Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913")).toBe("Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913");
+});

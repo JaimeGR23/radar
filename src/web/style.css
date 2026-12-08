@@ -850,3 +850,6 @@ body{overflow-x:clip}
 .ml-talk .msg.ml-wait{flex-direction:row;align-items:center;gap:8px;color:var(--muted)}
 .ml-wait .dots{display:inline-flex;gap:3px}.ml-wait .dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:m-dot 1.2s ease-in-out infinite}.ml-wait .dots i:nth-child(2){animation-delay:.2s}.ml-wait .dots i:nth-child(3){animation-delay:.4s}
 .ml-draft[readonly]{opacity:.6}
+.redact{color:var(--fg);letter-spacing:-1px;cursor:help;user-select:none;border-radius:2px}
+.ml-keep{display:inline-flex;gap:6px;align-items:center;height:24px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--muted);font-size:12px;cursor:pointer;margin-left:4px}.ml-keep:hover{color:var(--fg);border-color:var(--accent)}.ml-keep.on{color:var(--s-offer);border-color:color-mix(in srgb,var(--s-offer) 50%,transparent)}.ml-keep .ic{width:12px;height:12px}
+.ml-keep-info ul{margin:6px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:6px}.ml-keep-info h3{margin:14px 0 4px;font-size:14px}.ml-keep-info p{margin:0 0 8px;line-height:1.5}

@@ -1663,7 +1663,7 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/scrape") { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); }
         if (m === "GET" && p === "/api/jobs/detail") return json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400)));
         if (m === "GET" && p === "/api/claude/usage") return json({ usage: await claudeUsage() });
-        if (m === "GET" && p === "/api/mail/progress") return json({ progress });
+        if (m === "GET" && p === "/api/mail/progress") return json({ progress, keep: mailState().keep });
         if (m !== "GET") checkWrite(req);
         if (m === "POST" && p === "/api/photo") { const d = Buffer.from(await req.arrayBuffer()); if (d.length > 2e6 || d.readUInt16BE(0) !== 0xffd8) throw new HttpError(400, "That picture could not be used."); mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(PHOTO, d); return json({ ok: true }); }
         if (m === "POST" && p === "/api/upload") return json(await saveDocument(req, String(url.searchParams.get("name") ?? "")));
