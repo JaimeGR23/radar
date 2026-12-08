@@ -4,6 +4,11 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.17.2", es: [
+    "Arreglado: con la copia cifrada activada, revisar el correo podía fallar con «y is not a function» cuando llegaban correos nuevos.",
+  ], en: [
+    "Fixed: with the encrypted copy on, checking email could fail with \"y is not a function\" when new emails came in.",
+  ] },
   { version: "1.17.1", es: [
     "Chats de LinkedIn: escribir ya no te devuelve arriba de la página, y cada chat va en su propia tarjeta.",
     "«Ya le he respondido» añade al chat la respuesta que enviaste, y el chat se queda pequeño mientras esperas su respuesta.",

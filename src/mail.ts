@@ -288,10 +288,10 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     `"say" tells the person the news in ${inLang("Spanish", "English")}, in 16 plain words at most. "start" is only for an interview or test with a fixed date and time: ISO 8601 with its time difference (2026-12-16T13:00:00+01:00), otherwise empty; proposals still to be chosen have no start. "minutes" is its length, 0 if unknown. "link" is the meeting or test link, copied exactly, or empty. "event" is the number of the meeting already in the calendar that this email confirms or moves, or -1.`,
     `Now: ${new Date().toISOString()}. The person's time zone: ${tz}.`].join("\n");
   const base = `# Applications\n${apps.map((x, i) => `${i}. ${x.company} | ${x.role} | ${x.status} | ${x.date}${x.sector ? ` | ${x.sector.slice(0, 120)}` : ""}`).join("\n") || "(none)"}\n\n# Calendar\n${events.map((e, i) => `${i}. ${e.title ?? e.kind} | ${e.appKey ?? ""} | ${e.start}`).join("\n") || "(empty)"}`;
-  const groups = Array.from({ length: Math.ceil(mails.length / BATCH) }, (_, i) => mails.slice(i * BATCH, (i + 1) * BATCH)), news: { m: Found; x: any }[] = []; let read = 0, next = 0;
+  const batches = Array.from({ length: Math.ceil(mails.length / BATCH) }, (_, i) => mails.slice(i * BATCH, (i + 1) * BATCH)), news: { m: Found; x: any }[] = []; let read = 0, next = 0;
   progress = { ...progress, phase: "think", done: 0, total: mails.length, percent: 45 };
   await Promise.all([0, 1, 2, 3].map(async () => { // four at a time
-    for (let g: Found[] | undefined; (g = groups[next++]); ) {
+    for (let g: Found[] | undefined; (g = batches[next++]); ) {
       const a = await askObject(system, [base, ...g.map((x, i) => `# Email ${i}\nFrom: ${x.from}\nDate: ${x.at}\nSubject: ${x.subject}\n\n${x.text}`)].join("\n\n"), [], SCHEMA, true);
       for (const x of Array.isArray(a.news) ? a.news : []) if (g[x.mail] && !news.some(n => n.m === g![x.mail])) news.push({ m: g[x.mail], x });
       read += g.length; progress = { ...progress, done: read, percent: Math.round(45 + 43 * read / mails.length) };
