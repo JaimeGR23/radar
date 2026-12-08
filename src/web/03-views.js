@@ -551,10 +551,10 @@ const ATS_NAMES={greenhouse:"Greenhouse",lever:"Lever","lever-eu":"Lever",ashby:
 function companiesField(){
   const box=h("div",{class:"field"}), url=h("input",{type:"text",id:"cfg-co",placeholder:L2("https://empresa.com/empleo","https://company.com/careers")});
   const add=h("button",{class:"btn"},L2("Añadir","Add"));
-  const paint=()=>box.replaceChildren(h("label",{class:"label",for:"cfg-co"},L2("Mis empresas","My companies")),
+  const paint=()=>box.replaceChildren(...[h("label",{class:"label",for:"cfg-co"},L2("Mis empresas","My companies")),
     h("div",{class:"muted",style:"font-size:12px;margin-bottom:6px",text:L2("Pega la página de empleo de una empresa que te interese: Radar mira sus ofertas en cada búsqueda.","Paste the careers page of a company you like: Radar looks at its openings on every search.")}),
     state.myCompanies.length?h("div",{class:"pf-chips",style:"margin-bottom:8px"},...state.myCompanies.map(c=>h("span",{title:ATS_NAMES[c.ats]||c.ats},c.name,h("button",{class:"lnk","aria-label":L2("Quitar ","Remove ")+c.name,style:"margin-left:6px",onclick:async()=>{ await write(()=>api("/api/companies/remove",posts(c)),T("deleted")); paint(); }},"✕")))):null,
-    h("div",{class:"row",style:"gap:8px"},url,add));
+    h("div",{class:"row",style:"gap:8px"},url,add)].filter(Boolean));
   add.onclick=async()=>{ if(!url.value.trim()) return; add.disabled=true; add.textContent=L2("Comprobando…","Checking…");
     try{ const r=await api("/api/companies/add",posts({url:url.value})); await load(); toast(L2(`${r.company.name} añadida: ${r.open} ofertas abiertas ahora`,`${r.company.name} added: ${r.open} open roles now`)); paint(); }
     catch(e){ toast(e.message); add.disabled=false; add.textContent=L2("Añadir","Add"); } };

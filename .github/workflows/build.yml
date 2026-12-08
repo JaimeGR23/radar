@@ -16,6 +16,8 @@ jobs:
       - run: bun run build
       - name: A CV becomes a PDF
         run: bun test/pdf.ts dist/cv.pdf
+      - name: The window draws every view without errors
+        run: bun test/ui.ts ./dist/Radar.exe dist/ui
       - name: A computer without Claude can install it and reach the sign-in
         shell: bash
         run: bash test/connect.sh ./dist/Radar.exe
@@ -28,6 +30,9 @@ jobs:
           bash test/update.sh ./old/Radar.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: Radar-Windows, path: "dist/Radar.exe\ndist/cv.pdf" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: Radar-Windows-screens, path: dist/ui }
   mac:
     runs-on: macos-latest
     timeout-minutes: 20
@@ -51,6 +56,8 @@ jobs:
           screencapture -x dist/screen.png || true
           osascript -e 'quit app "Radar"' || pkill -x Radar
           sleep 3; ! pgrep -fl radar-engine
+      - name: The window draws every view without errors
+        run: bun test/ui.ts dist/Radar.app/Contents/MacOS/radar-engine dist/ui
       - name: Interview reminders are scheduled and removed
         run: |
           E=dist/Radar.app/Contents/MacOS/radar-engine; mkdir -p /tmp/rem/radar
