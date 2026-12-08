@@ -274,7 +274,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
   const { rows } = readTracker(), keys = rowKeys(rows), apps = rows.map((r, i) => ({ key: keys[i], company: r.company, role: r.role, sector: r.sector, status: normStatus(r.status || ""), date: r.date })), had = items(), all = boxes();
   const mails: Found[] = [], marks = new Map<string, { validity: number; uid: number }>(), backfill = !chatsStarted();
   for (const [i, b] of all.entries()) {
-    const login = await boxLogin(b.email), started = had.some(x => x.box === b.email && x.validity === b.validity); // without a history yet, read the last weeks
+    const login = await boxLogin(b.email), started = had.some(x => x.box === b.email && x.validity === b.validity) || b.uid != null && b.validity != null; // without a history yet, read the last weeks (once: the mark says where it stopped)
     const r = await newMail({ ...login, ...(started ? { validity: b.validity, uid: b.uid } : {}) }, apps.map(a => a.company), (done, total) => { progress = { ...progress, phase: "read", done, total, percent: Math.round(5 + 40 * (i + done / total) / all.length) }; }, backfill).catch(e => { throw refused(e); });
     mails.push(...r.mails.filter(m => !had.some(x => x.id === `${m.box}:${m.validity}:${m.uid}`))); marks.set(b.email, r.mark); sentTo.set(b.email, r.sent);
   }
@@ -317,7 +317,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
         key = it.appKey = after; it.was = was; it.to = to; changed.push(`${row.company}: ${to}`);
       }
       const start = (kind === "interview" || kind === "test") && x.start && Date.parse(x.start) > Date.now() ? new Date(x.start).toISOString() : null, future = readEvents();
-      if (start && !future.some(e => e.appKey === key && e.start === start)) {
+      if (start && !future.some(e => e.status !== "cancelled" && e.start && Math.abs(Date.parse(e.start) - Date.parse(start)) < 60e3 && (e.appKey === key || !e.appKey && e.where === "LinkedIn"))) { // the same date, also one added from a LinkedIn chat
         const old = events[x.event] && future.find(e => e.id === events[x.event].id), link = /^https:\/\//.test(x.link) && m.text.includes(x.link) ? x.link : old?.link, mins = Math.max(0, Math.min(600, Number(x.minutes) || 0)); // a link that is not in the email is not trusted
         it.ev = { before: old ?? null, id: upsertEvent({ ...old, appKey: key, kind: kind === "test" ? "test" : "interview", status: "scheduled", start, end: mins ? new Date(Date.parse(start) + mins * 60000).toISOString() : null, link }) }; touched = true;
       }
@@ -354,8 +354,9 @@ export function markMail(b: any) {
 export function undoMail(id: string) {
   const it = items().find(x => x.id === id); if (!it) throw new HttpError(404, "Not found");
   if (it.ev) { if (it.ev.before) upsertEvent(it.ev.before); else deleteEvent(it.ev.id); syncReminders(); }
-  if (it.was && it.appKey) updateApp(it.appKey, { status: it.was, reason: "undone" });
-  save(items().map(x => x.id === id ? { ...x, was: undefined, to: undefined, ev: undefined } : x));
+  // only if nothing moved it since: undoing an old email must not take back a later one
+  let kept = false; if (it.was && it.appKey) { const { rows } = readTracker(), row = rows[rowKeys(rows).indexOf(it.appKey)]; if (!row || normStatus(row.status || "") === it.to) updateApp(it.appKey, { status: it.was, reason: "undone" }); else kept = true; }
+  save(items().map(x => x.id === id ? { ...x, was: undefined, to: undefined, ev: undefined } : x)); return { kept };
 }
 /** An email about a job that was not in the list of applications. */
 export function adoptMail(b: any) {

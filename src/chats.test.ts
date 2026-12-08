@@ -177,3 +177,19 @@ test("a message saved with LinkedIn's reaction button loses it", () => {
   const c = settle({ id: "x", name: "Tom B.", state: "waiting", msgs: [{ from: "Tom B.", me: false, text: "Hey,\n\nWe will leave it as is\n\nRemove reaction" }] });
   expect(c.msgs[0].text).toBe("Hey,\n\nWe will leave it as is");
 });
+
+test("a chat added by hand takes LinkedIn's email when it comes, without a second chat", () => {
+  const { addNotices } = require("./chats");
+  const hand = { id: "hand-abc", name: "Sam Ortega", headline: "", profile: "", url: "", at: "2026-12-01T10:00:00.000Z", first: "2026-12-01T10:00:00.000Z", count: 0, appKey: null, state: "reply", msgs: [{ from: "Sam Ortega", me: false, text: "Hi" }] };
+  const out = addNotices([hand], [{ id: "2-XYZ", name: "Sam Ortega", headline: "Recruiter", profile: "", url: "https://www.linkedin.com/messaging/thread/2-XYZ/", at: "2026-12-05T10:00:00.000Z" }], () => null);
+  expect(out.length).toBe(1);
+  expect(out[0]).toMatchObject({ id: "2-XYZ", state: "new", headline: "Recruiter", url: "https://www.linkedin.com/messaging/thread/2-XYZ/" });
+  expect(out[0].msgs.length).toBe(1);
+});
+
+describe("fixes from the audit", () => {
+  const { cleanMeeting } = require("./chats");
+  test("a meeting keeps nothing from before but what Claude read", () => {
+    expect(cleanMeeting({ start: "2027-01-10T10:00:00Z", minutes: 30, what: "call", eventId: "ev-1" }, Date.parse("2027-01-01T00:00:00Z"))).toEqual({ start: "2027-01-10T10:00:00.000Z", minutes: 30, what: "call" });
+  });
+});

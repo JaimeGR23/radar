@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { redact } from "./redact.js";
-import { type Msg, mergeMsgs, parseCopy } from "./linkedin-copy";
+import { type Msg, mergeMsgs, parseCopy, sameName } from "./linkedin-copy";
 import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, profileName, readEvents, readJson, upsertEvent, readTracker, rowKeys, writeJson } from "./server";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
@@ -18,7 +18,7 @@ export type Chat = {
   talk?: { ask: string; note: string }[]; // what the person told Claude about the draft, and what Claude said
 };
 /** new: they wrote and nothing is pasted yet; reply: the person's turn; waiting: the other's turn; closed: nothing left to do (done). */
-export type Meeting = { start: string; minutes: number; what: string };
+export type Meeting = { start: string; minutes: number; what: string; eventId?: string };
 export type ChatState = "new" | "reply" | "waiting" | "closed";
 const STATES: ChatState[] = ["new", "reply", "waiting", "closed"];
 /** Whose turn it is from the last message. */
@@ -71,6 +71,8 @@ export function chatApp(c: { name: string; headline: string }, rows: Row[]): str
 export function addNotices(chats: Chat[], notices: Notice[], appOf: (n: Notice) => string | null): Chat[] {
   const out = chats.map(c => ({ ...c }));
   for (const n of [...notices].sort((a, b) => a.at.localeCompare(b.at))) {
+    const hand = !out.some(x => x.id === n.id) && out.find(x => x.id.startsWith("hand-") && sameName(x.name, n.name)); // added by hand before LinkedIn's email came
+    if (hand) Object.assign(hand, { id: n.id, url: n.url || hand.url, profile: n.profile || hand.profile, headline: n.headline || hand.headline });
     const c = out.find(x => x.id === n.id);
     if (!c) { out.push({ ...n, first: n.at, count: 1, appKey: appOf(n), done: false, state: "new" }); continue; }
     if (n.at <= c.at) continue; // already counted
@@ -147,7 +149,10 @@ export async function pasteChat(b: any): Promise<Chat> {
   const raw = String(b.text ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 60000); const d = doc(), c = find(d, b.id);
   if (b.clear) Object.assign(c, { msgs: undefined, text: undefined, pastedAt: undefined, say: undefined, draft: undefined });
   else if (raw) {
-    const got = parseCopy(raw, c.name)?.map(m => ({ ...m, text: redact(m.text) }));
+    let got = parseCopy(raw, c.name)?.map(m => ({ ...m, text: redact(m.text) }));
+    // the name from LinkedIn's email can be wrong ("LinkedIn"): then every message looks like the person's own; the other one is who is not them
+    const me = profileName();
+    if (got && me && got.every(m => m.me)) { const other = got.find(m => !sameName(m.from, me))?.from; if (other) { got = parseCopy(raw, other)?.map(m => ({ ...m, text: redact(m.text) })); c.name = other; } }
     if (got) c.msgs = mergeMsgs(c.msgs ?? [], got); else c.text = [c.text, redact(raw).slice(0, 20000)].filter(Boolean).join("\n\n").slice(-20000);
     c.pastedAt = new Date().toISOString();
   }
@@ -160,10 +165,18 @@ function upcoming(now = Date.now()) {
   return readEvents().filter(e => e.status !== "cancelled" && e.start && Date.parse(e.start) > now - 864e5 && Date.parse(e.start) < now + 28 * 864e5)
     .sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 30).map(e => `- ${e.start}${e.end ? " to " + e.end : ""}: ${e.title ?? e.kind ?? "event"}`).join("\n");
 }
+/** A chat added by hand: someone who wrote before Radar was reading the email, or whose email never came. */
+export async function newChat(b: any): Promise<Chat> {
+  const name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 80); if (!name) throw new HttpError(400, inLang("Escribe el nombre de la persona.", "Write the person's name."));
+  const url = /^https:\/\/(www\.)?linkedin\.com\/messaging\//.test(String(b.url ?? "")) ? String(b.url).slice(0, 300) : "";
+  const d = doc(), now = new Date().toISOString(), id = "hand-" + Date.now().toString(36);
+  d.chats.unshift({ id, name, headline: "", profile: "", url, at: now, first: now, count: 0, appKey: typeof b.appKey === "string" && b.appKey ? b.appKey : null, done: false, state: "new" });
+  keep(d); return pasteChat({ id, text: b.text, slots: b.slots });
+}
 /** b.ask: what the person tells Claude about the draft ("not this Wednesday"); b.draft: the draft as they left it. */
-export async function think(b: any): Promise<Chat> {
+export async function think(b: any): Promise<Chat & { error?: string }> {
   const ask = String(b.ask ?? "").trim().slice(0, 1000), edited = String(b.draft ?? "").trim().slice(0, 3000);
-  let d = doc(), c = find(d, b.id); const rows = apps().slice(-150), row = rows.find(r => r.key === c.appKey);
+  let d = doc(), c = find(d, b.id); const was = { state: c.state, at: c.at, n: c.msgs?.length ?? 0 }; const rows = apps().slice(-150), row = rows.find(r => r.key === c.appKey);
   const talk = c.msgs?.length ? c.msgs.map(m => `--- ${m.me ? "The person" : c.name}${m.at ? ", " + m.at : m.time ? ", " + m.time : ""}\n${m.text}`).join("\n\n") : c.text ?? "";
   try {
     const a = await askObject([
@@ -184,12 +197,14 @@ export async function think(b: any): Promise<Chat> {
       { type: "object", properties: { say: { type: "string" }, state: { type: "string", enum: ["reply", "waiting", "closed"] }, app: { type: "integer" }, draft: { type: "string" }, note: { type: "string" }, meeting: { type: "object", properties: { start: { type: "string" }, minutes: { type: "integer" }, what: { type: "string" } }, required: ["start", "minutes", "what"], additionalProperties: false } }, required: ["say", "state", "app", "draft", "note", "meeting"], additionalProperties: false }, true);
     d = doc(); c = find(d, b.id);
     c.say = String(a.say ?? "").slice(0, 240) || undefined; if (!c.appKey && rows[a.app]) c.appKey = rows[a.app].key;
+    // while Claude was reading, the person marked it or a new message came: what they did wins, Claude's state and draft are stale
+    if (c.state !== was.state || c.at !== was.at || (c.msgs?.length ?? 0) !== was.n) { if (c.meeting === undefined) c.meeting = cleanMeeting(a.meeting); keep(d); return c; }
     if (ask) { c.state = "reply"; c.done = false; } else if (STATES.includes(a.state)) { c.state = a.state; c.done = a.state === "closed"; }
     c.draft = c.state === "reply" ? redact(String(a.draft ?? "").trim()).slice(0, 3000) || (ask ? edited || c.draft : undefined) : undefined;
-    c.meeting = cleanMeeting(a.meeting);
+    const met = cleanMeeting(a.meeting); c.meeting = met && c.meeting?.eventId && met.start === c.meeting.start ? { ...met, eventId: c.meeting.eventId } : met;
     const note = redact(String(a.note ?? "").trim()).slice(0, 800);
     c.talk = c.draft ? [...(ask ? c.talk ?? [] : []), { ask: redact(ask), note }].filter(t => t.ask || t.note).slice(-20) : undefined; keep(d);
-  } catch (e: any) { console.error("LinkedIn chat:", e?.message); }
+  } catch (e: any) { console.error("LinkedIn chat:", e?.message); return { ...c, error: inLang("Claude no ha podido contestar ahora. Tu borrador sigue igual; prueba otra vez en un rato.", "Claude could not answer now. Your draft is unchanged; try again in a while.") }; }
   return c;
 }
 /** Is every message the other person wrote in the export also in what was pasted? null: nothing pasted or no export. */
@@ -237,8 +252,10 @@ export function cleanMeeting(m: any, now = Date.now()): Meeting | null {
 /** The meeting of a chat into the calendar, tied to its application. */
 export function chatMeeting(b: any): { id: string } {
   const d = doc(), c = find(d, b.id), m = c.meeting; if (!m) throw new HttpError(400, inLang("Este chat no tiene una cita acordada.", "This chat has no agreed meeting."));
-  const same = readEvents().find(e => e.status !== "cancelled" && e.start && Math.abs(Date.parse(e.start) - Date.parse(m.start)) < 60e3);
-  if (same) return { id: same.id };
+  if (Date.parse(m.start) < Date.now() - 3600e3) throw new HttpError(400, inLang("Esa cita ya ha pasado.", "That meeting has already passed."));
+  const evs = readEvents().filter(e => e.status !== "cancelled" && e.start), mark = (id: string) => { c.meeting = { ...m, eventId: id }; keep(d); return { id }; };
+  const mine = (m.eventId && evs.find(e => e.id === m.eventId)) || evs.find(e => Math.abs(Date.parse(e.start!) - Date.parse(m.start)) < 60e3 && (c.appKey ? e.appKey === c.appKey : e.with === c.name));
+  if (mine) return mark(mine.id);
   const company = c.appKey ? apps().find(r => r.key === c.appKey)?.company : "";
-  return { id: upsertEvent({ appKey: c.appKey, kind: /test|prueba/i.test(m.what) ? "test" : "interview", status: "scheduled", start: m.start, end: m.minutes ? new Date(Date.parse(m.start) + m.minutes * 60e3).toISOString() : null, title: [company, m.what].filter(Boolean).join(" · ") || null, with: c.name, where: "LinkedIn", notes: inLang("Acordada por LinkedIn con ", "Agreed on LinkedIn with ") + c.name }) };
+  return mark(upsertEvent({ appKey: c.appKey, kind: /test|prueba/i.test(m.what) ? "test" : "interview", status: "scheduled", start: m.start, end: m.minutes ? new Date(Date.parse(m.start) + m.minutes * 60e3).toISOString() : null, title: [company, m.what].filter(Boolean).join(" · ") || null, with: c.name, where: "LinkedIn", notes: inLang("Acordada por LinkedIn con ", "Agreed on LinkedIn with ") + c.name }));
 }
