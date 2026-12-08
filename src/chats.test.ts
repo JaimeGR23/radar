@@ -87,3 +87,12 @@ describe("LinkedIn's messages.csv", () => {
     expect(r.matched).toBe(1); expect(r.chats[0].check).toBeNull(); expect(r.chats[0].export![0].text).toBe("Hi! Are you open to a role?");
   });
 });
+
+describe("mail check", () => {
+  test("LinkedIn message emails leave the batch that goes to Claude", () => {
+    const { chatNotices } = require("./chats");
+    const mails = [{ from: FROM, subject: "Ana just messaged you", text: BODY, at: "2026-12-08T08:34:35.000Z" }, { from: "Bo <bo@acme.com>", subject: "Entrevista", text: "Hola", at: "2026-12-08T09:00:00.000Z" }, { from: FROM, subject: "Ana just messaged you", text: "no link", at: "2026-12-08T09:10:00.000Z" }];
+    const [notices, rest] = chatNotices(mails);
+    expect(notices.map((n: any) => n.id)).toEqual(["2-QUJDREVGR0g="]); expect(rest.map((m: any) => m.from)).toEqual(["Bo <bo@acme.com>"]);
+  });
+});
