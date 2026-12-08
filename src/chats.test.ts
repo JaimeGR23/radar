@@ -109,3 +109,14 @@ describe("first look", () => {
     expect(firstLook(chats, now).map((c: Chat) => [c.id, c.done])).toEqual([["new", false], ["old", true]]);
   });
 });
+
+describe("pasting again after the export", () => {
+  test("the check follows the new text, also when the export writes the full name", () => {
+    const { recheck } = require("./chats");
+    const msgs = parseMessagesCsv(parseCsv(CSV.replace(/Ana P\./g, "Ana Pérez García")));
+    const c = checkExport([{ ...addNotices([], [notice("t1", "2026-12-07T10:00:00.000Z")], () => null)[0], text: "x" }], msgs).chats[0];
+    expect(recheck({ ...c, text: "Hi! Are you open to a role?" })).toBe("more");
+    expect(recheck({ ...c, text: "Hi! Are you open to a role? Great, call on Friday?" })).toBe("same");
+    expect(recheck({ ...c, text: undefined })).toBeNull();
+  });
+});

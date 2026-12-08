@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { DATA_DIR, HttpError, askObject, claudeReady, inLang, parseCsv, readJson, readTracker, rowKeys, writeJson } from "./server";
 
-export type ExportMsg = { at: string; from: string; text: string };
+export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
 export type Chat = {
   id: string; name: string; headline: string; profile: string; url: string; at: string; first: string; count: number; appKey: string | null;
   text?: string; pastedAt?: string; say?: string; done?: boolean; export?: ExportMsg[]; check?: "same" | "more" | null;
@@ -75,8 +75,8 @@ export function checkExport(chats: Chat[], msgs: CsvMsg[]): { chats: Chat[]; mat
     const me = slug(c.profile), conv = msgs.some(m => m.conv === c.id) ? c.id : msgs.find(m => me && slug(m.profile) === me)?.conv;
     const mine = conv ? msgs.filter(m => m.conv === conv).sort((a, b) => a.at.localeCompare(b.at)) : []; if (!mine.length) return c;
     matched++;
-    const theirs = mine.filter(m => me ? slug(m.profile) === me : m.from === c.name), pasted = bare(c.text ?? "");
-    return { ...c, export: mine.slice(-200).map(m => ({ at: m.at, from: m.from, text: m.text })), check: c.text ? theirs.every(m => pasted.includes(bare(m.text))) ? "same" as const : "more" as const : null };
+    const kept = { ...c, export: mine.slice(-200).map(m => ({ at: m.at, from: m.from, text: m.text, them: me ? slug(m.profile) === me : m.from === c.name })) };
+    return { ...kept, check: recheck(kept) };
   });
   return { chats: out, matched };
 }
@@ -117,7 +117,7 @@ export function markChat(b: any) {
 export async function pasteChat(b: any): Promise<Chat> {
   const text = String(b.text ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 20000); let d = doc(), c = find(d, b.id);
   Object.assign(c, { text: text || undefined, pastedAt: text ? new Date().toISOString() : undefined, say: undefined });
-  if (c.export) c.check = checkExport([c], c.export.map(m => ({ conv: c.id, profile: m.from === c.name ? c.profile : "", ...m })))[0].check ?? null;
+  c.check = recheck(c);
   keep(d); if (!text || !claudeReady()) return c;
   const rows = apps().slice(-150);
   try {
@@ -128,6 +128,11 @@ export async function pasteChat(b: any): Promise<Chat> {
     d = doc(); c = find(d, b.id); c.say = String(a.say ?? "").slice(0, 240) || undefined; if (!c.appKey && rows[a.app]) c.appKey = rows[a.app].key; keep(d);
   } catch (e: any) { console.error("LinkedIn chat:", e?.message); }
   return c;
+}
+/** Is every message the other person wrote in the export also in what was pasted? null: nothing pasted or no export. */
+export function recheck(c: Chat): Chat["check"] {
+  if (!c.text || !c.export?.length) return null; const pasted = bare(c.text);
+  return c.export.filter(m => m.them).every(m => pasted.includes(bare(m.text))) ? "same" : "more";
 }
 /** LinkedIn's own export, to check the pasted chats and fill those never pasted. */
 export function importMessages(b: any): { matched: number; conversations: number } {
