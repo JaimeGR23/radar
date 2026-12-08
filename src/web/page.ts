@@ -13,10 +13,10 @@ import WIRING from "./08-wiring.js" with { type: "text" };
 import LOOK from "./09-look.js" with { type: "text" };
 import FXS from "./10-fx.js" with { type: "text" };
 import STYLES from "./11-styles.js" with { type: "text" };
-import REDACT from "../redact.js" with { type: "text" };
+import { REDACT_SOURCE } from "../redact.js";
 
 const s = (x: unknown) => x as unknown as string;
 /** The script of the window: one script, in this order (later parts use what earlier ones define). */
-export const SCRIPT = [s(REDACT).replace(/^export /m, ""), I18N, CORE, VIEWS, PROFILE, MAIL, PRACTICE, CHAT, LOOK, FXS, STYLES, WIRING].map(s).join("");
+export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, PROFILE, MAIL, PRACTICE, CHAT, LOOK, FXS, STYLES, WIRING].map(s).join("");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
 export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);
