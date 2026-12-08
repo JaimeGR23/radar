@@ -14,18 +14,31 @@ function mailGroups(){
 const topMail=()=>mailGroups().filter(g=>g.top).sort((a,b)=>!!b.wait-!!a.wait||a.n-b.n);
 const mailDate=at=>{ const d=new Date(at); return ymd(d)===todayYmd()?hm(d):fmtShort(d); };
 const setMail=(ids,p)=>write(()=>api("/api/mail/mark",posts({ids,...p})));
-/** Nothing is deleted: it goes to the history, and comes back if they write again. */
+/** Seen: off this list. Nothing is deleted: what Radar noted stays, the email goes to the history, and comes back if they write again. */
 async function dropMail(gs){ const all=gs.flatMap(g=>g.items), ids=f=>all.filter(f).map(i=>i.id), unseen=ids(i=>!i.seen), open=ids(i=>!i.done), own=ids(i=>waits(i)&&i.own), said=ids(i=>i.own===false);
-  if(await setMail(ids(()=>true),{done:true,seen:true,own:false})) toast(L2("Hecho. Sigue en el historial.","Done. It is still in the history."),async()=>{ await setMail(ids(()=>true),{own:null}); if(said.length) await setMail(said,{own:false}); await setMail(open,{done:false}); if(own.length) await setMail(own,{own:true}); if(unseen.length) await setMail(unseen,{seen:false}); }); }
+  if(await setMail(ids(()=>true),{done:true,seen:true,own:false})) toast(L2("Visto. Lo anotado sigue en Candidaturas y Calendario, y el correo en el historial.","Seen. What was noted stays in Applications and Calendar, and the email in the history."),async()=>{ await setMail(ids(()=>true),{own:null}); if(said.length) await setMail(said,{own:false}); await setMail(open,{done:false}); if(own.length) await setMail(own,{own:true}); if(unseen.length) await setMail(unseen,{seen:false}); }); }
 /** Claude can be wrong about what is pending: the person has the last word. */
 function pendingPick(g){ const b=(on,t,tip,go)=>h("button",{class:"chipf","aria-pressed":String(on),title:tip,onclick:async()=>{ if(!on&&await go()) renderTalk(); }},t);
   return h("div",{class:"chips",role:"group","aria-label":L2("¿Queda algo por hacer?","Is there anything left to do?"),style:"margin:10px 0 0"},
     b(!!g.wait,L2("Te toca a ti","Your turn"),L2("Tienes que responder o hacer algo. Sale en Lo importante.","You have to answer or do something. It shows in What matters."),()=>setMail([g.last.id],{reply:true,done:false,own:true})),
     b(!g.wait,L2("Nada pendiente","Nothing pending"),L2("Ya está hecho o no hace falta. Si te escriben otra vez, Radar te avisa.","It is done or not needed. If they write again, Radar tells you."),()=>setMail(g.items.map(i=>i.id),{done:true,own:false}))); }
+const whenLong=at=>new Date(at).toLocaleString(LOC(),{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ});
+/** What Radar wrote down from these emails: the application's new status and the date in the calendar. Said plainly, so "Seen" is not read as throwing it away. */
+function mailNoted(g){
+  const moved=g.items.find(i=>i.to), ev=g.items.map(i=>i.ev?.id&&state.events.get(i.ev.id)).find(Boolean), dated=["interview","test"].includes((g.wait||g.last).kind);
+  const since=new Date((g.wait||g.last).at).getTime()-864e5, mine=dated&&g.app?eventsList().filter(e=>e.appKey===g.app.key&&e.status!=="cancelled"&&e.start&&new Date(e.start)>=since).sort((a,b)=>String(a.start).localeCompare(String(b.start))):[];
+  const next=ev||mine.find(e=>new Date(e.start)>Date.now())||mine.at(-1);
+  const parts=[moved?h("span",{},L2("Candidatura: ","Application: "),h("b",{text:stLabel(moved.to)})):null,
+    next?h("button",{class:"lnk",title:L2("Abrir la cita","Open the event"),onclick:()=>openEvent(next.id)},L2("En el calendario: ","In the calendar: "),h("b",{text:whenLong(next.start)})):null].filter(Boolean);
+  if(!parts.length&&!dated) return null;
+  return h("div",{class:"ml-noted"+(parts.length?"":" todo")},
+    ...(parts.length?[h("span",{class:"ok",text:"✓ "+L2("Anotado","Noted")}),...parts]:[h("span",{text:L2("Sin fecha en tu calendario todavía","No date in your calendar yet")}),
+      h("button",{class:"lnk",onclick:()=>openEventForm({appKey:g.app?.key||null,kind:(g.wait||g.last).kind})},L2("Apuntar cita","Add the date"))])); }
 function topRow(g){ const i=g.wait||g.last;
   return h("li",{class:"ml-top"+(g.wait?" wait":"")},h("button",{class:"ml-open",onclick:()=>openTalk(i.id)},h("span",{class:"ml-who"},h("b",{text:g.name}),g.wait?h("span",{class:"ml-wait",text:L2("Te toca a ti","Your turn")}):kindTag(i.kind),h("time",{text:mailDate(i.at)})),h("span",{class:"ml-say",text:g.say})),
     g.wait&&state.feat?.claude?h("button",{class:"btn small primary",onclick:()=>openTalk(i.id,true)},L2("Responder","Answer")):null,
-    h("button",{class:"btn small",title:L2("Lo quita de aquí. Sigue en el historial.","Takes it off this list. It stays in the history."),onclick:()=>dropMail([g])},g.wait?L2("Ya está hecho","Already done"):L2("Descartar","Dismiss")));
+    h("button",{class:"btn small",title:g.wait?L2("Ya lo has hecho: sale de esta lista. Sigue en el historial.","You have done it: it leaves this list. It stays in the history."):L2("Ya lo has visto: sale de esta lista. Lo anotado se queda en Candidaturas y Calendario, y el correo en el historial.","You have seen it: it leaves this list. What was noted stays in Applications and Calendar, and the email in the history."),onclick:()=>dropMail([g])},g.wait?L2("Ya está hecho","Already done"):L2("Visto","Seen")),
+    mailNoted(g));
 }
 function renderMail(){
   const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
@@ -33,7 +46,7 @@ function renderMail(){
   $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P); renderKeep();
   renderChats(); $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
   if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
-  $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
+  $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",title:L2("Quita todo de esta lista. Lo anotado se queda y los correos siguen en el historial.","Takes everything off this list. What was noted stays and the emails stay in the history."),onclick:()=>dropMail(top)},L2("Marcar todo como visto","Mark all as seen")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
     top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
   const F=[["all",L2("Todo","All"),()=>true],["interview",L2("Entrevistas","Interviews"),["interview","test","offer"]],["rejected",L2("Rechazos","Rejections"),["rejected"]],["received",L2("Confirmaciones","Confirmations"),["received"]]], pass=F.find(f=>f[0]===ml.f)[2], q=norm(ml.q);
   $("#ml-f").replaceChildren(...F.map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; ml.max=30; renderMail(); }},t)));
@@ -46,10 +59,13 @@ function renderMail(){
   if(P.running) followMail();
 }
 async function sumMail(){ const lang=LANG; ml.busy=true; renderMail(); try{ state.mail=await api("/api/mail/brief",posts({})); }catch(e){ toast(e.message); } ml.busy=false; if(lang!==LANG) return sumMail(); renderAll(); }
+const mailError=e=>/is not a function|is not defined|Cannot read propert|TypeError|ReferenceError/.test(e)
+  ?L2(`No se pudo revisar el correo por un fallo de Radar. Vuelve a probar en un rato o actualiza Radar. (Detalle: ${e})`,`Could not check email because of a fault in Radar. Try again later or update Radar. (Detail: ${e})`)
+  :L2("No se pudo revisar el correo: ","Could not check email: ")+e;
 function mailProgress(P){
   const box=$("#ml-prog"), n=P.total?` ${P.done} ${L2("de","of")} ${P.total}`:""; box.hidden=!P.running&&!P.error; box.classList.toggle("bad",!!P.error);
   box.querySelector("i").style.width=(P.percent||0)+"%"; box.firstElementChild.hidden=!!P.error; box.firstElementChild.setAttribute("aria-valuenow",P.percent||0);
-  box.lastElementChild.textContent=P.error||{open:L2("Abriendo tu correo…","Opening your mailbox…"),read:L2("Leyendo correos de trabajo:","Reading job emails:")+n,think:L2("Claude los está entendiendo:","Claude is making sense of them:")+n,sum:L2("Separando lo importante…","Picking out what matters…")}[P.phase]||"";
+  box.lastElementChild.textContent=P.error?mailError(P.error):{open:L2("Abriendo tu correo…","Opening your mailbox…"),read:L2("Leyendo correos de trabajo:","Reading job emails:")+n,think:L2("Claude los está entendiendo:","Claude is making sense of them:")+n,sum:L2("Separando lo importante…","Picking out what matters…")}[P.phase]||"";
 }
 function followMail(quiet){
   if(ml.timer) return;
@@ -87,7 +103,7 @@ function renderReply(box,g){
   const run=async(body,busy)=>{ const was=ml.replies.get(id); put({...was,busy,err:""}); try{ const d=await api("/api/mail/reply",posts({id,slots:`(${TZ})\n`+slotsText(findSlots({durationMin:60,from:todayYmd(),to:addDaysYmd(todayYmd(),14)}),TZ,60),...body})); const now=ml.replies.get(id)||{}; put({...now,...d,busy:"",log:body.step==="write"?[...(now.log||[]),{ask:body.change||"",note:d.note||""}]:now.log}); }catch(e){ put({...ml.replies.get(id),busy:"",err:e.message}); } };
   const err=R?.err?h("div",{style:"color:var(--bad)",text:R.err}):null, area=(a,v,on)=>{ const t=h("textarea",a); t.value=t.dataset.was=v; t.oninput=()=>{ t.dataset.was=t.value; on(t.value); }; return t; };
   if(R?.busy&&R.text===undefined) return box.replaceChildren(h("div",{class:"muted",role:"status",text:R.busy}));
-  if(!R||!R.questions&&R.text===undefined) return box.replaceChildren(...[err,h("div",{class:"row"},state.feat?.claude?h("button",{class:"btn "+(g.wait?"primary":""),onclick:()=>run({step:"ask"},L2("Claude está mirando qué necesita preguntarte…","Claude is working out what to ask you…"))},ic("chat"),L2("Preparar respuesta","Prepare an answer")):null,g.wait?h("button",{class:"btn",onclick:()=>{ closeLayer(); dropMail([g]); }},L2("Descartar","Dismiss")):null)].filter(Boolean));
+  if(!R||!R.questions&&R.text===undefined) return box.replaceChildren(...[err,h("div",{class:"row"},state.feat?.claude?h("button",{class:"btn "+(g.wait?"primary":""),onclick:()=>run({step:"ask"},L2("Claude está mirando qué necesita preguntarte…","Claude is working out what to ask you…"))},ic("chat"),L2("Preparar respuesta","Prepare an answer")):null,g.wait?h("button",{class:"btn",title:L2("Ya lo has hecho o no hace falta: sale de Lo importante. Sigue en el historial.","Done or not needed: it leaves What matters. It stays in the history."),onclick:()=>{ closeLayer(); dropMail([g]); }},L2("Ya está hecho","Already done")):null)].filter(Boolean));
   if(R.text===undefined){
     const A=R.questions.map(q=>area({rows:(q.a??q.suggestion).length>90?3:2,placeholder:L2("Si lo dejas vacío, el correo no lo menciona","If you leave it empty, the email does not mention it")},q.a??q.suggestion,v=>{ q.a=v; }));
     return box.replaceChildren(...[h("h3",{text:R.questions.length?L2("Confirma esto antes de escribir","Confirm this before writing"):L2("No hace falta preguntarte nada","There is nothing to ask you")}),...R.questions.map((q,i)=>h("div",{class:"ml-q"},h("label",{},h("b",{text:q.q}),A[i]),q.options.length?h("div",{class:"chips"},...q.options.map(o=>h("button",{class:"chipf",type:"button",onclick:()=>{ A[i].value=o; A[i].oninput(); }},o))):null)),
@@ -289,7 +305,7 @@ const LI_WHY=()=>L2("LinkedIn no deja que ningún programa abra ni lea tus mensa
 const LI_EXPORT=()=>L2("En LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Mensajes. Llega por correo un archivo con messages.csv dentro.","On LinkedIn: Settings › Data privacy › Get a copy of your data › Messages. A file with messages.csv inside arrives by email.");
 const markChat=(id,p)=>write(()=>api("/api/linkedin/mark",posts({id,...p})));
 /** Gone from Radar without a trace; if they write again, it shows as new. */
-async function discardChat(c){ try{ await api("/api/linkedin/discard",posts({id:c.id})); await load(); renderAll(); toast(L2(`${c.name} descartado. Si vuelve a escribir, aparecerá otra vez.`,`${c.name} dismissed. If they write again, it shows again.`),async()=>{ try{ await api("/api/linkedin/restore",posts({chat:c})); await load(); renderAll(); }catch(e){ toast(e.message); } }); }catch(e){ toast(e.message); } }
+async function discardChat(c){ try{ await api("/api/linkedin/discard",posts({id:c.id})); await load(); renderAll(); toast(L2(`Chat con ${c.name} borrado de Radar. Si vuelve a escribir, aparecerá otra vez.`,`Chat with ${c.name} deleted from Radar. If they write again, it shows again.`),async()=>{ try{ await api("/api/linkedin/restore",posts({chat:c})); await load(); renderAll(); }catch(e){ toast(e.message); } }); }catch(e){ toast(e.message); } }
 function importChats(){ const inp=h("input",{type:"file",accept:".csv,text/csv",style:"display:none"}); document.body.append(inp);
   inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
     try{ const r=await api("/api/linkedin/import",posts({csv:await f.text()})); await load(); toast(L2(`${r.conversations} conversaciones en el export; ${r.matched} de Radar comprobadas`,`${r.conversations} conversations in the export; ${r.matched} of Radar's checked`)); renderAll(); }catch(e){ toast(e.message); } });
@@ -335,10 +351,18 @@ function chatDraft(c){
     h("div",{class:"acts"},h("button",{class:"btn small primary",onclick:()=>copyText(ta.value,ta)},L2("Copiar","Copy")),
       h("button",{class:"btn small",onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
       h("button",{class:"lnk",disabled:busy,onclick:()=>rethink(c)},busy&&!asking?L2("Pensando…","Thinking…"):L2("Empezar otra desde cero","Start another from scratch")))); }
+/** A meeting agreed in the chat: already in the calendar (said so), or a button to put it there. */
+const meetEvent=m=>eventsList().find(e=>e.status!=="cancelled"&&e.start&&Math.abs(new Date(e.start)-new Date(m.start))<60000);
+const meetLen=m=>m.minutes?(m.minutes%60?`${m.minutes} min`:`${m.minutes/60} h`):"";
+function chatMeet(c){ const m=c.meeting; if(!m) return null; const e=meetEvent(m), when=whenLong(m.start)+(meetLen(m)?` (${meetLen(m)})`:"");
+  if(e) return h("div",{class:"ml-noted"},h("span",{class:"ok",text:"✓ "+L2("En tu calendario","In your calendar")}),h("button",{class:"lnk",onclick:()=>openEvent(e.id)},h("b",{text:when}),m.what?" · "+m.what:""));
+  return h("div",{class:"ml-noted todo"},h("span",{},L2("Cita acordada: ","Agreed meeting: "),h("b",{text:when}),m.what?" · "+m.what:""),
+    h("button",{class:"btn small primary",onclick:async()=>{ try{ const r=await api("/api/linkedin/meeting",posts({id:c.id})); await load(); renderAll(); toast(L2("Apuntada en tu calendario","Added to your calendar"),null); }catch(e){ toast(e.message); } }},L2("Apuntar en el calendario","Add to calendar")),
+    h("button",{class:"lnk",onclick:()=>openEventForm({appKey:c.appKey,kind:"interview",start:m.start,end:m.minutes?new Date(new Date(m.start).getTime()+m.minutes*60000).toISOString():null,title:m.what||"",with:c.name,where:"LinkedIn"})},L2("Corregir antes","Correct it first"))); }
 function chatBody(c){
   const exp=c.export?.length&&(!(c.msgs?.length||c.text)||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
     h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),...hidden(m.text))))):null;
-  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatThread(c),
+  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatMeet(c),chatThread(c),
     c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Texto pegado","Pasted text")}),h("div",{class:"ml-li-text"},...hidden(c.text))):null,exp,chatDraft(c)]; }
 const PASTE_HINT=()=>L2("En LinkedIn, selecciona con el ratón los mensajes que quieras guardar, cópialos (Ctrl+C) y pégalos aquí. Radar se queda solo con los mensajes. Si ya pegaste antes, basta con los nuevos.","On LinkedIn, select with the mouse the messages you want to keep, copy them (Ctrl+C) and paste them here. Radar keeps only the messages. If you pasted before, the new ones are enough.");
 function chatRow(c){
@@ -354,11 +378,12 @@ function chatRow(c){
     return h("li",{class:"ml-chat st-waiting small",id:"chat-"+c.id},
       h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),app?h("button",{class:"lnk",onclick:()=>openApp(app.key)},app.company):null,h("time",{text:mailDate(c.at)})),
       last?h("div",{class:"ml-talk ml-li-talk"},h("div",{class:"msg "+(last.me?"user":"bot")},h("span",{class:"ml-li-meta",text:`${last.me?L2("Tú","You"):last.from}${msgWhen(last)?" · "+msgWhen(last):""}`}),h("div",{class:"ml-li-said"},...hidden(last.text)))):null,
+      chatMeet(c),
       h("div",{class:"muted pf-small",text:L2(`Cuando ${firstName(c)} conteste, LinkedIn te avisará por correo y este chat volverá arriba.`,`When ${firstName(c)} answers, LinkedIn emails you and this chat comes back to the top.`)}),
       h("div",{class:"acts"},h("button",{class:"btn small",onclick:()=>{ li.expand.add(c.id); renderChats(); }},L2("Ver conversación","See conversation")),
         h("button",{class:"btn small",onclick:()=>{ li.edit.add(c.id); li.expand.add(c.id); renderChats(); }},L2("Añadir mensajes","Add messages")),
         stBtn(L2("Me toca a mí","My turn"),"reply"),stBtn(L2("Cerrar","Close"),"closed"),
-        h("button",{class:"lnk ml-li-drop",onclick:()=>discardChat(c)},L2("Descartar","Dismiss")))); }
+        h("button",{class:"lnk ml-li-drop",title:L2("No te interesa: lo borra de Radar sin dejar registro. Si vuelve a escribir, aparecerá otra vez.","Not interested: deletes it from Radar without a trace. If they write again, it shows again."),onclick:()=>discardChat(c)},L2("Borrar de Radar","Delete from Radar")))); }
   return h("li",{class:"ml-chat st-"+st,id:"chat-"+c.id},
     h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),c.count>1&&st==="new"?h("span",{class:"ml-wait",text:L2(`${c.count} avisos`,`${c.count} notices`)}):null,checkTag(c),h("time",{text:mailDate(c.at)})),
     c.headline?h("div",{class:"muted ml-li-head",text:c.headline}):null,
@@ -373,7 +398,7 @@ function chatRow(c){
       st==="waiting"?stBtn(L2("Me toca a mí","My turn"),"reply"):null,
       st==="waiting"?h("button",{class:"lnk",onclick:()=>{ li.expand.delete(c.id); li.edit.delete(c.id); renderChats(); }},L2("Hacer pequeño","Make small")):null,
       st==="closed"?stBtn(L2("Reabrir","Reopen"),c.msgs?.length&&c.msgs[c.msgs.length-1].me?"waiting":"reply"):stBtn(L2("Cerrar","Close"),"closed",L2("No queda nada pendiente. Se guarda en Cerradas; si vuelve a escribir, sale otra vez.","Nothing left to do. It goes to Closed; if they write again, it shows again.")),
-      h("button",{class:"lnk ml-li-drop",title:L2("No te interesa: lo borra de Radar sin dejar registro. Si vuelve a escribir, aparecerá otra vez.","Not interested: deletes it from Radar without a trace. If they write again, it shows again."),onclick:()=>discardChat(c)},L2("Descartar","Dismiss")))); }
+      h("button",{class:"lnk ml-li-drop",title:L2("No te interesa: lo borra de Radar sin dejar registro. Si vuelve a escribir, aparecerá otra vez.","Not interested: deletes it from Radar without a trace. If they write again, it shows again."),onclick:()=>discardChat(c)},L2("Borrar de Radar","Delete from Radar")))); }
 const ST_ORDER={new:0,reply:1,waiting:2,closed:3};
 function renderChats(){
   const box=$("#ml-li"); if(!box) return; const all=[...(state.mail?.chats||[])].sort((a,b)=>ST_ORDER[chatState(a)]-ST_ORDER[chatState(b)]||String(b.at).localeCompare(String(a.at)));
@@ -403,7 +428,7 @@ function restoreUi(box,K){
 /** In an application: its LinkedIn conversations. */
 function appChats(a){ const cs=(state.mail?.chats||[]).filter(c=>c.appKey===a.key); if(!cs.length) return null;
   return h("div",{},h("span",{class:"label"},`LinkedIn · ${cs.length}`),...cs.map(c=>h("div",{class:"ml-chat ap-chat"},
-    h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),h("time",{text:mailDate(c.at)})),c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatThread(c,3,"a"),chatDraft(c),
+    h("div",{class:"ml-who"},h("b",{text:c.name}),stateTag(c),h("time",{text:mailDate(c.at)})),c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,chatMeet(c),chatThread(c,3,"a"),chatDraft(c),
     h("div",{class:"acts"},h("button",{class:"btn small",onclick:()=>{ closeLayer(); setView("mail"); requestAnimationFrame(()=>document.getElementById("chat-"+c.id)?.scrollIntoView({block:"center"})); }},L2("Ir al chat en Correo","Go to the chat in Email")))))); }
 /* ---- the optional encrypted copy of the job emails (src/mailcopy.ts) ---- */
 function renderKeep(){ const b=$("#ml-keep"); if(!b) return; const K=state.mail?.keep||{}; b.hidden=!(state.settings.mail||[]).length; if(b.hidden) return;

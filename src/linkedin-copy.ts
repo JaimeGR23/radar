@@ -14,7 +14,7 @@ function timeLine(s: string): { name: string; time: string } | null {
   return { name: /^\(/.test(pre) ? "" : pre.replace(/\s*\([^)]*\)$/, ""), time: s.slice(m[1].length).trim() };
 }
 const VIEW = /^(View .{1,60}[’']s? profile|Ver (el )?perfil de)\b/i;
-const NOISE = /^(Seen by|Visto por|Reply to conversation with|Responder a la conversaci[oó]n con|\d+(st|nd|rd|th) degree connection|Contacto de \d|Status is|Estado:|Press return|Open the options list|Abrir la lista de opciones|React|Reaccionar)\b/i;
+const NOISE = /^(Seen by|Visto por|Reply to conversation with|Responder a la conversaci[oó]n con|\d+(st|nd|rd|th) degree connection|Contacto de \d|Status is|Estado:|Press return|Open the options list|Abrir la lista de opciones|React|Reaccionar|Remove reaction|Quitar reacci[oó]n|Eliminar reacci[oó]n)\b/i;
 const END = /^(Maximize compose field|Maximizar el campo|Write a message|Escribe un mensaje|Attach an? (image|file)|Adjuntar|Open GIF Keyboard|Open Emoji Keyboard|Open send options|LinkedIn Corporation ©)/i;
 const LIST = /Press return to go to conversation details|Pulsa Intro para ir a los detalles/i, LIST_END = /^(Load more conversations|Cargar más conversaciones)$/i;
 const ONLY_EMOJI = /^[\p{Extended_Pictographic}‍️\u{1F3FB}-\u{1F3FF}\s\d]+$/u;
