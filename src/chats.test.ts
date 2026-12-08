@@ -159,3 +159,21 @@ describe("whose turn it is", () => {
   });
 });
 
+
+describe("a meeting agreed in a chat", () => {
+  const { cleanMeeting } = require("./chats");
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  test("a real date to come is kept, in UTC; none, a past one or nonsense is not", () => {
+    expect(cleanMeeting({ start: "2026-12-16T10:30:00+01:00", minutes: 120, what: "interview" }, now)).toEqual({ start: "2026-12-16T09:30:00.000Z", minutes: 120, what: "interview" });
+    expect(cleanMeeting({ start: "", minutes: 0, what: "" }, now)).toBeNull();
+    expect(cleanMeeting({ start: "2026-12-01T10:00:00Z", minutes: 60, what: "x" }, now)).toBeNull();
+    expect(cleanMeeting({ start: "mañana", minutes: 60, what: "x" }, now)).toBeNull();
+    expect(cleanMeeting({ start: "2026-12-16T10:30:00Z", minutes: 9999, what: "x" }, now).minutes).toBe(600);
+  });
+});
+
+test("a message saved with LinkedIn's reaction button loses it", () => {
+  const { settle } = require("./chats");
+  const c = settle({ id: "x", name: "Tom B.", state: "waiting", msgs: [{ from: "Tom B.", me: false, text: "Hey,\n\nWe will leave it as is\n\nRemove reaction" }] });
+  expect(c.msgs[0].text).toBe("Hey,\n\nWe will leave it as is");
+});

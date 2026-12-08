@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { redact } from "./redact.js";
 import { type Msg, mergeMsgs, parseCopy } from "./linkedin-copy";
-import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./server";
+import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, profileName, readEvents, readJson, upsertEvent, readTracker, rowKeys, writeJson } from "./server";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
 export type Chat = {
@@ -14,15 +14,20 @@ export type Chat = {
   text?: string; pastedAt?: string; say?: string; done?: boolean; export?: ExportMsg[]; check?: "same" | "more" | null;
   msgs?: Msg[]; // what was pasted, message by message (text: what was pasted that is not a LinkedIn chat)
   state?: ChatState; draft?: string; // draft: an answer Claude proposes when it is the person's turn
+  meeting?: Meeting | null; // a call or interview both sides agreed on in the chat
   talk?: { ask: string; note: string }[]; // what the person told Claude about the draft, and what Claude said
 };
 /** new: they wrote and nothing is pasted yet; reply: the person's turn; waiting: the other's turn; closed: nothing left to do (done). */
+export type Meeting = { start: string; minutes: number; what: string };
 export type ChatState = "new" | "reply" | "waiting" | "closed";
 const STATES: ChatState[] = ["new", "reply", "waiting", "closed"];
 /** Whose turn it is from the last message. */
 export const turn = (c: Pick<Chat, "msgs" | "text">): ChatState => c.msgs?.length ? (c.msgs[c.msgs.length - 1].me ? "waiting" : "reply") : c.text ? "reply" : "new";
 /** Chats saved before messages and states existed: the pasted text becomes messages; "Done" only meant read. */
+/** LinkedIn's "Remove reaction" button, kept in messages pasted before 1.19.0. */
+const cleanText = (t: string) => /\n(Remove reaction|Quitar reacci[oó]n|Eliminar reacci[oó]n)\s*$/i.test(t) ? t.replace(/\s*\n(Remove reaction|Quitar reacci[oó]n|Eliminar reacci[oó]n)\s*$/i, "") : t;
 export function settle(c: Chat): Chat {
+  if (c.msgs?.some(m => cleanText(m.text) !== m.text)) c = { ...c, msgs: c.msgs.map(m => ({ ...m, text: cleanText(m.text) })) };
   if (c.state && STATES.includes(c.state)) return { ...c, done: c.state === "closed" };
   const msgs = !c.msgs && c.text ? parseCopy(c.text, c.name, c.pastedAt ? new Date(c.pastedAt) : new Date()) : null;
   const d = msgs ? { ...c, msgs, text: undefined } : { ...c };
@@ -166,6 +171,7 @@ export async function think(b: any): Promise<Chat> {
       `"say": what it is about and what is expected from the person, in ${inLang("Spanish", "English")}, 20 plain words at most.`,
       '"state": "reply" if the other person waits for an answer from the person; "waiting" if the person wrote last or the other one has to act; "closed" if nothing is left to do (sales pitch, spam, a no, a finished talk).',
       '"app": the number of the application it is about, or -1 if none clearly fits: never guess between two jobs at the same company.',
+      '"meeting": a call, interview or test that both sides clearly agreed on in the conversation (a date and a time accepted, not only proposed), still to come: start as an ISO date-time with its offset (convert the time zone they used), minutes (0 if not said), what in a few words in the language of the conversation ("interview with the hiring manager"). If there is none or it was cancelled: start "", minutes 0, what "".',
       '"draft": only when state is "reply": the answer you would send in their place, in the language and tone of the conversation, short like a chat message, signed with nothing. Times for a call or interview: only from the free times listed, a few concrete options, in the other person\'s time zone when you can tell it (say which). Never promise pay, dates or anything only the person can decide: leave it open politely. Empty otherwise.',
       `"note": whenever there is a draft, never empty: what you say to the person about it, in ${inLang("Spanish", "English")}, 1 to 3 short plain sentences, as "you": which times you offered, the ones you left out and why (an interview or event already in their calendar, outside their availability), what you changed when they asked for a change (or why you could not do exactly that), and anything to check before sending. No praise, no repeating the message.`,
       ...(ask ? ["The person asks you to change the draft. Do what they ask and keep the rest of the current draft. What they say about their days and times is true over the free times listed. The state stays \"reply\"."] : []),
@@ -175,11 +181,12 @@ export async function think(b: any): Promise<Chat> {
         (u => u ? `# Already in their calendar\n${u}` : "")(upcoming()),
         `# The conversation with ${c.name}${c.headline ? ` (${c.headline})` : ""}, oldest first\n${talk}`,
         ask ? [`# The current draft\n${edited || c.draft || ""}`, `# What was said about it before\n${(c.talk ?? []).slice(-6).map(t => `${t.ask ? `The person: ${t.ask}\n` : ""}You: ${t.note}`).join("\n") || "(nothing)"}`, `# What the person asks now\n${ask}`].join("\n\n") : ""].filter(Boolean).join("\n\n"), [],
-      { type: "object", properties: { say: { type: "string" }, state: { type: "string", enum: ["reply", "waiting", "closed"] }, app: { type: "integer" }, draft: { type: "string" }, note: { type: "string" } }, required: ["say", "state", "app", "draft", "note"], additionalProperties: false }, true);
+      { type: "object", properties: { say: { type: "string" }, state: { type: "string", enum: ["reply", "waiting", "closed"] }, app: { type: "integer" }, draft: { type: "string" }, note: { type: "string" }, meeting: { type: "object", properties: { start: { type: "string" }, minutes: { type: "integer" }, what: { type: "string" } }, required: ["start", "minutes", "what"], additionalProperties: false } }, required: ["say", "state", "app", "draft", "note", "meeting"], additionalProperties: false }, true);
     d = doc(); c = find(d, b.id);
     c.say = String(a.say ?? "").slice(0, 240) || undefined; if (!c.appKey && rows[a.app]) c.appKey = rows[a.app].key;
     if (ask) { c.state = "reply"; c.done = false; } else if (STATES.includes(a.state)) { c.state = a.state; c.done = a.state === "closed"; }
     c.draft = c.state === "reply" ? redact(String(a.draft ?? "").trim()).slice(0, 3000) || (ask ? edited || c.draft : undefined) : undefined;
+    c.meeting = cleanMeeting(a.meeting);
     const note = redact(String(a.note ?? "").trim()).slice(0, 800);
     c.talk = c.draft ? [...(ask ? c.talk ?? [] : []), { ask: redact(ask), note }].filter(t => t.ask || t.note).slice(-20) : undefined; keep(d);
   } catch (e: any) { console.error("LinkedIn chat:", e?.message); }
@@ -215,8 +222,23 @@ export function cleanChat(x: any): Chat | null {
     check: x.check === "same" || x.check === "more" ? x.check : null,
     ...(Array.isArray(x.msgs) ? { msgs: x.msgs.slice(-300).map((m: any) => ({ from: str(m?.from, 120), me: !!m?.me, text: redact(str(m?.text, 5000)), ...(m?.at ? { at: iso(m.at) } : m?.time ? { time: str(m.time, 20) } : {}) })) } : {}),
     ...(STATES.includes(x.state) ? { state: x.state } : {}), ...(x.draft ? { draft: redact(str(x.draft, 3000)) } : {}),
+    ...(x.meeting ? { meeting: cleanMeeting(x.meeting) } : {}),
     ...(Array.isArray(x.talk) ? { talk: x.talk.slice(-20).map((t: any) => ({ ask: redact(str(t?.ask, 1000)), note: redact(str(t?.note, 800)) })) } : {}),
   };
 }
 export function discardChat(b: any) { const d = doc(); find(d, b.id); keep({ ...d, chats: withoutChat(d.chats, String(b.id)) }); }
 export function restoreChat(b: any) { const c = cleanChat(b?.chat), d = doc(); if (!c) throw new HttpError(400, "Bad chat"); if (!d.chats.some(x => x.id === c.id)) keep({ ...d, chats: [...d.chats, c].sort((a, b) => b.at.localeCompare(a.at)) }); }
+
+/** A meeting Claude read in the chat, only if it is a real date to come. */
+export function cleanMeeting(m: any, now = Date.now()): Meeting | null {
+  const t = Date.parse(m?.start ?? ""); if (!m || isNaN(t) || t < now - 3600e3 || t > now + 400 * 864e5) return null;
+  return { start: new Date(t).toISOString(), minutes: Math.max(0, Math.min(600, Math.round(Number(m.minutes) || 0))), what: String(m.what ?? "").trim().slice(0, 120) };
+}
+/** The meeting of a chat into the calendar, tied to its application. */
+export function chatMeeting(b: any): { id: string } {
+  const d = doc(), c = find(d, b.id), m = c.meeting; if (!m) throw new HttpError(400, inLang("Este chat no tiene una cita acordada.", "This chat has no agreed meeting."));
+  const same = readEvents().find(e => e.status !== "cancelled" && e.start && Math.abs(Date.parse(e.start) - Date.parse(m.start)) < 60e3);
+  if (same) return { id: same.id };
+  const company = c.appKey ? apps().find(r => r.key === c.appKey)?.company : "";
+  return { id: upsertEvent({ appKey: c.appKey, kind: /test|prueba/i.test(m.what) ? "test" : "interview", status: "scheduled", start: m.start, end: m.minutes ? new Date(Date.parse(m.start) + m.minutes * 60e3).toISOString() : null, title: [company, m.what].filter(Boolean).join(" · ") || null, with: c.name, where: "LinkedIn", notes: inLang("Acordada por LinkedIn con ", "Agreed on LinkedIn with ") + c.name }) };
+}

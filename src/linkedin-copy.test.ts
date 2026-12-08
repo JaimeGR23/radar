@@ -133,3 +133,10 @@ test("an answer marked as sent goes after the messages without a day", () => {
   const old = [{ from: "Ana", me: false, text: "¿Hablamos el lunes?", time: "9:18 AM" }];
   expect(mergeMsgs(old, [{ from: "Sam", me: true, text: "Claro, a las 19:00", at: "2026-12-08T12:00:00.000Z" }]).map(m => [m.me, m.text])).toEqual([[false, "¿Hablamos el lunes?"], [true, "Claro, a las 19:00"]]);
 });
+
+describe("reactions in a selection", () => {
+  test("the reaction button and its count are not part of the message", () => {
+    const m = parseCopy(`Today\nTom B. sent the following message at 2:20 PM\nTom B.\n2:20 PM\nHey,\n\nWe will leave it as is\n\nRemove reaction\n👍\n1\n👍 1`, "Tom B.", NOW)!;
+    expect(m.map(x => x.text)).toEqual(["Hey,\n\nWe will leave it as is"]);
+  });
+});

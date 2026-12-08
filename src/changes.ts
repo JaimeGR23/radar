@@ -4,6 +4,17 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.19.0", es: [
+    "Chats de LinkedIn: cuando en la conversación queda cerrada una cita, Radar te ofrece apuntarla en el calendario con un botón. Si ya está, lo dice: «En tu calendario».",
+    "Lo importante dice qué ha anotado Radar de cada correo: el estado de la candidatura y la cita en el calendario. Si falta la fecha, puedes apuntarla desde ahí.",
+    "«Descartar» pasa a llamarse «Visto»: solo lo quita de la lista; lo anotado se queda. En LinkedIn, el botón que borra un chat se llama «Borrar de Radar».",
+    "Los mensajes pegados de LinkedIn ya no incluyen el botón «Remove reaction». Un fallo al revisar el correo se explica con palabras.",
+  ], en: [
+    "LinkedIn chats: when the conversation settles a date, Radar offers a button to put it in your calendar. If it is already there, it says so: \"In your calendar\".",
+    "What matters says what Radar noted from each email: the application's status and the date in the calendar. If the date is missing, you can add it from there.",
+    "\"Dismiss\" is now \"Seen\": it only takes it off the list; what was noted stays. On LinkedIn, the button that deletes a chat is called \"Delete from Radar\".",
+    "Pasted LinkedIn messages no longer include the \"Remove reaction\" button. A failed email check is explained in words.",
+  ] },
   { version: "1.18.0", es: [
     "Días libres: apunta tus festivos y vacaciones en «Horarios para entrevistas». Esos días Radar usa tu horario del sábado.",
     "Si en las semanas con un día libre no puedes teletrabajar o salir antes, marca esos días: Radar los trata como un día normal de trabajo al proponer horas.",
