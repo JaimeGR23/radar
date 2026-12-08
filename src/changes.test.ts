@@ -10,8 +10,8 @@ describe("what is new", () => {
     expect(newsSince("1.15.0", "1.15.0", list)).toEqual([]);
   });
   test("this version has its notes, in both languages", () => {
-    const mine = CHANGES.find(c => c.version === VERSION);
-    expect(mine?.es.length).toBeGreaterThan(0); expect(mine?.en.length).toBe(mine?.es.length);
+    // CI builds a fake 0.0.1 to test updating; every real version has its notes
+    if (VERSION !== "0.0.1") { const mine = CHANGES.find(c => c.version === VERSION); expect(mine?.es.length ?? 0).toBeGreaterThan(0); }
     for (const c of CHANGES) expect(c.en.length).toBe(c.es.length);
   });
 });
