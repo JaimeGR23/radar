@@ -17,6 +17,7 @@ import LOOK from "./12-look.js" with { type: "text" };
 import FXS from "./13-fx.js" with { type: "text" };
 import STYLES from "./14-styles.js" with { type: "text" };
 import WIRING from "./15-wiring.js" with { type: "text" };
+import FIND from "./16-find.js" with { type: "text" };
 import { REDACT_SOURCE } from "../redact.js";
 
 const s = (x: unknown) => x as unknown as string;
@@ -25,8 +26,8 @@ const s = (x: unknown) => x as unknown as string;
  * 01 words in both languages, 02 state, helpers, time and the API, 03 overview, calendar, applications and statistics,
  * 04 job postings and the search, 05 profile, documents, pay, alerts and help, 06 email, 07 LinkedIn messages, 08 notes,
  * 09 interview preparation, 10 the side drawers (an application, an event), 11 Claude's chat, 12-14 looks and Pip,
- * 15 the wiring of buttons and the first load.
+ * 15 the wiring of buttons and the first load, 16 finding anything with Ctrl+K.
  */
-export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING].map(s).join("\n");
+export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING, FIND].map(s).join("\n");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
 export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);

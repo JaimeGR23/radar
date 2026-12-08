@@ -133,6 +133,10 @@ try {
       for (const [k, v] of Object.entries(prep)) if (!v) problems.push(`[${where}] missing ${k}`);
       await js("closePrep(); 1");
       if (w === 1400) {
+        where = `${lang} find`;
+        const found = await js(`(async()=>{ document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true})); const inp=document.querySelector(".find-in"); if(!inp) return "no box"; inp.value="northwind"; inp.dispatchEvent(new Event("input")); const rows=document.querySelectorAll(".find-row").length; inp.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); await new Promise(r=>setTimeout(r,300)); return rows&&document.querySelector("#layer .drawer")?"ok":"rows "+rows; })()`);
+        if (found !== "ok") problems.push(`[${where}] Ctrl+K did not find and open an application: ${found}`);
+        await js("closeLayer(); 1");
         where = `${lang} application drawer`; await js(`openApp([...state.apps.keys()][0]); 1`); await sleep(400); await look(where, "#layer"); await shot(`${lang}-drawer-app`); await js("closeLayer(); 1");
         where = `${lang} event drawer`; await js(`openEvent("ev-next"); 1`); await sleep(400); await look(where, "#layer"); await shot(`${lang}-drawer-event`); await js("closeLayer(); 1");
         for (const [name, fn] of Object.entries(EXTRA)) { where = `${lang} ${name}`; await js(fn); await sleep(500); await look(where, "#layer"); await shot(`${lang}-${name}`); await js("closeLayer(); 1"); }
