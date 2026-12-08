@@ -17,7 +17,7 @@ function chatSummary(){
   return [`Active applications (${active.length}):`,...active.map(line),
     "",`Applied but quiet 30+ days (${quiet.length}): ${quiet.map(a=>a.company).join(", ")||"none"}. Closed: ${Object.entries(closedCounts).map(([k,v])=>`${v} ${k}`).join(", ")||"none"}. Read job_search_tracker.csv for their keys and details if a question needs them.`,
     "","Events (pending, upcoming, last 7 days):",...evs.map(fmtEv),
-    "",`Availability (${TZ}): ${av}. Fixed: ${fx||"none"}. Buffer ${state.avail.bufferMin??15} min, notice ${state.avail.minNoticeHours??12} h.`,
+    "",`Availability (${TZ}): ${av}. Fixed: ${fx||"none"}.${(state.avail.daysOff||[]).length?` Days off (holidays, vacation; Saturday's hours): ${state.avail.daysOff.join(", ")}.`:""}${(state.avail.offWeek||[]).length?` In a week with a day off, ${state.avail.offWeek.join(", ")} follow a normal workday's hours (no remote work, no early leave); the free windows below already apply it.`:""} Buffer ${state.avail.bufferMin??15} min, notice ${state.avail.minNoticeHours??12} h.`,
     `Free start windows, next 14 days (MM-DD earliest-latest start), 60 min: ${slotLines(s60)}`,
     `90 min: ${slotLines(s90)}`,
     ...(openTopics().length?["",`Study list (what they could not explain in past interviews; use it when preparing the next one): ${openTopics().slice(0,30).map(t=>t.title).join("; ")}`]:[]),
