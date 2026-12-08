@@ -1,12 +1,13 @@
 {
   "name": "radar",
-  "version": "1.20.1",
+  "version": "1.21.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts",
     "test": "bun test src",
-    "build": "bun test src && bun build src/main.ts --compile --minify --target=bun-windows-x64-baseline --windows-hide-console --windows-icon=assets/radar.ico --windows-title=Radar --windows-description=Radar --windows-publisher=Radar --windows-version=1.20.1.0 --outfile dist/Radar.exe && bun assets/fix-exe-icon.ts dist/Radar.exe"
+    "test:ui": "bun test/ui.ts src",
+    "build": "bun test src && bun build src/main.ts --compile --minify --target=bun-windows-x64-baseline --windows-hide-console --windows-icon=assets/radar.ico --windows-title=Radar --windows-description=Radar --windows-publisher=Radar --windows-version=1.21.0.0 --outfile dist/Radar.exe && bun assets/fix-exe-icon.ts dist/Radar.exe"
   },
   "dependencies": {
     "pdfjs-dist": "4"

@@ -1,0 +1,95 @@
+/** What this person is looking for and how Radar is set up: the profile, the search, the topics Claude knows about, settings. */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { TOPICS, topicsFromRepo } from "./profile";
+import { LEADS } from "./reminders";
+import { ROOT } from "./root";
+import { askObject, claudeReady, connect } from "./claude";
+import { DATA_DIR, HttpError, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson } from "./store";
+import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./jobs";
+
+/** Claude Code and the /apply, /fill-form workflows are optional: the window hides what is not there. */
+export function features() {
+  const cmd = (n: string) => claudeReady() && existsSync(join(ROOT, ".claude", "commands", n));
+  return { claude: claudeReady(), connect, apply: cmd("apply.md"), fill: cmd("fill-form.md"),
+    setup: !existsSync(TRACKER) && !readScrapeCfg().sources.linkedin?.queries?.length && !Object.keys(readJson<any>(SETTINGS, {}).profile?.facts ?? {}).length, ownProfile: !existsSync(PROFILE_MD) || readFileSync(PROFILE_MD, "utf8").startsWith(PROFILE_MARK) };
+}
+const PROFILE_MARK = "<!-- written by Radar: edit it from the app -->";
+type Profile = { name: string; jobs: string[]; places: string[]; remote: boolean; tech: boolean; avoid: string; about: string; facts: Record<string, string> };
+/** What this person is looking for right now: what the form and the chat show and change. */
+export function currentProfile(): Profile {
+  const cfg = readScrapeCfg(), li = cfg.sources.linkedin ?? {}, own = features().ownProfile;
+  return { name: profileName(), about: "", facts: {}, ...readJson<any>(SETTINGS, {}).profile, jobs: li.queries ?? [], places: li.locations ?? [], remote: !!li.remote, tech: cfg.sources.freehire?.enabled === true, avoid: own ? cfg.exclude ?? "" : String(readJson<any>(SETTINGS, {}).profile?.avoid ?? "") };
+}
+/** Only the fields given change. The previous search settings are kept in radar/backups. */
+export function saveProfile(b: any) {
+  const list = (v: any) => (Array.isArray(v) ? v : String(v ?? "").split(/\r?\n/)).map((x: any) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 30);
+  const cur = currentProfile(), cfg = readScrapeCfg(), own = features().ownProfile;
+  const next: Profile = { ...cur };
+  if (b.jobs !== undefined) next.jobs = list(b.jobs);
+  if (b.places !== undefined) next.places = list(b.places);
+  for (const k of ["remote", "tech"] as const) if (b[k] !== undefined) next[k] = !!b[k];
+  if (b.name !== undefined) next.name = String(b.name).replace(/\s+/g, " ").trim().slice(0, 80);
+  if (b.avoid !== undefined) next.avoid = (Array.isArray(b.avoid) ? b.avoid.join(", ") : String(b.avoid)).trim().slice(0, 600);
+  if (b.about !== undefined) next.about = String(b.about).trim().slice(0, 6000);
+  if (b.facts && typeof b.facts === "object") {
+    next.facts = { ...cur.facts };
+    for (const [k, v] of Object.entries(b.facts)) if (k in TOPICS) { const t = (Array.isArray(v) ? v.join("\n") : String(v ?? "")).trim().slice(0, 6000); if (k === "about") next.about = t; else next.facts[k] = t; }
+  }
+  if (b.jobs !== undefined && !next.jobs.length) throw new HttpError(400, "Write at least one job");
+  if (existsSync(SETTINGS)) { mkdirSync(join(DATA_DIR, "backups"), { recursive: true }); writeFileSync(join(DATA_DIR, "backups", "settings-previous.json"), readFileSync(SETTINGS)); }
+  if (["jobs", "places", "remote", "tech", "avoid", "portals"].some(k => b[k] !== undefined)) saveSearch(b, cur, next, cfg, own);
+  writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), profile: next });
+  if (own) writeFileSync(PROFILE_MD, [PROFILE_MARK, "# Candidate profile", "", `**Name:** ${next.name}`, "", "## Looking for", ...next.jobs.map(j => `- ${j}`),
+    "", "## Where", ...next.places.map(x => `- ${x}`), next.remote ? "- Remote also works" : "", "", "## Not interested in", next.avoid || "(nothing said)",
+    ...Object.entries(TOPICS).flatMap(([k, what]) => { const t = k === "about" ? next.about : next.facts[k]; return t ? ["", `## ${k[0].toUpperCase() + k.slice(1)} (${what})`, t] : []; }), ""].join("\n"), "utf8");
+}
+function saveSearch(b: any, cur: Profile, next: Profile, cfg: ScrapeCfg, own: boolean) {
+  const S = cfg.sources;
+  if (existsSync(SCRAPE_CFG)) { mkdirSync(join(DATA_DIR, "backups"), { recursive: true }); writeFileSync(join(DATA_DIR, "backups", "scrape-previous.json"), readFileSync(SCRAPE_CFG)); }
+  const same = (a: any, c: any) => JSON.stringify(a) === JSON.stringify(c);
+  if (!same(next.jobs, cur.jobs)) {
+    // a title filter written for the old jobs must not hide the new ones
+    const words = next.jobs.filter(j => !cur.jobs.includes(j)).flatMap(j => j.split(/[\s,/]+/)).filter(w => w.length > 3).map(w => w.length > 5 ? w.slice(0, -1) : w);
+    if (cfg.include && words.length) cfg.include += /[|()\\]/.test(cfg.include) ? "|" + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") : ", " + words.join(", ");
+    for (const k of ["freehire", "tecnoempleo"]) S[k] = { enabled: false, ...S[k], queries: next.jobs };
+  }
+  if (!same([next.jobs, next.places, next.remote], [cur.jobs, cur.places, cur.remote])) cfg.wide = true;
+  S.linkedin = { ...S.linkedin, enabled: S.linkedin?.enabled !== false, queries: next.jobs, locations: next.places, remote: next.remote };
+  if (b.tech !== undefined) for (const k of ["freehire", "tecnoempleo"]) S[k] = { ...S[k], enabled: next.tech };
+  if (own && !S.eures) S.eures = { enabled: true }; // public employment services: every trade
+  if (next.remote && !cur.remote && !S["remote-boards"]) S["remote-boards"] = { enabled: true }; // remote work just switched on: the remote-only boards too
+  if (b.portals && typeof b.portals === "object") for (const [k, v] of Object.entries(b.portals)) if (SCRAPE_PORTALS.includes(k)) S[k] = { ...S[k], enabled: !!v };
+  if (own) { if (next.avoid) cfg.exclude = next.avoid; else delete cfg.exclude; }
+  writeJson(SCRAPE_CFG, cfg);
+}
+export const VIEW = join(DATA_DIR, "profile-view.json"), viewOf = (md: string) => sha6(md.slice(0, md.indexOf("## Repo Structure")));
+/** Everything known about the person, by topic: what they told Radar, else what the original repo's profile says. */
+export function topics() {
+  const P = currentProfile(); let repo: Record<string, string> = {};
+  if (!features().ownProfile) { const md = readFileSync(PROFILE_MD, "utf8"), v = readJson<any>(VIEW, {}); repo = v.of === viewOf(md) ? v.topics : topicsFromRepo(md); }
+  return Object.keys(TOPICS).map(id => ({ id, text: (id === "about" ? P.about : P.facts[id]) || (repo as any)[id] || "" }));
+}
+/** What they changed in Radar after writing the original repo's profile. */
+export function latest(): string {
+  if (features().ownProfile) return "";
+  const P = currentProfile(), t = [...Object.entries(P.facts).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), P.about, P.avoid ? `Not interested in: ${P.avoid}` : ""].filter(Boolean).join("\n");
+  return t && `\n\n## Latest preferences they gave (these win over the profile above)\n${t}`;
+}
+export function saveSettings(body: any) {
+  const cur = readJson<any>(SETTINGS, {});
+  const next = { ...cur };
+  if (body.timezone !== undefined) { try { new Intl.DateTimeFormat("en", { timeZone: body.timezone }); next.timezone = body.timezone || undefined; } catch { throw new HttpError(400, "Unknown time zone"); } }
+  if (body.language !== undefined) next.language = ["en", "es"].includes(body.language) ? body.language : undefined;
+  if (body.availability !== undefined) next.availability = body.availability;
+  if (typeof body.cvPhoto === "boolean") next.cvPhoto = body.cvPhoto;
+  if (body.reminders) next.reminders = { on: !!body.reminders.on, leads: LEADS.filter(l => body.reminders.leads?.includes(l)) };
+  writeJson(SETTINGS, next);
+}
+/** The original repo's profile is long and in English: Claude rewrites it once, for the profile page only. */
+export async function tidyProfile(lang: string) {
+  if (features().ownProfile) return;
+  const md = readFileSync(PROFILE_MD, "utf8"), raw = topicsFromRepo(md);
+  const a = await askObject(`Rewrite this profile for a profile page, in ${lang === "en" ? "English" : "Spanish"}. Short and easy to scan. Keep only facts that are there. Answer with ONLY a JSON object {"<topic>":["line",...]}. Topics and the exact format of their lines: ${Object.entries(TOPICS).map(([k, v]) => `${k} (${v})`).join("; ")}. At most 7 experience lines (what they did: 20 words at most), 16 skills, and 7 lines in the others. Put every fact in the topic where it belongs.`, JSON.stringify(raw));
+  writeJson(VIEW, { of: viewOf(md), topics: Object.fromEntries(Object.keys(TOPICS).map(k => [k, (Array.isArray(a[k]) ? a[k] : []).map(String).join("\n")])) });
+}

@@ -8,7 +8,12 @@ import { chatNotices, chatsStarted, chatsState, dropChats, isLinkedinMessage, re
 import { copyFile, copyOpen, dropCopy, expiredApp, expiredThreads, linkThreads, openCopy, saveCopy, searchCopy } from "./mailcopy";
 import { redact } from "./redact.js";
 import { syncReminders } from "./reminders";
-import { DATA_DIR, HttpError, TRACKER, aboutMe, addApp, askObject, claudeReady, currentProfile, deleteEvent, docFile, inLang, markApplied, normStatus, profileName, readEvents, readJson, readTracker, rejectedSince, rowKeys, tidyDocuments, updateApp, upsertEvent, writeJson } from "./server";
+import { DATA_DIR, HttpError, TRACKER, inLang, normStatus, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
+import { aboutMe } from "./triage";
+import { addApp, deleteEvent, markApplied, updateApp, upsertEvent } from "./apps";
+import { askObject, claudeReady } from "./claude";
+import { currentProfile } from "./settings";
+import { docFile, rejectedSince, tidyDocuments } from "./application-docs";
 
 /* ---- reading a mailbox ---- */
 type Reply = { text: string; data: string[] }; // `data` are the literals; bytes are kept as latin1 letters

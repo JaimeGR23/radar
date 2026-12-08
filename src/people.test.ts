@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { companyName, detectBoard } from "./companies";
 import { companyKey, contactMatcher, parseConnections } from "./contacts";
-import { parseCsv, scrapeTasks } from "./server";
+import { parseCsv } from "./store";
+import { scrapeTasks } from "./jobs";
 
 test("a careers address or page names its job board system", () => {
   expect(detectBoard("https://job-boards.greenhouse.io/appfire")).toEqual({ ats: "greenhouse", slug: "appfire" });

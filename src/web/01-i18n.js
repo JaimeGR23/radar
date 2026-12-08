@@ -46,7 +46,7 @@ Give me: a score 0-100, the verdict, 3 strengths, the gaps, and whether I should
   f_open:"Open",f_interview:"Interviews",f_stale:"Quiet 30+ days",f_all:"All",quiet:"Days without news",nextCol:"Next",quietDays:n=>`${n} d quiet`,todoStale:n=>`${n} applications quiet for 30+ days`,todoStaleSub:"Mark them as no response, or send a follow-up",
   prepInterview:"Prepare with Claude",draftFollow:"Draft follow-up",markNoResp:"Mark no response",bulkNoResp:n=>`Mark all ${n} as no response`,bulkYes:"Yes, mark them",freeLeft:m=>m?`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`:"—",
   clickToAdd:"Click to add an event",
-  hints:["<b>1</b>–<b>8</b> views","<b>9</b> chat","<b>/</b> search","<b>n</b> new event","<b>Esc</b> close"],
+  hints:["<b>1</b>–<b>8</b> views","<b>9</b> chat","<b>Ctrl K</b> find anything","<b>/</b> search applications","<b>n</b> new event","<b>Esc</b> close"],
   promptPrep:(t,co,ro,when)=>`Prepare me for "${t}" (${co}, ${ro}) on ${when}. Read the archived posting and company research if they exist (documents/applications/, company_research/) and my profile. Give me: 1) what they are likely to look for and how I match, 2) 6 likely questions with a short answer angle using my real projects, 3) 4 good questions to ask them, 4) what to review tonight. Keep it tight.`,
   promptFollow:(co,ro)=>`Draft a short follow-up email, in the language of that process, for my application to ${co} (${ro}). Check the tracker notes for who I spoke with and when. Give a subject line and the body, nothing else.`,
   rel:(ms)=>relFmt(ms,"in %s","%s ago")},
@@ -93,7 +93,7 @@ Dame: nota 0-100, veredicto, 3 puntos fuertes, los huecos y si debería aplicar.
   f_open:"Abiertas",f_interview:"Entrevistas",f_stale:"Sin noticias 30+ días",f_all:"Todas",quiet:"Días sin noticias",nextCol:"Próximo",quietDays:n=>`${n} d sin noticias`,todoStale:n=>`${n} candidaturas sin noticias desde hace 30+ días`,todoStaleSub:"Márcalas como sin respuesta o manda un seguimiento",
   prepInterview:"Preparar con Claude",draftFollow:"Redactar seguimiento",markNoResp:"Marcar sin respuesta",bulkNoResp:n=>`Marcar las ${n} como sin respuesta`,bulkYes:"Sí, marcarlas",freeLeft:m=>m?`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`:"—",
   clickToAdd:"Pulsa para añadir una cita",
-  hints:["<b>1</b>–<b>8</b> vistas","<b>9</b> chat","<b>/</b> buscar","<b>n</b> nueva cita","<b>Esc</b> cerrar"],
+  hints:["<b>1</b>–<b>8</b> vistas","<b>9</b> chat","<b>Ctrl K</b> buscar todo","<b>/</b> buscar candidaturas","<b>n</b> nueva cita","<b>Esc</b> cerrar"],
   promptPrep:(t,co,ro,when)=>`Prepárame para "${t}" (${co}, ${ro}) el ${when}. Lee la oferta archivada y la investigación de la empresa si existen (documents/applications/, company_research/) y mi perfil. Dame: 1) qué van a buscar y cómo encajo, 2) 6 preguntas probables con un enfoque de respuesta usando mis proyectos reales, 3) 4 buenas preguntas para hacerles, 4) qué repasar esta noche. Breve.`,
   promptFollow:(co,ro)=>`Redacta un correo de seguimiento corto, en el idioma de ese proceso, para mi candidatura a ${co} (${ro}). Mira en las notas del registro con quién hablé y cuándo. Dame asunto y cuerpo, nada más.`,
   rel:(ms)=>relFmt(ms,"en %s","hace %s")}

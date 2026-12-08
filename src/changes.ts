@@ -4,6 +4,19 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.21.0", es: [
+    "Prepara cada entrevista: en Preparación, o con el botón de la cita, Claude investiga la empresa, cómo suelen ser sus entrevistas y quién te entrevista, y te hace una ficha con lo que pueden preguntarte, cómo responder, los términos de tu CV que conviene saber explicar, qué preguntar tú y una lista para el día. El CV, la carta y la oferta que enviaste están a un clic.",
+    "Al lado de la ficha tienes un chat privado con Claude para estudiar: te explica un concepto paso a paso con un ejemplo, te dice cómo contarlo en la entrevista y te hace una pregunta para comprobar que lo has entendido. Puedes pedirle que te haga de entrevistador y guardar un concepto en tus temas de estudio.",
+    "Seguimientos de una vez: en Candidaturas, «Seguimientos» junta las que llevan tiempo sin noticias y Claude escribe un correo corto y concreto para cada una, en el idioma de cada proceso. Los revisas y los dejas en tus borradores; Radar nunca envía nada.",
+    "Busca cualquier cosa con Ctrl+K (⌘K en Mac): candidaturas, citas, correos, chats de LinkedIn, notas, ofertas y preparaciones, sin importar tildes ni mayúsculas. También sirve para ir a una vista o crear una cita.",
+    "Si empiezas desde cero, Candidaturas y Estadísticas te explican para qué sirven y por dónde empezar.",
+  ], en: [
+    "Prepare each interview: in Practice, or from the event's button, Claude researches the company, how its interviews usually go and who interviews you, and writes a sheet with what they may ask, how to answer, the terms on your CV you should be able to explain, what to ask them and a checklist for the day. The CV, letter and posting you sent are one click away.",
+    "Next to the sheet there is a private chat with Claude to study: it explains a concept step by step with an example, tells you how to say it in the interview and asks you one question to check you got it. You can ask it to play the interviewer and save a concept to your study topics.",
+    "Follow-ups in one go: in Applications, \"Follow-ups\" gathers the ones that have been quiet for a while and Claude writes a short, specific email for each, in the language of each process. You check them and leave them in your drafts; Radar never sends anything.",
+    "Find anything with Ctrl+K (⌘K on a Mac): applications, events, emails, LinkedIn chats, notes, postings and preparations, whatever the accents or capitals. It also takes you to a view or creates an event.",
+    "If you start from scratch, Applications and Insights tell you what they are for and where to start.",
+  ] },
   { version: "1.20.1", es: [
     "Después de actualizar, el chat de Claude empieza una conversación nueva con lo que sabe hacer la nueva versión, sin perder lo que estabais hablando. Antes seguía con lo de la versión anterior y decía que no podía hacer borradores.",
     "El icono de Radar en la barra de tareas se ve nítido: los tamaños pequeños se dibujan pixel a pixel.",

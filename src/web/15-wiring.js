@@ -22,7 +22,7 @@ $("#cal-add").onclick=()=>openEventForm({});
 $("#f-run").onclick=runFinder; $("#f-copy").onclick=()=>copyText(state.finder?.text||"",$("#f-text")); $("#f-avail").onclick=openAvailEditor;
 $("#q").addEventListener("input",e=>{state.q=e.target.value;renderBoard();});
 $("#sort").addEventListener("change",e=>{state.sort=e.target.value;renderBoard();});
-$("#new-app").onclick=openNewApp; $("#ml-check").onclick=startMail; $("#ml-boxes").onclick=openMailboxes; $("#ml-q").addEventListener("input",e=>{ ml.q=e.target.value; ml.max=30; renderMail(); });
+$("#new-app").onclick=openNewApp; $("#fu-btn").onclick=()=>{ fu.pick=null; openFollowUps(); }; $("#ml-check").onclick=startMail; $("#ml-boxes").onclick=openMailboxes; $("#ml-q").addEventListener("input",e=>{ ml.q=e.target.value; ml.max=30; renderMail(); });
 $("#mode-board").onclick=()=>{ state.appsMode="board"; lsSet("radar.appsmode","board"); renderBoard(); };
 $("#mode-table").onclick=()=>{ state.appsMode="table"; lsSet("radar.appsmode","table"); renderBoard(); };
 $("#notify").onclick=openAlerts; $("#ver").onclick=async()=>{ if(state.app?.update?.state==="ready"&&state.app.restarts) return restartRadar(); toast(L2("Buscando una versión nueva…","Looking for a new version…")); try{ await api("/api/update",posts({})); await load(); toast(updateLine().textContent); }catch(e){ toast(e.message); } };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addNotices, chatApp, checkExport, isLinkedinMessage, linkedinNotice, parseMessagesCsv, type Chat } from "./chats";
-import { parseCsv } from "./server";
+import { parseCsv } from "./store";
 
 // Made-up people: the shape is the one of LinkedIn's real "just messaged you" email.
 const BODY = `You have 1 new message
