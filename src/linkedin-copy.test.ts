@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mergeMsgs, parseCopy } from "./linkedin-copy";
 
 const NOW = new Date(2026, 11, 8, 11, 0); // Tuesday 8 Dec 2026
-const local = (s: string | undefined) => s ? new Date(s).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const p2 = (n: number) => String(n).padStart(2, "0"), local = (s: string | undefined) => { if (!s) return ""; const d = new Date(s); return `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[d.getDay()]} ${d.getDate()} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getMonth()]}, ${p2(d.getHours())}:${p2(d.getMinutes())}`; }; // the same on every system
 const LUCIA = `
 Lucía Ferrer
 (Lu)
