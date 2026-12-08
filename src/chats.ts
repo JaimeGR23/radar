@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { redact } from "./redact.js";
 import { type Msg, mergeMsgs, parseCopy } from "./linkedin-copy";
-import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, readJson, readTracker, rowKeys, writeJson } from "./server";
+import { DATA_DIR, HttpError, aboutMe, askObject, claudeReady, inLang, parseCsv, readEvents, readJson, readTracker, rowKeys, writeJson } from "./server";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person
 export type Chat = {
@@ -14,6 +14,7 @@ export type Chat = {
   text?: string; pastedAt?: string; say?: string; done?: boolean; export?: ExportMsg[]; check?: "same" | "more" | null;
   msgs?: Msg[]; // what was pasted, message by message (text: what was pasted that is not a LinkedIn chat)
   state?: ChatState; draft?: string; // draft: an answer Claude proposes when it is the person's turn
+  talk?: { ask: string; note: string }[]; // what the person told Claude about the draft, and what Claude said
 };
 /** new: they wrote and nothing is pasted yet; reply: the person's turn; waiting: the other's turn; closed: nothing left to do (done). */
 export type ChatState = "new" | "reply" | "waiting" | "closed";
@@ -68,7 +69,7 @@ export function addNotices(chats: Chat[], notices: Notice[], appOf: (n: Notice) 
     const c = out.find(x => x.id === n.id);
     if (!c) { out.push({ ...n, first: n.at, count: 1, appKey: appOf(n), done: false, state: "new" }); continue; }
     if (n.at <= c.at) continue; // already counted
-    Object.assign(c, { at: n.at, count: c.count + 1, done: false, state: "new", draft: undefined, name: n.name || c.name, headline: n.headline || c.headline, profile: n.profile || c.profile, appKey: c.appKey ?? appOf(n) });
+    Object.assign(c, { at: n.at, count: c.count + 1, done: false, state: "new", draft: undefined, talk: undefined, name: n.name || c.name, headline: n.headline || c.headline, profile: n.profile || c.profile, appKey: c.appKey ?? appOf(n) });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -129,7 +130,7 @@ const find = (d: Doc, id: unknown) => { const c = d.chats.find(x => x.id === Str
 export function markChat(b: any) {
   const d = doc(), c = find(d, b.id), keys = new Set(apps().map(r => r.key));
   const st: ChatState | undefined = STATES.includes(b.state) ? b.state : typeof b.done === "boolean" ? (b.done ? "closed" : turn(c)) : undefined;
-  if (st) { c.state = st; c.done = st === "closed"; if (st !== "reply") c.draft = undefined; }
+  if (st) { c.state = st; c.done = st === "closed"; if (st !== "reply") { c.draft = undefined; c.talk = undefined; } }
   if (b.appKey === null || typeof b.appKey === "string" && keys.has(b.appKey)) c.appKey = b.appKey;
   keep(d); return c;
 }
@@ -142,11 +143,18 @@ export async function pasteChat(b: any): Promise<Chat> {
     if (got) c.msgs = mergeMsgs(c.msgs ?? [], got); else c.text = [c.text, redact(raw).slice(0, 20000)].filter(Boolean).join("\n\n").slice(-20000);
     c.pastedAt = new Date().toISOString();
   }
-  c.state = turn(c); c.done = false; c.draft = undefined; c.check = recheck(c);
+  c.state = turn(c); c.done = false; c.draft = undefined; c.talk = undefined; c.check = recheck(c);
   keep(d); return claudeReady() && (c.msgs?.length || c.text) ? think({ id: c.id, slots: b.slots }) : c;
 }
 /** Claude reads the conversation: what it is about, whose turn it is, the application, and an answer when it is the person's turn. */
+/** What the person has in the coming weeks, so that Claude can say why a time is not offered. */
+function upcoming(now = Date.now()) {
+  return readEvents().filter(e => e.status !== "cancelled" && e.start && Date.parse(e.start) > now - 864e5 && Date.parse(e.start) < now + 28 * 864e5)
+    .sort((a, b) => String(a.start).localeCompare(String(b.start))).slice(0, 30).map(e => `- ${e.start}${e.end ? " to " + e.end : ""}: ${e.title ?? e.kind ?? "event"}`).join("\n");
+}
+/** b.ask: what the person tells Claude about the draft ("not this Wednesday"); b.draft: the draft as they left it. */
 export async function think(b: any): Promise<Chat> {
+  const ask = String(b.ask ?? "").trim().slice(0, 1000), edited = String(b.draft ?? "").trim().slice(0, 3000);
   let d = doc(), c = find(d, b.id); const rows = apps().slice(-150), row = rows.find(r => r.key === c.appKey);
   const talk = c.msgs?.length ? c.msgs.map(m => `--- ${m.me ? "The person" : c.name}${m.at ? ", " + m.at : m.time ? ", " + m.time : ""}\n${m.text}`).join("\n\n") : c.text ?? "";
   try {
@@ -156,15 +164,21 @@ export async function think(b: any): Promise<Chat> {
       '"state": "reply" if the other person waits for an answer from the person; "waiting" if the person wrote last or the other one has to act; "closed" if nothing is left to do (sales pitch, spam, a no, a finished talk).',
       '"app": the number of the application it is about, or -1 if none clearly fits: never guess between two jobs at the same company.',
       '"draft": only when state is "reply": the answer you would send in their place, in the language and tone of the conversation, short like a chat message, signed with nothing. Times for a call or interview: only from the free times listed, a few concrete options, in the other person\'s time zone when you can tell it (say which). Never promise pay, dates or anything only the person can decide: leave it open politely. Empty otherwise.',
+      `"note": whenever there is a draft, never empty: what you say to the person about it, in ${inLang("Spanish", "English")}, 1 to 3 short plain sentences, as "you": which times you offered, the ones you left out and why (an interview or event already in their calendar, outside their availability), what you changed when they asked for a change (or why you could not do exactly that), and anything to check before sending. No praise, no repeating the message.`,
+      ...(ask ? ["The person asks you to change the draft. Do what they ask and keep the rest of the current draft. What they say about their days and times is true over the free times listed. The state stays \"reply\"."] : []),
     ].join("\n"),
       [`# The person\n${aboutMe()}`, `# Applications\n${rows.map((r, i) => `${i}. ${r.company} | ${r.role} | ${r.status} | ${r.date}`).join("\n") || "(none)"}`, row ? `# This application\n${row.company} | ${row.role} | ${row.status}` : "",
         `# Free times for a call (the only ones that may be offered)\n${String(b.slots ?? "").slice(0, 4000) || "(unknown: ask them for times instead)"}`,
-        `# The conversation with ${c.name}${c.headline ? ` (${c.headline})` : ""}, oldest first\n${talk}`].filter(Boolean).join("\n\n"), [],
-      { type: "object", properties: { say: { type: "string" }, state: { type: "string", enum: ["reply", "waiting", "closed"] }, app: { type: "integer" }, draft: { type: "string" } }, required: ["say", "state", "app", "draft"], additionalProperties: false }, true);
+        (u => u ? `# Already in their calendar\n${u}` : "")(upcoming()),
+        `# The conversation with ${c.name}${c.headline ? ` (${c.headline})` : ""}, oldest first\n${talk}`,
+        ask ? [`# The current draft\n${edited || c.draft || ""}`, `# What was said about it before\n${(c.talk ?? []).slice(-6).map(t => `${t.ask ? `The person: ${t.ask}\n` : ""}You: ${t.note}`).join("\n") || "(nothing)"}`, `# What the person asks now\n${ask}`].join("\n\n") : ""].filter(Boolean).join("\n\n"), [],
+      { type: "object", properties: { say: { type: "string" }, state: { type: "string", enum: ["reply", "waiting", "closed"] }, app: { type: "integer" }, draft: { type: "string" }, note: { type: "string" } }, required: ["say", "state", "app", "draft", "note"], additionalProperties: false }, true);
     d = doc(); c = find(d, b.id);
     c.say = String(a.say ?? "").slice(0, 240) || undefined; if (!c.appKey && rows[a.app]) c.appKey = rows[a.app].key;
-    if (STATES.includes(a.state)) { c.state = a.state; c.done = a.state === "closed"; }
-    c.draft = c.state === "reply" ? redact(String(a.draft ?? "").trim()).slice(0, 3000) || undefined : undefined; keep(d);
+    if (ask) { c.state = "reply"; c.done = false; } else if (STATES.includes(a.state)) { c.state = a.state; c.done = a.state === "closed"; }
+    c.draft = c.state === "reply" ? redact(String(a.draft ?? "").trim()).slice(0, 3000) || (ask ? edited || c.draft : undefined) : undefined;
+    const note = redact(String(a.note ?? "").trim()).slice(0, 800);
+    c.talk = c.draft ? [...(ask ? c.talk ?? [] : []), { ask: redact(ask), note }].filter(t => t.ask || t.note).slice(-20) : undefined; keep(d);
   } catch (e: any) { console.error("LinkedIn chat:", e?.message); }
   return c;
 }
@@ -198,6 +212,7 @@ export function cleanChat(x: any): Chat | null {
     check: x.check === "same" || x.check === "more" ? x.check : null,
     ...(Array.isArray(x.msgs) ? { msgs: x.msgs.slice(-300).map((m: any) => ({ from: str(m?.from, 120), me: !!m?.me, text: redact(str(m?.text, 5000)), ...(m?.at ? { at: iso(m.at) } : m?.time ? { time: str(m.time, 20) } : {}) })) } : {}),
     ...(STATES.includes(x.state) ? { state: x.state } : {}), ...(x.draft ? { draft: redact(str(x.draft, 3000)) } : {}),
+    ...(Array.isArray(x.talk) ? { talk: x.talk.slice(-20).map((t: any) => ({ ask: redact(str(t?.ask, 1000)), note: redact(str(t?.note, 800)) })) } : {}),
   };
 }
 export function discardChat(b: any) { const d = doc(); find(d, b.id); keep({ ...d, chats: withoutChat(d.chats, String(b.id)) }); }

@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.17.0", es: [
+    "Respuestas de LinkedIn: habla con Claude sobre la respuesta que te propone («este miércoles no puedo», «más corto») y la reescribe.",
+    "Claude te explica cada propuesta: qué horas ofrece y cuáles deja fuera, por ejemplo porque ya tienes una entrevista.",
+  ], en: [
+    "LinkedIn answers: talk to Claude about the answer it suggests (\"not this Wednesday\", \"shorter\") and it rewrites it.",
+    "Claude explains each answer: which times it offers and which it leaves out, for example because you already have an interview.",
+  ] },
   { version: "1.16.0", es: [
     "Chats de LinkedIn: selecciona los mensajes en LinkedIn, cópialos y pégalos. Radar se queda solo con los mensajes y los enseña como un chat, también en la ficha de la candidatura.",
     "Cada chat dice a quién le toca: «Te toca responder», «Esperando a…» o «Cerrada». Lo pendiente ya no se esconde.",
