@@ -4,6 +4,11 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.20.1", es: [
+    "Después de actualizar, el chat de Claude empieza una conversación nueva con lo que sabe hacer la nueva versión, sin perder lo que estabais hablando. Antes seguía con lo de la versión anterior y decía que no podía hacer borradores.",
+  ], en: [
+    "After an update, the Claude chat starts a new conversation with what the new version can do, keeping what you were talking about. Before, it kept the old version's abilities and said it could not make drafts.",
+  ] },
   { version: "1.20.0", es: [
     "El chat de Claude hace más cosas por ti: pídele un correo (un seguimiento, una respuesta) y te lo deja en los borradores de tu correo, dentro de la conversación con la empresa; tú lo revisas y lo envías.",
     "También cambia tus horarios si se lo dices: días libres y vacaciones, franjas de cada día y reuniones fijas. Y revisa el correo cuando le preguntas por novedades.",

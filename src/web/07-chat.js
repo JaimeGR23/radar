@@ -1,5 +1,5 @@
 /* ---------------- chat (Claude Code via the local server) ---------------- */
-const chat={mode:lsGet("radar.chatmode","chat"),turns:lsGet("radar.chat",[]),sessionId:lsGet("radar.session",null),busy:false,ctl:null,live:null,proposals:lsGet("radar.proposals",{})};
+const chat={mode:lsGet("radar.chatmode","chat"),turns:lsGet("radar.chat",[]),sessionId:lsGet("radar.session",null),sessionVer:lsGet("radar.sessionVer",null),busy:false,ctl:null,live:null,proposals:lsGet("radar.proposals",{})};
 function chatSummary(){
   // Only what the chat needs to answer well; anything else it can Read from the repo.
   const apps=[...state.apps.values()].sort((x,y)=>String(y.date||"").localeCompare(String(x.date||"")));
@@ -145,8 +145,10 @@ async function applyAction(a){
   }
   toast("?"); return false;
 }
+function withEarlier(text){ const said=chat.turns.filter(t=>t.role==="user"||t.role==="assistant").slice(-8).map(t=>`${t.role==="user"?"User":"You"}: ${String(t.content||"").replace(/```radar-action[\s\S]*?```/g,"").trim().slice(0,1500)}`);
+  return said.length?`Earlier in this conversation, before Radar was updated (for context only: what you said then about what you cannot do may be out of date, today's instructions apply):\n${said.join("\n\n")}\n\nNow the user says:\n${text}`:text; }
 function saveChat(){ const n=chat.turns.length-60; if(n>0&&!chat.busy){ chat.turns=chat.turns.slice(n); chat.proposals=Object.fromEntries(Object.entries(chat.proposals).map(([k,v])=>{ const [t,a]=k.split("."); return [`${t-n}.${a}`,v]; }).filter(([k])=>!k.startsWith("-"))); }
-  lsSet("radar.chat",chat.turns.slice(-60)); lsSet("radar.session",chat.sessionId); lsSet("radar.proposals",chat.proposals); lsSet("radar.chatmode",chat.mode); }
+  lsSet("radar.chat",chat.turns.slice(-60)); lsSet("radar.session",chat.sessionId); lsSet("radar.sessionVer",chat.sessionId?chat.sessionVer||state.app?.version||null:null); lsSet("radar.proposals",chat.proposals); lsSet("radar.chatmode",chat.mode); }
 /** Run one of the repo's workflows (/apply, /fill-form...) right here: a fresh Claude Code session in work mode. */
 function workTask(command,label,opts){
   if(chat.busy){ toast(T("workBusy")); return; }
@@ -190,13 +192,15 @@ function renderChat(){
 async function askClaude(text){
   text=String(text||"").trim(); if(!text) return; if(chat.busy) return toast(L2("Claude está respondiendo, espera un momento","Claude is answering, one moment"));
   if(innerWidth<=1100&&state.view!=="chat") setView("chat");
+  // Claude Code keeps the first message's instructions for a whole conversation: after an update, a new one, told what was said
+  let send=text; if(chat.mode==="chat"&&chat.sessionId&&chat.sessionVer!==(state.app?.version||null)){ chat.sessionId=null; send=withEarlier(text); }
   chat.turns.push({role:"user",content:text}); saveChat();
   chat.busy=true; chat.ctl=new AbortController(); setMood("think");
   const live=h("div",{style:"display:flex;flex-direction:column;gap:6px;align-self:stretch"}),bubble=h("div",{class:"msg bot"},h("span",{class:"thinking"},h("i"),h("i"),h("i"))); live.append(bubble); chat.live=live;
   $("#ch-send").hidden=true; $("#ch-stop").hidden=false; renderChat();
   let acc="",final=null,cost=null,err=null;
   try{
-    const r=await fetch("/api/chat",{method:"POST",signal:chat.ctl.signal,headers:{"content-type":"application/json","x-radar":"1"},body:JSON.stringify({message:text,sessionId:chat.sessionId,mode:chat.mode,context:{lang:LANG,tz:TZ,now:`${ymd(new Date())} ${hm(new Date())}`,autoProceed:chat.mode==="work"&&!!chat.autoProceed&&!chat.sessionId,redo:chat.mode==="work"&&!!chat.redo&&!chat.sessionId,summary:chat.mode==="work"?"":chatSummary()}})});
+    const r=await fetch("/api/chat",{method:"POST",signal:chat.ctl.signal,headers:{"content-type":"application/json","x-radar":"1"},body:JSON.stringify({message:send,sessionId:chat.sessionId,mode:chat.mode,context:{lang:LANG,tz:TZ,now:`${ymd(new Date())} ${hm(new Date())}`,autoProceed:chat.mode==="work"&&!!chat.autoProceed&&!chat.sessionId,redo:chat.mode==="work"&&!!chat.redo&&!chat.sessionId,summary:chat.mode==="work"?"":chatSummary()}})});
     if(!r.ok||!r.body) throw new Error((await r.json().catch(()=>({}))).error||r.statusText);
     const reader=r.body.getReader(),dec=new TextDecoder(); let buf="";
     for(;;){
@@ -206,7 +210,7 @@ async function askClaude(text){
         if(ev.type==="TEXT_MESSAGE_START"){ if(acc&&!acc.endsWith("\n")) acc+="\n\n"; }
         else if(ev.type==="TEXT_MESSAGE_CONTENT"){ if(mascotMood!=="talk") setMood("talk"); acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
         else if(ev.type==="TOOL_CALL_START"){ setMood("think"); const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
-        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; claudeUse(); if(ev.threadId) chat.sessionId=ev.threadId; }
+        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; claudeUse(); if(ev.threadId){ if(chat.sessionId!==ev.threadId) chat.sessionVer=state.app?.version||null; chat.sessionId=ev.threadId; } }
         else if(ev.type==="RUN_ERROR") err=ev.message; }
     }
   }catch(e){ err=e.name==="AbortError"?"stopped":e.message; }
