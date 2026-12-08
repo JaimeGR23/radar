@@ -30,6 +30,7 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 | **Reads the answers** | Connect your mailbox if you want. Interviews, rejections and confirmations update your applications on their own, and only what needs you stands out. |
 | **Keeps your data out of sight** | ID, bank and card numbers, passwords and codes are hidden before anything is kept, shown or read by Claude. An optional encrypted copy of your job emails lets you search inside them, and what belongs to a rejected application is deleted a week later. |
 | **Helps you reply** | Claude asks you what only you can decide, writes the email and leaves it in your drafts. You send it. |
+| **Does it when you ask** | Tell the Claude chat what you need in your own words: it writes a follow-up and leaves it in your mail drafts, inside the conversation with the company; changes your hours, days off and fixed meetings; moves an application, adds a date or a note; checks your email. It shows each change first and does it when you press Apply. It never sends anything. |
 | **Gets you ready** | Practise the interview with Claude, which corrects every answer, and keep a study list. |
 | **Reminds you** | The day before and an hour before each interview, even when Radar is closed. |
 

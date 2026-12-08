@@ -58,7 +58,13 @@ function splitActions(text){
   const actions=[]; const clean=String(text).replace(/```radar-action\s*\n([\s\S]*?)```/g,(_,body)=>{ try{ const a=JSON.parse(body.trim()); if(a&&typeof a==="object") actions.push(a); }catch{} return ""; });
   return {clean:clean.replace(/\n{3,}/g,"\n\n").trim(),actions};
 }
+/** Claude sometimes writes a key of its own ("acme_graphics_developer"): the application it means, by company and then role. */
+function appKeyOf(k){ if(!k||state.apps.has(k)) return k; const flat=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim(), t=" "+flat(k)+" ";
+  const hits=[...state.apps.values()].filter(a=>flat(a.company)&&t.includes(" "+flat(a.company)+" ")); if(!hits.length) return k;
+  const words=a=>flat(a.role).split(" ").filter(w=>w.length>2), score=a=>words(a).filter(w=>t.includes(" "+w+" ")).length/(words(a).length||1);
+  return hits.sort((x,y)=>score(y)-score(x)||OPEN_ST.includes(y.status)-OPEN_ST.includes(x.status)||String(y.date).localeCompare(String(x.date)))[0].key; }
 function describeAction(a){
+  for(const k of ["key","appKey"]) if(a[k]) a[k]=appKeyOf(a[k]);
   const app=state.apps.get(a.key||a.appKey); const who=app?app.company:(a.key||a.appKey||"");
   if(a.type==="set_status") return `${who}: ${T("status").toLowerCase()} → ${stLabel(a.status)}${a.reason?` (${a.reason})`:""}`;
   if(a.type==="add_note") return `${who}: ${T("notes").toLowerCase()} · ${String(a.text||"").slice(0,140)}`;
@@ -74,13 +80,37 @@ function describeAction(a){
   if(a.type==="add_journal") return `${T("tabNotes")}: ${String(a.text||"").slice(0,160)}`;
   if(a.type==="set_job"){ const j=state.jobs.find(x=>x.key===a.key); return `${j?`${j.title} · ${j.company}`:a.key} → ${[a.fit?T("fitL")[a.fit]:null,a.status?T("stJob")[a.status]:null].filter(Boolean).join(", ")}`; }
   if(a.type==="update_event"){ const e=state.events.get(a.id); return `${e?evLabel(e):a.id} → ${[a.date,a.time,a.durationMin?a.durationMin+" min":null,a.status?T("e_"+a.status):null].filter(Boolean).join(" ")}`; }
+  if(a.type==="draft_email") return L2("Dejar en tus borradores","Put in your drafts")+(a.to?` (${a.to})`:who?` · ${who}`:"")+": "+String(a.subject||String(a.body||"").split("\n")[0]).slice(0,120);
+  if(a.type==="set_availability") return L2("Cambiar tus horarios","Change your hours")+": "+availChanges(a).join("; ");
+  if(a.type==="check_mail") return L2("Revisar el correo","Check email");
   return JSON.stringify(a).slice(0,160);
 }
-const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents"]; // the user just asked for these in the chat
+/** What a set_availability action changes, in words; and the availability after it. */
+const ranges=v=>(Array.isArray(v)?v:String(v??"").split(",")).map(x=>String(x).trim()).filter(Boolean);
+function availChanges(a){ const out=[];
+  for(const [d,v] of Object.entries(a.windows||{})) if(DAYS.includes(d)) out.push(`${dayName(d)} ${ranges(v).join(", ")||L2("sin huecos","no time")}`);
+  for(const [d,v] of Object.entries(a.fixed||{})) if(DAYS.includes(d)) out.push(`${L2("reuniones fijas","fixed meetings")} ${dayName(d)}: ${ranges(v).join(", ")||L2("ninguna","none")}`);
+  if(a.daysOffAdd?.length) out.push(L2("días libres: ","days off: ")+a.daysOffAdd.map(x=>fmtYmd(x,{day:"numeric",month:"short"})).join(", "));
+  if(a.daysOffRemove?.length) out.push(L2("ya no libres: ","no longer off: ")+a.daysOffRemove.map(x=>fmtYmd(x,{day:"numeric",month:"short"})).join(", "));
+  if(Array.isArray(a.offWeek)) out.push(L2("en semanas con día libre, horario normal: ","in weeks with a day off, normal hours: ")+(a.offWeek.map(dayName).join(", ")||L2("ninguno","none")));
+  if(a.bufferMin!=null) out.push(L2(`margen ${a.bufferMin} min`,`buffer ${a.bufferMin} min`));
+  if(a.minNoticeHours!=null) out.push(L2(`antelación ${a.minNoticeHours} h`,`notice ${a.minNoticeHours} h`));
+  return out; }
+function nextAvail(a){ const A=JSON.parse(JSON.stringify(state.avail||{})), ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(d);
+  A.windows={...(A.windows||{})}; A.fixed={...(A.fixed||{})};
+  for(const [d,v] of Object.entries(a.windows||{})) if(DAYS.includes(d)) A.windows[d]=ranges(v).filter(r=>parseRange(r));
+  for(const [d,v] of Object.entries(a.fixed||{})) if(DAYS.includes(d)) A.fixed[d]=ranges(v).filter(r=>parseRange(r));
+  const off=new Set(A.daysOff||[]); for(const d of a.daysOffAdd||[]) if(ok(d)) off.add(d); for(const d of a.daysOffRemove||[]) off.delete(d); A.daysOff=[...off].sort();
+  if(Array.isArray(a.offWeek)) A.offWeek=a.offWeek.filter(d=>WORKDAYS.includes(d));
+  for(const k of ["bufferMin","minNoticeHours"]) if(a[k]!=null&&Number.isFinite(Number(a[k]))) A[k]=Math.max(0,Math.min(k==="bufferMin"?240:168,Number(a[k])));
+  return A; }
+const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents","check_mail"]; // the user just asked for these in the chat
 async function sortJobs2(){ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"all"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }
 async function applyAction(a){
+  for(const k of ["key","appKey"]) if(a[k]) a[k]=appKeyOf(a[k]);
   if(AUTO.includes(a.type)){ try{
     if(a.type==="find_old_data"){ openImport(); return true; }
+    if(a.type==="check_mail"){ setView("mail"); startMail(); return true; }
     if(a.type==="open_profile"){ setView("profile"); return true; }
     if(a.type==="open_documents"){ const j=state.jobs.find(x=>x.key===a.key), p=state.apps.get(a.key); if(!j&&!p) throw new Error(String(a.key)); openDocs(j||{...p,title:p.role,url:p.source},p); return true; }
     if(a.type==="set_profile"){ await api("/api/profile",{method:"POST",body:JSON.stringify({facts:a.facts||{},...(a.name?{name:a.name}:{})})}); await load(); return true; }
@@ -90,6 +120,8 @@ async function applyAction(a){
     else if(a.type==="set_search"&&["jobs","places","remote","tech","portals"].some(k=>a[k]!==undefined)) await startScrape(true);
     else await sortJobs2();
     return true; }catch(e){ toast(T("saveFail")+": "+e.message); return false; } }
+  if(a.type==="set_availability"){ const ok=await write(()=>api("/api/settings",{method:"POST",body:JSON.stringify({availability:nextAvail(a)})}),L2("Horarios cambiados","Hours changed")); if(ok) state.finder=null; return ok; }
+  if(a.type==="draft_email"){ try{ const r=await api("/api/mail/compose",{method:"POST",body:JSON.stringify({appKey:a.appKey||a.key||null,to:a.to||"",subject:a.subject||"",text:a.body||a.text||""})}); toast(r.inThread?L2("Borrador guardado en tu correo, dentro de la conversación con la empresa. Revísalo y envíalo tú.","Draft saved in your mail, inside the conversation with the company. Check it and send it yourself."):L2("Borrador guardado en tu correo. Revísalo y envíalo tú.","Draft saved in your mail. Check it and send it yourself.")); return true; }catch(e){ toast(e.message); return false; } }
   if(a.type==="set_status"&&STATUSES.includes(a.status)) return updateApp(a.key,{status:a.status,reason:a.reason||""});
   if(a.type==="add_note"&&a.text) return updateApp(a.key,{addNote:String(a.text)});
   if(a.type==="set_follow_up"&&/^\d{4}-\d{2}-\d{2}$/.test(a.date)) return updateApp(a.key,{followUp:a.date});

@@ -480,3 +480,21 @@ export async function saveDraft(b: any): Promise<{ url: string | null }> {
   talks.clear(); 
   return { url: webMail(m.box, m.thread, m.gm) };
 }
+
+/** A draft the person asked for in the chat: an answer inside the newest conversation of that application, or a new email when there is
+ *  none (or an address is given). It stays in their drafts: Radar never sends anything. */
+export async function composeDraft(b: any): Promise<{ url: string | null; inThread: boolean }> {
+  const body = text(b.text, 20000); if (!body) throw new HttpError(400, inLang("No hay texto.", "There is no text."));
+  const to = address(String(b.to ?? "")), key = typeof b.appKey === "string" ? b.appKey : "";
+  const last = key && !to ? items().filter(x => x.appKey === key).sort((a, c) => c.at.localeCompare(a.at))[0] : null;
+  if (last) try { return { ...(await saveDraft({ id: last.id, text: body })), inThread: true }; } catch (e) { if (!(e instanceof HttpError) || e.status !== 404) throw e; }
+  if (!to) throw new HttpError(400, inLang("No tengo correos de esa candidatura: dime a qué dirección mandarlo.", "There are no emails for that application: tell me which address to send it to."));
+  const box = boxes()[0]?.email; if (!box) throw new HttpError(400, inLang("Conecta tu correo en Correo para dejar borradores.", "Connect your mailbox in Email to leave drafts."));
+  const c = await enter(box);
+  try {
+    if (!c.drafts) throw new HttpError(502, inLang("No encuentro la carpeta de borradores. Usa Copiar.", "The drafts folder could not be found. Use Copy."));
+    const msg = draftText({ name: currentProfile().name || profileName(), from: box, to, subject: text(b.subject, 300) || inLang("Seguimiento", "Follow-up"), id: "", refs: "", text: body });
+    await c.run(`APPEND ${c.drafts} (\\Draft \\Seen) {${Buffer.byteLength(msg)}}`, msg);
+  } finally { c.close(); }
+  return { url: webMail(box, ""), inThread: false };
+}
