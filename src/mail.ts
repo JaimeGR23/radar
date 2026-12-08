@@ -5,7 +5,7 @@ import { connect } from "node:tls";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { chatNotices, chatsStarted, chatsState, dropChats, isLinkedinMessage, relinkChats, storeChats } from "./chats";
-import { copyFile, copyOpen, dropCopy, expiredApp, expiredThreads, openCopy, saveCopy, searchCopy } from "./mailcopy";
+import { copyFile, copyOpen, dropCopy, expiredApp, expiredThreads, linkThreads, openCopy, saveCopy, searchCopy } from "./mailcopy";
 import { redact } from "./redact.js";
 import { syncReminders } from "./reminders";
 import { DATA_DIR, HttpError, TRACKER, aboutMe, addApp, askObject, claudeReady, currentProfile, deleteEvent, docFile, inLang, markApplied, normStatus, profileName, readEvents, readJson, readTracker, rejectedSince, rowKeys, tidyDocuments, updateApp, upsertEvent, writeJson } from "./server";
@@ -138,7 +138,7 @@ export function sweepMail() {
   const { rows } = readTracker(), keys = rowKeys(rows), list = rows.map((r, i) => ({ key: keys[i], status: normStatus(r.status || "") })), since = rejectedSince();
   dropChats(k => expiredApp(k, list, since));
   const copy = copyOpen(); if (!copy) return;
-  const gone = expiredThreads(copy, list, since); for (const k of gone) delete copy.threads[k]; if (gone.length) saveCopy();
+  const linked = linkThreads(copy, items()), gone = expiredThreads(copy, list, since); for (const k of gone) delete copy.threads[k]; if (gone.length || linked) saveCopy();
 }
 function remember(msgs: Msg[]) {
   const copy = copyOpen(); if (!copy || !keeping()) return; const all = items(), now = new Date().toISOString();

@@ -32,3 +32,11 @@ describe("the email copy", () => {
     expect(searchCopy(copy, "REUNION")).toEqual(["x"]); expect(searchCopy(copy, "acme")).toEqual(["x", "y"]); expect(searchCopy(copy, "zz")).toEqual([]); expect(searchCopy(copy, " ")).toEqual([]);
   });
 });
+
+test("an email linked to an application later follows that application", () => {
+  const { linkThreads } = require("./mailcopy");
+  const copy = { threads: { "me@x.com t1": { appKey: null, savedAt: "", last: "", msgs: [] }, "me@x.com t2": { appKey: "c", savedAt: "", last: "", msgs: [] } } };
+  expect(linkThreads(copy, [{ box: "me@x.com", thread: "t1", appKey: "a" }, { box: "me@x.com", thread: "t2", appKey: "c" }])).toBe(true);
+  expect(copy.threads["me@x.com t1"].appKey).toBe("a");
+  expect(linkThreads(copy, [{ box: "me@x.com", thread: "t1", appKey: "a" }])).toBe(false);
+});

@@ -31,6 +31,12 @@ export function expiredApp(appKey: string | null, rows: { key: string; status: s
 export function expiredThreads(copy: Copy, rows: { key: string; status: string }[], since: Record<string, string>, now = Date.now()): string[] {
   return Object.entries(copy.threads).filter(([, t]) => t.appKey && rows.some(r => r.key === t.appKey) ? expiredApp(t.appKey, rows, since, now) : now - Date.parse(t.last || t.savedAt) > 60 * DAY).map(([k]) => k);
 }
+/** The application of each copied conversation, as the email list says now (an email can be linked to one later). */
+export function linkThreads(copy: Copy, items: { box: string; thread: string; appKey: string | null }[]): boolean {
+  let changed = false;
+  for (const x of items) { const t = copy.threads[`${x.box} ${x.thread}`]; if (t && x.appKey && t.appKey !== x.appKey) { t.appKey = x.appKey; changed = true; } }
+  return changed;
+}
 const fold = (s: string) => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export function searchCopy(copy: Copy, q: string): string[] {
   const w = fold(q).trim(); if (!w) return [];
