@@ -30,14 +30,17 @@ function topRow(g){ const i=g.wait||g.last;
 function renderMail(){
   const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
   $("#ml-boxes").textContent=L2("Correos conectados","Connected mailboxes"); $("#ml-boxes").hidden=!boxes.length; go.hidden=!boxes.length; go.disabled=!!P.running; go.textContent=P.running?L2("Revisando…","Checking…"):L2("Revisar correo","Check email");
-  $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P);
-  $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
+  $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P); renderKeep();
+  renderChats(); $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
   if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
   $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
     top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
   const F=[["all",L2("Todo","All"),()=>true],["interview",L2("Entrevistas","Interviews"),["interview","test","offer"]],["rejected",L2("Rechazos","Rejections"),["rejected"]],["received",L2("Confirmaciones","Confirmations"),["received"]]], pass=F.find(f=>f[0]===ml.f)[2], q=norm(ml.q);
   $("#ml-f").replaceChildren(...F.map(([k,t])=>h("button",{class:"chipf","aria-pressed":String(ml.f===k),onclick:()=>{ ml.f=k; ml.max=30; renderMail(); }},t)));
-  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)));
+  const K=state.mail?.keep; // with the copy, the search also looks inside the emails
+  if(K?.on&&q.trim().length>=3&&ml.hitsFor!==q){ clearTimeout(ml.st); ml.st=setTimeout(()=>api("/api/mail/search",posts({q:ml.q})).then(r=>{ ml.hits=new Set(r.ids); ml.hitsFor=q; renderMail(); }).catch(()=>{}),300); }
+  const inText=g=>!!K?.on&&ml.hitsFor===q&&g.items.some(i=>ml.hits?.has(i.id));
+  const rest=all.filter(g=>(q||!g.top)&&(pass===F[0][2]||g.items.some(i=>pass.includes(i.kind)))&&(!q||norm([g.name,g.role,...g.items.flatMap(i=>[i.from,i.subject,i.say])].join(" ")).includes(q)||inText(g)));
   $("#ml-items").replaceChildren(...(rest.length?rest.slice(0,ml.max).map(g=>h("button",{class:"ml-row",onclick:()=>openTalk(g.last.id)},kindTag(g.last.kind),h("b",{text:g.name}),h("span",{class:"ml-sub",text:g.last.say||g.last.subject||g.role}),h("time",{text:mailDate(g.last.at)}))):[h("div",{class:"empty",text:q?L2("Nada con esa búsqueda.","Nothing matches."):L2("Nada por aquí.","Nothing here.")})]),rest.length>ml.max?h("button",{class:"btn small",style:"margin-top:10px",onclick:()=>{ ml.max+=60; renderMail(); }},L2(`Ver más (${rest.length-ml.max})`,`Show more (${rest.length-ml.max})`)):"");
   if(!ml.asked&&boxes.length&&all.length&&!P.running){ ml.asked=true; api("/api/mail/load",posts({})).then(d=>{ state.mail=d; renderAll(); }).catch(e=>toast(e.message)); }
   if(P.running) followMail();
@@ -65,7 +68,7 @@ async function openTalk(id,answer){
   if(ml.sel!==id) return; renderTalk(); const last=$("#ml-read .tl li:last-child"); last?.scrollIntoView({block:"start"});
   if(answer&&ml.talk&&!ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
 }
-const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).map((x,i)=>i%2?h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x}):x);
+const withLinks=t=>t.split(/(https:\/\/[^\s<>()"]+)/).flatMap((x,i)=>i%2?[h("a",{href:x,target:"_blank",rel:"noopener noreferrer",text:x.length>60?x.slice(0,57)+"…":x})]:hidden(x));
 function renderTalk(){
   const g=talkGroup(), box=$("#ml-read"); if(!g||!box) return;
   const act=(fn,msg)=>async()=>{ if(await write(fn,msg)) renderTalk(); }, last=(ml.talk?.length||0)-1;
@@ -279,3 +282,72 @@ function renderNotes(){
   }
 }
 
+/* ---- LinkedIn messages: the email says who wrote; the person pastes the conversation ---- */
+const li={old:false,edit:new Set(),open:new Set(),busy:new Set()};
+const chatsWaiting=()=>(state.mail?.chats||[]).filter(c=>!c.done);
+const LI_WHY=()=>L2("LinkedIn no deja que ningún programa abra ni lea tus mensajes por ti: sus normas prohíben el acceso automático y podrían restringirte la cuenta. Por eso Radar solo usa el correo que LinkedIn te manda cuando alguien te escribe (quién es, cuándo y el enlace al chat). Tú abres el chat, copias la conversación y la pegas aquí. Una vez al mes puedes subir el export oficial de LinkedIn (messages.csv) para comprobar que no falta nada.",
+  "LinkedIn does not let any program open or read your messages for you: its rules forbid automated access and your account could be restricted. So Radar only uses the email LinkedIn sends when someone writes (who, when and the link to the chat). You open the chat, copy the conversation and paste it here. Once a month you can upload LinkedIn's official export (messages.csv) to check nothing is missing.");
+const LI_EXPORT=()=>L2("En LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Mensajes. Llega por correo un archivo con messages.csv dentro.","On LinkedIn: Settings › Data privacy › Get a copy of your data › Messages. A file with messages.csv inside arrives by email.");
+const markChat=(id,p)=>write(()=>api("/api/linkedin/mark",posts({id,...p})));
+async function pasteChat(c,text){ li.busy.add(c.id); renderChats();
+  try{ await api("/api/linkedin/paste",posts({id:c.id,text})); li.edit.delete(c.id); await load(); toast(text?L2("Conversación guardada","Conversation saved"):L2("Texto borrado","Text deleted")); }catch(e){ toast(e.message); }
+  li.busy.delete(c.id); renderAll(); }
+function importChats(){ const inp=h("input",{type:"file",accept:".csv,text/csv",style:"display:none"}); document.body.append(inp);
+  inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
+    try{ const r=await api("/api/linkedin/import",posts({csv:await f.text()})); await load(); toast(L2(`${r.conversations} conversaciones en el export; ${r.matched} de Radar comprobadas`,`${r.conversations} conversations in the export; ${r.matched} of Radar's checked`)); renderAll(); }catch(e){ toast(e.message); } });
+  inp.click(); }
+function chatAppPick(c){ const apps=[...state.apps.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return h("select",{class:"ml-li-app","aria-label":L2("Candidatura","Application"),onchange:e=>markChat(c.id,{appKey:e.target.value||null})},
+    h("option",{value:"",text:L2("Sin candidatura","No application")}),...apps.map(a=>h("option",{value:a.key,selected:a.key===c.appKey,text:`${a.company}${a.role?" · "+a.role:""}`}))); }
+const checkTag=c=>c.check==="same"?h("span",{class:"ml-li-ok",text:L2("✓ Coincide con LinkedIn","✓ Matches LinkedIn")}):c.check==="more"?h("span",{class:"ml-wait",text:L2("El export tiene mensajes que no pegaste","The export has messages you did not paste")}):!c.text&&c.export?.length?h("span",{class:"ml-li-ok",text:L2("Texto del export de LinkedIn","Text from LinkedIn's export")}):null;
+function chatBody(c){
+  const exp=c.export?.length&&(!c.text||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
+    h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),...hidden(m.text))))):null;
+  return [c.say?h("div",{class:"ml-say"},...hidden(c.say)):null,c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Conversación pegada","Pasted conversation")}),h("div",{class:"ml-li-text"},...hidden(c.text))):null,exp]; }
+function chatRow(c){
+  const app=state.apps.get(c.appKey), editing=li.edit.has(c.id)||!c.text&&!c.done&&!c.export?.length, busy=li.busy.has(c.id);
+  const ta=editing?h("textarea",{rows:6,placeholder:L2("Pega aquí la conversación copiada de LinkedIn (Ctrl+A, Ctrl+C en el chat).","Paste the conversation copied from LinkedIn here (Ctrl+A, Ctrl+C in the chat)."),disabled:busy}):null; if(ta&&c.text) ta.value=c.text;
+  return h("li",{class:"ml-chat"+(c.done?" done":"")},
+    h("div",{class:"ml-who"},h("b",{text:c.name}),c.count>1?h("span",{class:"ml-wait",text:L2(`${c.count} avisos`,`${c.count} notices`)}):null,!c.done&&!c.text?h("span",{class:"ml-wait",text:L2("Sin leer","Unread")}):null,checkTag(c),h("time",{text:mailDate(c.at)})),
+    c.headline?h("div",{class:"muted ml-li-head",text:c.headline}):null,
+    h("div",{class:"row ml-li-link"},chatAppPick(c),app?h("button",{class:"lnk",onclick:()=>openApp(app.key)},L2("Ver candidatura","See application")):null),
+    ...chatBody(c),
+    ta?h("div",{class:"ml-li-paste"},ta):null,
+    h("div",{class:"acts"},
+      h("button",{class:"btn small"+(c.text?"":" primary"),title:L2("Abre la conversación en LinkedIn, en tu navegador","Opens the conversation on LinkedIn, in your browser"),onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
+      ta?h("button",{class:"btn small primary",disabled:busy,onclick:()=>{ const t=ta.value.trim(); if(t||c.text) pasteChat(c,t); else ta.focus(); }},busy?(state.feat?.claude?L2("Resumiendo…","Summing up…"):L2("Guardando…","Saving…")):L2("Guardar","Save")):h("button",{class:"btn small",onclick:()=>{ li.edit.add(c.id); renderChats(); }},c.text?L2("Cambiar texto","Change text"):L2("Pegar conversación","Paste conversation")),
+      editing&&c.text?h("button",{class:"lnk",onclick:()=>{ li.edit.delete(c.id); renderChats(); }},L2("Cancelar","Cancel")):null,
+      c.done?h("button",{class:"lnk",onclick:()=>markChat(c.id,{done:false})},L2("Volver a pendientes","Back to pending")):h("button",{class:"btn small",title:L2("Ya lo has leído y apuntado. Si vuelve a escribir, sale otra vez.","You have read it and noted it. If they write again, it shows again."),onclick:()=>markChat(c.id,{done:true})},L2("Hecho","Done")))); }
+function renderChats(){
+  const box=$("#ml-li"); if(!box) return; const all=state.mail?.chats||[], wait=all.filter(c=>!c.done), old=all.filter(c=>c.done), at=state.mail?.exportAt;
+  box.hidden=!all.length&&!(state.settings.mail||[]).length; if(box.hidden) return;
+  box.classList.toggle("hot",!!wait.length);
+  box.replaceChildren(...[
+    h("header",{},h("h3",{text:L2("Mensajes de LinkedIn","LinkedIn messages")}),h("button",{class:"ml-help",type:"button",title:LI_WHY(),"aria-label":LI_WHY(),onclick:()=>toast(LI_WHY())},"?"),
+      wait.length?h("span",{class:"Counter hot",text:String(wait.length)}):null,h("span",{class:"grow"}),
+      h("button",{class:"lnk",title:LI_EXPORT(),onclick:importChats},at?L2("Subir otro messages.csv","Upload another messages.csv"):L2("Subir messages.csv","Upload messages.csv"))),
+    at?h("p",{class:"muted pf-small",text:L2("Comprobado con el export de LinkedIn ","Checked against LinkedIn's export ")+fmtShort(new Date(at))}):null,
+    wait.length?h("ul",{},...wait.map(chatRow)):h("p",{class:"muted",text:all.length?L2("Has leído todos tus mensajes de LinkedIn.","You have read all your LinkedIn messages."):L2("Cuando alguien te escriba por LinkedIn, aparecerá aquí al revisar el correo.","When someone writes to you on LinkedIn, it shows here when you check your email.")}),
+    old.length?h("button",{class:"lnk",onclick:()=>{ li.old=!li.old; renderChats(); }},li.old?L2("Ocultar anteriores","Hide earlier ones"):L2(`Anteriores (${old.length})`,`Earlier ones (${old.length})`)):null,
+    li.old&&old.length?h("ul",{class:"ml-li-old"},...old.map(chatRow)):null].filter(Boolean));
+}
+/* ---- the optional encrypted copy of the job emails (src/mailcopy.ts) ---- */
+function renderKeep(){ const b=$("#ml-keep"); if(!b) return; const K=state.mail?.keep||{}; b.hidden=!(state.settings.mail||[]).length; if(b.hidden) return;
+  b.onclick=openKeep; b.classList.toggle("on",!!K.on); b.title=L2("Qué es, por qué y cómo funciona","What it is, why and how it works");
+  b.replaceChildren(ic("lock"),K.on?(K.fill?L2(`Guardando copia cifrada… ${K.fill.done}/${K.fill.total}`,`Saving encrypted copy… ${K.fill.done}/${K.fill.total}`):L2("Copia cifrada activada","Encrypted copy on")):L2("Copia local: desactivada","Local copy: off"));
+  if(K.fill&&!ml.keepTimer) ml.keepTimer=setTimeout(async()=>{ ml.keepTimer=null; try{ const d=await api("/api/mail/progress"); state.mail={...state.mail,keep:d.keep}; renderKeep(); }catch{} },2500); }
+function openKeep(){ const K=state.mail?.keep||{}, li=t=>h("li",{text:t});
+  const flip=async on=>{ if(!on&&!confirm(L2("¿Desactivo la copia y borro todo lo guardado? Tus correos siguen en tu buzón.","Turn the copy off and delete everything saved? Your emails stay in your mailbox."))) return;
+    try{ state.mail=await api("/api/mail/keep",posts({on})); closeLayer(); renderMail(); toast(on?L2("Copia activada. Se guarda en segundo plano.","Copy on. It is saved in the background."):L2("Copia desactivada y borrada.","Copy off and deleted.")); }catch(e){ toast(e.message); } };
+  drawer(L2("Copia cifrada de tus correos de trabajo","Encrypted copy of your job emails"),L2("Opcional. Desactivada salvo que la actives.","Optional. Off unless you turn it on."),
+    h("div",{class:"nt-sec ml-keep-info"},
+      h("p",{text:L2("Normalmente Radar no guarda el texto de ningún correo: lo vuelve a leer de tu buzón cada vez. Si activas la copia, guarda en este ordenador el texto de los correos de trabajo que ya encuentra (nunca el resto de tu buzón). Así puedes buscar palabras dentro de ellos y las conversaciones se abren al momento.","Normally Radar keeps the text of no email: it reads it again from your mailbox each time. With the copy on, it keeps on this computer the text of the job emails it already finds (never the rest of your mailbox). So you can search words inside them and conversations open at once.")}),
+      h("h3",{text:L2("Cómo se protege","How it is protected")}),
+      h("ul",{},li(L2("Va cifrada (AES-256). La clave se guarda en el almacén seguro del sistema (Administrador de credenciales en Windows, Llavero en Mac), no junto al archivo: si alguien copia la carpeta, una copia de seguridad o un archivo sincronizado, no puede leerla.","It is encrypted (AES-256). The key is kept in the system's secure vault (Credential Manager on Windows, Keychain on Mac), not next to the file: a copied folder, a backup or a synced file cannot be read.")),
+        li(L2("Antes de guardar nada se tapan el DNI y el NIE, el IBAN, las tarjetas, el nº de la Seguridad Social, los pasaportes, las contraseñas y los códigos de acceso. Este filtro funciona siempre, también sin copia: en lo que lee Claude y en lo que ves en pantalla, chat incluido.","Before anything is kept, ID numbers, IBANs, cards, social security numbers, passports, passwords and access codes are hidden. This filter always works, also without the copy: in what Claude reads and in what you see, chat included.")),
+        li(L2("A los 7 días de que una candidatura pase a rechazada se borra todo lo suyo: correos y chats de LinkedIn. Los correos que no son de ninguna candidatura, a los 60 días.","7 days after an application is rejected, everything about it goes: emails and LinkedIn chats. Emails of no application, after 60 days.")),
+        li(L2("Al desactivarla se borran el archivo y su clave.","Turning it off deletes the file and its key."))),
+      h("h3",{text:L2("Lo que no puede hacer","What it cannot do")}),
+      h("p",{class:"muted",text:L2("Un programa malicioso que ya funcione con tu usuario podría pedir la clave igual que Radar. Tus correos siguen siempre en tu buzón, actives o no la copia.","A malicious program already running as you could ask for the key just like Radar. Your emails always stay in your mailbox, copy or not.")}),
+      K.on?h("p",{class:"muted",text:K.fill?L2(`Guardando… ${K.fill.done} de ${K.fill.total} conversaciones.`,`Saving… ${K.fill.done} of ${K.fill.total} conversations.`):L2(`${K.threads} conversaciones guardadas.`,`${K.threads} conversations saved.`)}):null,
+      h("div",{class:"row",style:"margin-top:8px"},K.on?h("button",{class:"btn",onclick:()=>flip(false)},L2("Desactivar y borrar la copia","Turn off and delete the copy")):h("button",{class:"btn primary",onclick:()=>flip(true)},ic("lock"),L2("Activar la copia cifrada","Turn on the encrypted copy"))))); }

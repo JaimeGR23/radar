@@ -18,7 +18,7 @@ function renderAll(){
   if(state.lastMain==="jobs") renderJobs();
   if(state.lastMain==="notes") renderNotes();
   if(state.lastMain==="mail") renderMail();
-  const cm=$("#cnt-mail"), tm=topMail(); if(cm){ cm.textContent=String(tm.length||""); cm.classList.toggle("hot",tm.some(g=>g.wait)); }
+  const cm=$("#cnt-mail"), tm=topMail(), lw=chatsWaiting().length; if(cm){ cm.textContent=String(tm.length+lw||""); cm.classList.toggle("hot",!!lw||tm.some(g=>g.wait)); }
   if(state.lastMain==="prep") renderPrep();
   if(state.lastMain==="profile") renderProfile();
   const cp=$("#cnt-prep"); if(cp) cp.textContent=state.loaded?String(openTopics().length||""):"";

@@ -153,3 +153,8 @@ const updateApp=(key,patch,msg=T("saved"))=>write(()=>api("/api/apps/update",{me
 const saveEvent=(ev)=>write(()=>api("/api/events",{method:"POST",body:JSON.stringify(ev)}),T("saved"));
 const deleteEvent=(id)=>write(()=>api("/api/events/"+encodeURIComponent(id),{method:"DELETE"}),T("deleted"));
 
+/* ---- very personal data, hidden (src/redact.js): ⟦DNI⟧ is drawn as a black block that says what it hides ---- */
+const HID=()=>({DNI:"DNI",NIE:"NIE",IBAN:"IBAN",CARD:L2("tarjeta","card"),SSN:L2("nº de la Seguridad Social","social security number"),PASSPORT:L2("pasaporte","passport"),PASSWORD:L2("contraseña","password"),CODE:L2("código de acceso","access code")});
+const hidLabel=k=>L2("Dato oculto: ","Hidden: ")+(HID()[k]||k);
+function hidden(text){ return String(text??"").split(/⟦([A-Z]+)⟧/).map((x,i)=>i%2?h("span",{class:"redact",title:hidLabel(x),"aria-label":hidLabel(x),role:"img"},"█████"):x); }
+const hiddenHtml=s=>s.replace(/⟦([A-Z]+)⟧/g,(m,k)=>`<span class="redact" title="${hidLabel(k)}" aria-label="${hidLabel(k)}" role="img">█████</span>`);
