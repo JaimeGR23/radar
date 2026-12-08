@@ -954,3 +954,16 @@ body{overflow-x:clip}
 .ip-md hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .msg.bot h4{margin:8px 0 4px;font-size:inherit;font-weight:600} .msg.bot h4:first-child{margin-top:0}
 .msg.bot blockquote{margin:4px 0 6px;padding:4px 10px;border-left:3px solid var(--line)} .msg.bot hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+/* ---- follow-ups in one go ---- */
+#fu-btn:not([hidden]){margin-left:auto} #fu-btn:not([hidden]) + #new-app{margin-left:0!important}
+.fu{display:flex;flex-direction:column;gap:10px}
+.fu > p{margin:0;line-height:1.5}
+.fu-r{border:1px solid var(--line);border-radius:var(--r)} .fu-r.done{opacity:.7}
+.fu-h{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;cursor:pointer}
+.fu-h input{margin-top:3px} .fu-h > div{flex:1;min-width:0} .fu-h b{display:block;font-weight:600} .fu-h .muted{font-size:12.5px}
+.fu-r.open .fu-h{border-bottom:1px solid var(--line);background:var(--surface-2);border-radius:var(--r) var(--r) 0 0}
+.fu-b{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.fu-b textarea{line-height:1.5}
+.fu-go{position:sticky;bottom:0;padding:10px 0;background:var(--surface);align-items:center}
+.fu-old{display:flex;flex-direction:column;gap:10px} .fu-old > summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}
+.fu-old[open]{display:flex} .fu-old > .fu-r{margin-top:8px}

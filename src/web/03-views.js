@@ -67,6 +67,7 @@ function renderOverview(){
   const todo=[],t=todayYmd();
   for(const e of eventsList()) if(e.status==="pending") todo.push({ico:"?",cls:"st-interview",t:`${T("todoSchedule")}: ${evLabel(e)}`,s:e.notes||T("k_"+e.kind),go:()=>openEvent(e.id),o:0});
   for(const e of toReview(7)) todo.push({ico:"?",cls:"st-interview",t:L2("¿Qué tal fue? ","How did it go? ")+evLabel(e),s:L2("Apunta lo que te preguntaron","Write down what they asked"),go:()=>openReview(e),o:0});
+  { const n=followDueCount(); if(n>=2) todo.push({ico:"✉",cls:"st-drafted",t:L2(`${n} candidaturas sin noticias`,`${n} quiet applications`),s:L2("Escribir los seguimientos de una vez","Write the follow-ups in one go"),go:openFollowUps,o:1}); }
   for(const {key,ev} of interviewsToPrep()) if(ev?.start&&!prepOf(key)?.sheet&&evStart(ev)-Date.now()<7*864e5){ const a=state.apps.get(key); todo.push({ico:"★",cls:"st-interview",t:L2("Prepara tu entrevista: ","Prepare your interview: ")+a.company,s:`${fmtShort(evStart(ev))} · ${relTime(evStart(ev))}`,go:()=>openPrep(key),o:0}); }
   for(const a of open){
     const hasNext=up.some(e=>e.appKey===a.key&&!e.virtual);
@@ -179,6 +180,7 @@ function appCard(a){
 }
 function renderBoard(){
   renderFilters();
+  const fuN=followDueCount(), fb=$("#fu-btn"); fb.hidden=!fuN; fb.textContent=L2(`Seguimientos (${fuN})`,`Follow-ups (${fuN})`); fb.title=L2("Candidaturas sin noticias: Claude escribe un correo para cada una","Quiet applications: Claude writes an email for each one");
   $("#mode-board").setAttribute("aria-pressed",String(state.appsMode==="board")); $("#mode-table").setAttribute("aria-pressed",String(state.appsMode==="table"));
   $("#board").hidden=state.appsMode!=="board"; $("#tablewrap").hidden=state.appsMode!=="table";
   $("#sort").hidden=state.appsMode==="table";

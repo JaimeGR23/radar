@@ -83,7 +83,7 @@ async function until<T>(what: string, fn: () => Promise<T | undefined | null | f
 const EXTRA: Record<string, string> = {
   "drawer-new-event": "openEventForm(); 1", "drawer-new-app": "openNewApp(); 1", "drawer-hours": "openAvailEditor(); 1",
   "drawer-review": "openReview(state.events.get('ev-past')); 1", "drawer-help": "openHelp(); 1", "drawer-alerts": "openAlerts(); 1",
-  "drawer-search": "openScrapeCfg(); 1", "drawer-mailboxes": "openMailboxes(); 1",
+  "drawer-search": "openScrapeCfg(); 1", "drawer-mailboxes": "openMailboxes(); 1", "drawer-follow-ups": "fu.pick=null; openFollowUps(); 1",
 };
 const problems: string[] = [], timings: [string, number][] = [];
 const VIEWS = ["overview", "calendar", "apps", "mail", "jobs", "prep", "notes", "insights", "profile"];

@@ -31,6 +31,7 @@ import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts"
 import { newLanguage, runTriage, triage } from "./triage";
 import { checkConfirmations, loginCode } from "./gmail";
 import { streamChat } from "./assistant";
+import { writeFollowUps } from "./follow-ups";
 import { clearPrepChat, deletePrep, prepChat, readPreps, startPrep, tickPrep } from "./interview-prep";
 
 /* ---------------- data snapshot ---------------- */
@@ -258,7 +259,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
         if (m === "POST" && p === "/api/mail/talk") { const t = await conversation(String(body.id)), z = mailState().items.find(x => x.id === body.id); return json({ url: z ? webMail(z.box, z.thread) : null, msgs: t.map(x => ({ url: x.gm ? webMail(x.box, x.thread, x.gm) : null, at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) }); }
         if (m === "POST" && p === "/api/mail/reply") return json(await reply(body));
-        if (m === "POST" && p === "/api/mail/compose") { const d = await composeDraft(body); if (d.url) openExternal(d.url); return json(d); }
+        if (m === "POST" && p === "/api/mail/compose") { const d = await composeDraft(body); if (d.url && body.open !== false) openExternal(d.url); return json(d); }
+        if (m === "POST" && p === "/api/followups/write") return json(await writeFollowUps(body));
         if (m === "POST" && p === "/api/mail/draft") { const d = await saveDraft(body); if (d.url) openExternal(d.url); return json(d); }
         if (m === "POST" && p === "/api/gmail/confirmations") return json(await checkConfirmations(!!body.force));
         if (m === "POST" && p === "/api/gmail/code") return json(await loginCode());

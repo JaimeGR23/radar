@@ -133,3 +133,49 @@ function openAvailEditor(){
     h("div",{class:"row"},h("div",{class:"field"},h("label",{class:"label",for:"av-buf"},T("buffer")),buf),h("div",{class:"field"},h("label",{class:"label",for:"av-notice"},T("notice")),notice),h("div",{class:"field"},h("label",{class:"label",for:"av-tz"},T("tzL")),tzIn)),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel"))));
 }
+
+/* ---- follow-ups in one go: the applications that went quiet, a draft for each, and the person sends them ---- */
+const fu={pick:null,drafts:{},state:{},to:{},busy:false};
+/** The ones worth counting: after two months without news a follow-up rarely helps. */
+const followDueCount=()=>followCandidates().filter(x=>!x.old).length;
+/** Applications worth a follow-up: the date they set has come, or nothing has happened for a while. */
+function followCandidates(){
+  const t=todayYmd();
+  return [...state.apps.values()].filter(a=>["applied","interview"].includes(a.status)&&!nextEventFor(a.key)).map(a=>{
+    const q=daysQuiet(a), due=!!a.followUp&&a.followUp<=addDaysYmd(t,3), later=!!a.followUp&&!due, quiet=q!=null&&q>=(a.status==="interview"?7:10);
+    return {a,q,due,old:q!=null&&q>60,ok:due||(!later&&quiet)}; }).filter(x=>x.ok).sort((x,y)=>(y.due-x.due)||((x.q??0)-(y.q??0)));
+}
+function fuRow({a,q,due,old},paint){ const k=a.key, d=fu.drafts[k], st=fu.state[k];
+        const cb=h("input",{type:"checkbox",checked:fu.pick.has(k),disabled:fu.busy,"aria-label":a.company,onchange:e=>{ e.target.checked?fu.pick.add(k):fu.pick.delete(k); paint(); }});
+        const head=h("label",{class:"fu-h"},cb,h("div",{},h("b",{text:`${a.company} · ${a.role}`}),h("span",{class:"muted",text:[due?(a.followUp<todayYmd()?L2("seguimiento pendiente desde el ","follow-up due since "):L2("seguimiento para el ","follow-up on "))+fmtYmd(a.followUp,{day:"numeric",month:"short"}):null,q!=null?L2(`sin noticias desde hace ${q} días`,`no news for ${q} days`):null,old?L2("quizá ya no merece la pena","maybe not worth it any more"):null].filter(Boolean).join(" · ")})),
+          st?h("span",{class:"lbl "+(st==="sent"?"green":st==="saved"?"blue":""),text:st==="sent"?L2("Enviado","Sent"):st==="saved"?L2("En tus borradores","In your drafts"):L2("Omitido","Skipped")}):null);
+        if(!d||st==="sent"||st==="skipped") return h("div",{class:"fu-r"+(st?" done":"")},head);
+        const subj=h("input",{type:"text",value:d.subject,"aria-label":L2("Asunto","Subject"),oninput:e=>{ d.subject=e.target.value; }});
+        const body=h("textarea",{rows:9,"aria-label":L2("Correo","Email"),oninput:e=>{ d.body=e.target.value; }}); body.value=d.body;
+        const to=d.inThread?null:h("input",{type:"email",placeholder:L2("Dirección de la empresa (no hay correos suyos todavía)","Company address (no emails from them yet)"),value:fu.to[k]??(/\S+@\S+\.\w+/.exec(a.contact||"")?.[0]||""),oninput:e=>{ fu.to[k]=e.target.value; }});
+        const save=h("button",{class:"btn small primary",onclick:async()=>{ save.disabled=true; try{ await api("/api/mail/compose",posts({appKey:k,to:d.inThread?"":(fu.to[k]??to?.value??""),subject:d.subject,text:d.body,open:false})); fu.state[k]="saved"; toast(d.inThread?L2("Guardado en tus borradores, dentro de la conversación con la empresa","Saved in your drafts, inside the conversation with the company"):L2("Guardado en tus borradores","Saved in your drafts")); paint(); }catch(e){ toast(e.message); save.disabled=false; } }},L2("Guardar en mis borradores","Save in my drafts"));
+        return h("div",{class:"fu-r open"},head,h("div",{class:"fu-b"},to?h("div",{class:"field"},h("label",{class:"label",text:L2("Para","To")}),to):h("div",{class:"muted",style:"font-size:12px",text:L2("Se guarda como respuesta en tu última conversación con ellos.","It is saved as a reply in your last conversation with them.")}),
+          h("div",{class:"field"},h("label",{class:"label",text:L2("Asunto","Subject")}),subj),body,
+          h("div",{class:"row"},save,h("button",{class:"btn small",onclick:e=>copyText(`${d.subject}\n\n${d.body}`,e.currentTarget)},T("copy")),
+            h("button",{class:"btn small",onclick:async()=>{ const ok=await updateApp(k,{addNote:L2("Seguimiento enviado (radar).","Follow-up sent (radar)."),followUp:addDaysYmd(todayYmd(),14)}); if(ok!==false){ fu.state[k]="sent"; paint(); } }},L2("Ya lo he enviado","I sent it")),
+            h("button",{class:"lnk",style:"margin-left:auto",onclick:()=>{ fu.state[k]="skipped"; paint(); }},L2("Omitir","Skip")))));
+}
+function openFollowUps(){
+  const list=followCandidates(); if(fu.pick==null) fu.pick=new Set(list.filter(x=>!x.old).slice(0,8).map(x=>x.a.key));
+  const box=h("div",{class:"fu"}), row=x=>fuRow(x,paint), paint=()=>{
+    const chosen=list.filter(x=>fu.pick.has(x.a.key)), written=list.filter(x=>fu.drafts[x.a.key]);
+    const recent=list.filter(x=>!x.old), old=list.filter(x=>x.old);
+    box.replaceChildren(...[
+      h("p",{class:"muted",text:L2("Las candidaturas que llevan tiempo sin noticias. Claude escribe un correo corto y concreto para cada una, en el idioma de cada proceso. Tú lo revisas y lo envías: Radar nunca envía nada.","Applications that have been quiet for a while. Claude writes a short, specific email for each one, in the language of each process. You review and send it: Radar never sends anything.")}),
+      !list.length?h("div",{class:"empty",text:L2("Ahora no hay ninguna que necesite seguimiento.","None needs a follow-up right now.")}):null,
+      ...recent.map(row),
+      old.length?h("details",{class:"fu-old",open:old.some(x=>fu.pick.has(x.a.key))},h("summary",{text:L2(`Más antiguas, de hace más de dos meses (${old.length})`,`Older, more than two months ago (${old.length})`)}),...old.map(row)):null,
+      list.length?h("div",{class:"row fu-go"},fu.busy?waiting(L2(`Claude está escribiendo ${chosen.length} correos…`,`Claude is writing ${chosen.length} emails…`))
+        :!state.feat?.claude?connectCard():h("button",{class:"btn primary",disabled:!chosen.length,onclick:write2},written.length?L2(`Volver a escribir (${chosen.length})`,`Write again (${chosen.length})`):L2(`Escribir ${chosen.length} borradores con Claude`,`Write ${chosen.length} drafts with Claude`)),
+        h("span",{class:"muted",style:"font-size:12px",text:L2("Hasta 12 a la vez.","Up to 12 at a time.")})):null].filter(Boolean));
+  };
+  const write2=async()=>{ const keys=[...fu.pick].slice(0,12); fu.busy=true; paint();
+    try{ const r=await api("/api/followups/write",posts({keys})); for(const d of r.drafts){ fu.drafts[d.key]=d; delete fu.state[d.key]; } }catch(e){ toast(e.message); } finally{ fu.busy=false; paint(); } };
+  paint();
+  const n=followDueCount(); drawer(L2("Seguimientos","Follow-ups"),n?L2(`${n} sin noticias`,`${n} quiet`):"",box);
+}
