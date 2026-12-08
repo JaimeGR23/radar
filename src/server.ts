@@ -15,7 +15,7 @@ import { INDEX_HTML } from "./web/page";
 import { readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
 import { type Contact, contactMatcher, parseConnections } from "./contacts";
-import { importMessages, markChat, pasteChat } from "./chats";
+import { discardChat, importMessages, markChat, pasteChat, restoreChat } from "./chats";
 import { listPostings } from "../portals/company-boards/src/boards";
 import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo } from "./profile";
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
@@ -1721,6 +1721,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/linkedin/paste") return json(await pasteChat(body));
         if (m === "POST" && p === "/api/linkedin/mark") return json(markChat(body));
         if (m === "POST" && p === "/api/linkedin/import") return json(importMessages(body));
+        if (m === "POST" && p === "/api/linkedin/discard") { discardChat(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/linkedin/restore") { restoreChat(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/contacts/clear") { writeJson(CONTACTS, []); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/update") { updateJob(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/locate") return json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80))));
