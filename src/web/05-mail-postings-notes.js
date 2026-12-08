@@ -31,7 +31,7 @@ function renderMail(){
   const boxes=state.settings.mail||[], P=state.mail?.progress||{}, all=mailGroups(), top=topMail(), B=state.mail?.briefing, go=$("#ml-check");
   $("#ml-boxes").textContent=L2("Correos conectados","Connected mailboxes"); $("#ml-boxes").hidden=!boxes.length; go.hidden=!boxes.length; go.disabled=!!P.running; go.textContent=P.running?L2("Revisando…","Checking…"):L2("Revisar correo","Check email");
   $("#ml-when").textContent=P.at?L2("Revisado ","Checked ")+relTime(new Date(P.at)):""; mailProgress(P);
-  $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
+  renderChats(); $("#ml").hidden=!all.length; const none=$("#ml-none"); none.hidden=!!all.length;
   if(!all.length) none.replaceChildren(...[h("h2",{text:boxes.length?L2("Aún no hay correos","No emails yet"):L2("Tus respuestas de empresas, aquí","Your answers from companies, here")}),h("p",{class:"muted",text:boxes.length?L2("Pulsa Revisar correo. La primera vez lee los últimos dos meses y tarda unos minutos.","Press Check email. The first time it reads the last two months and takes a few minutes."):L2("Conecta el correo con el que te apuntas a las ofertas. Radar pone al día tus candidaturas y te ayuda a responder.","Connect the mailbox you apply with. Radar keeps your applications up to date and helps you answer.")}),boxes.length?null:h("button",{class:"btn primary",onclick:openMailboxes},L2("Conectar correo","Connect email"))].filter(Boolean));
   $("#ml-now").replaceChildren(...[h("header",{},h("h3",{text:L2("Lo importante","What matters")}),top.length>1?h("button",{class:"lnk",onclick:()=>dropMail(top)},L2("Descartar todo","Dismiss all")):null,state.feat?.claude?h("button",{class:"btn small",disabled:ml.busy||!!P.running,onclick:sumMail},ic("chat"),ml.busy?L2("Resumiendo…","Summing up…"):L2("Resumir novedades","Sum up the news")):null),
     top.length?h("ul",{},...top.map(topRow)):h("p",{class:"muted",text:L2("Estás al día. No hay nada que necesite tu atención.","You are up to date. Nothing needs your attention.")})]);
@@ -279,3 +279,52 @@ function renderNotes(){
   }
 }
 
+/* ---- LinkedIn messages: the email says who wrote; the person pastes the conversation ---- */
+const li={old:false,edit:new Set(),open:new Set(),busy:new Set()};
+const chatsWaiting=()=>(state.mail?.chats||[]).filter(c=>!c.done);
+const LI_WHY=()=>L2("LinkedIn no deja que ningún programa abra ni lea tus mensajes por ti: sus normas prohíben el acceso automático y podrían restringirte la cuenta. Por eso Radar solo usa el correo que LinkedIn te manda cuando alguien te escribe (quién es, cuándo y el enlace al chat). Tú abres el chat, copias la conversación y la pegas aquí. Una vez al mes puedes subir el export oficial de LinkedIn (messages.csv) para comprobar que no falta nada.",
+  "LinkedIn does not let any program open or read your messages for you: its rules forbid automated access and your account could be restricted. So Radar only uses the email LinkedIn sends when someone writes (who, when and the link to the chat). You open the chat, copy the conversation and paste it here. Once a month you can upload LinkedIn's official export (messages.csv) to check nothing is missing.");
+const LI_EXPORT=()=>L2("En LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Mensajes. Llega por correo un archivo con messages.csv dentro.","On LinkedIn: Settings › Data privacy › Get a copy of your data › Messages. A file with messages.csv inside arrives by email.");
+const markChat=(id,p)=>write(()=>api("/api/linkedin/mark",posts({id,...p})));
+async function pasteChat(c,text){ li.busy.add(c.id); renderChats();
+  try{ await api("/api/linkedin/paste",posts({id:c.id,text})); li.edit.delete(c.id); await load(); toast(text?L2("Conversación guardada","Conversation saved"):L2("Texto borrado","Text deleted")); }catch(e){ toast(e.message); }
+  li.busy.delete(c.id); renderAll(); }
+function importChats(){ const inp=h("input",{type:"file",accept:".csv,text/csv",style:"display:none"}); document.body.append(inp);
+  inp.addEventListener("change",async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
+    try{ const r=await api("/api/linkedin/import",posts({csv:await f.text()})); await load(); toast(L2(`${r.conversations} conversaciones en el export; ${r.matched} de Radar comprobadas`,`${r.conversations} conversations in the export; ${r.matched} of Radar's checked`)); renderAll(); }catch(e){ toast(e.message); } });
+  inp.click(); }
+function chatAppPick(c){ const apps=[...state.apps.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return h("select",{class:"ml-li-app","aria-label":L2("Candidatura","Application"),onchange:e=>markChat(c.id,{appKey:e.target.value||null})},
+    h("option",{value:"",text:L2("Sin candidatura","No application")}),...apps.map(a=>h("option",{value:a.key,selected:a.key===c.appKey,text:`${a.company}${a.role?" · "+a.role:""}`}))); }
+const checkTag=c=>c.check==="same"?h("span",{class:"ml-li-ok",text:L2("✓ Coincide con LinkedIn","✓ Matches LinkedIn")}):c.check==="more"?h("span",{class:"ml-wait",text:L2("El export tiene mensajes que no pegaste","The export has messages you did not paste")}):!c.text&&c.export?.length?h("span",{class:"ml-li-ok",text:L2("Texto del export de LinkedIn","Text from LinkedIn's export")}):null;
+function chatBody(c){
+  const exp=c.export?.length&&(!c.text||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
+    h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),m.text)))):null;
+  return [c.say?h("div",{class:"ml-say",text:c.say}):null,c.text?h("details",{open:li.open.has(c.id),ontoggle:e=>e.target.open?li.open.add(c.id):li.open.delete(c.id)},h("summary",{text:L2("Conversación pegada","Pasted conversation")}),h("div",{class:"ml-li-text",text:c.text})):null,exp]; }
+function chatRow(c){
+  const app=state.apps.get(c.appKey), editing=li.edit.has(c.id)||!c.text&&!c.done&&!c.export?.length, busy=li.busy.has(c.id);
+  const ta=editing?h("textarea",{rows:6,placeholder:L2("Pega aquí la conversación copiada de LinkedIn (Ctrl+A, Ctrl+C en el chat).","Paste the conversation copied from LinkedIn here (Ctrl+A, Ctrl+C in the chat)."),disabled:busy}):null; if(ta&&c.text) ta.value=c.text;
+  return h("li",{class:"ml-chat"+(c.done?" done":"")},
+    h("div",{class:"ml-who"},h("b",{text:c.name}),c.count>1?h("span",{class:"ml-wait",text:L2(`${c.count} avisos`,`${c.count} notices`)}):null,!c.done&&!c.text?h("span",{class:"ml-wait",text:L2("Sin leer","Unread")}):null,checkTag(c),h("time",{text:mailDate(c.at)})),
+    c.headline?h("div",{class:"muted ml-li-head",text:c.headline}):null,
+    h("div",{class:"row ml-li-link"},chatAppPick(c),app?h("button",{class:"lnk",onclick:()=>openApp(app.key)},L2("Ver candidatura","See application")):null),
+    ...chatBody(c),
+    ta?h("div",{class:"ml-li-paste"},ta):null,
+    h("div",{class:"acts"},
+      h("button",{class:"btn small"+(c.text?"":" primary"),title:L2("Abre la conversación en LinkedIn, en tu navegador","Opens the conversation on LinkedIn, in your browser"),onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
+      ta?h("button",{class:"btn small primary",disabled:busy,onclick:()=>{ const t=ta.value.trim(); if(t||c.text) pasteChat(c,t); else ta.focus(); }},busy?(state.feat?.claude?L2("Resumiendo…","Summing up…"):L2("Guardando…","Saving…")):L2("Guardar","Save")):h("button",{class:"btn small",onclick:()=>{ li.edit.add(c.id); renderChats(); }},c.text?L2("Cambiar texto","Change text"):L2("Pegar conversación","Paste conversation")),
+      editing&&c.text?h("button",{class:"lnk",onclick:()=>{ li.edit.delete(c.id); renderChats(); }},L2("Cancelar","Cancel")):null,
+      c.done?h("button",{class:"lnk",onclick:()=>markChat(c.id,{done:false})},L2("Volver a pendientes","Back to pending")):h("button",{class:"btn small",title:L2("Ya lo has leído y apuntado. Si vuelve a escribir, sale otra vez.","You have read it and noted it. If they write again, it shows again."),onclick:()=>markChat(c.id,{done:true})},L2("Hecho","Done")))); }
+function renderChats(){
+  const box=$("#ml-li"); if(!box) return; const all=state.mail?.chats||[], wait=all.filter(c=>!c.done), old=all.filter(c=>c.done), at=state.mail?.exportAt;
+  box.hidden=!all.length&&!(state.settings.mail||[]).length; if(box.hidden) return;
+  box.classList.toggle("hot",!!wait.length);
+  box.replaceChildren(...[
+    h("header",{},h("h3",{text:L2("Mensajes de LinkedIn","LinkedIn messages")}),h("button",{class:"ml-help",type:"button",title:LI_WHY(),"aria-label":LI_WHY(),onclick:()=>toast(LI_WHY())},"?"),
+      wait.length?h("span",{class:"Counter hot",text:String(wait.length)}):null,h("span",{class:"grow"}),
+      h("button",{class:"lnk",title:LI_EXPORT(),onclick:importChats},at?L2("Subir otro messages.csv","Upload another messages.csv"):L2("Subir messages.csv","Upload messages.csv"))),
+    at?h("p",{class:"muted pf-small",text:L2("Comprobado con el export de LinkedIn ","Checked against LinkedIn's export ")+fmtShort(new Date(at))}):null,
+    wait.length?h("ul",{},...wait.map(chatRow)):h("p",{class:"muted",text:all.length?L2("Has leído todos tus mensajes de LinkedIn.","You have read all your LinkedIn messages."):L2("Cuando alguien te escriba por LinkedIn, aparecerá aquí al revisar el correo.","When someone writes to you on LinkedIn, it shows here when you check your email.")}),
+    old.length?h("button",{class:"lnk",onclick:()=>{ li.old=!li.old; renderChats(); }},li.old?L2("Ocultar anteriores","Hide earlier ones"):L2(`Anteriores (${old.length})`,`Earlier ones (${old.length})`)):null,
+    li.old&&old.length?h("ul",{class:"ml-li-old"},...old.map(chatRow)):null].filter(Boolean));
+}

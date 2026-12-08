@@ -34,10 +34,12 @@ export function linkedinNotice(from: string, subject: string, text: string, at: 
 type Row = { key: string; company: string; status?: string; date?: string; [k: string]: any };
 const CLOSED = /^(rejected|hired|offer_declined|withdrawn|rechazad|descartad)/i;
 const fold = (s: string) => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Where a headline names the employer: after "at", "en", "@"..., or before its first " - " / " | " ("Acme - Recruiter"). The rest is often skills. */
+export const headlineCompanies = (h: string) => [...String(h ?? "").matchAll(/(?:^|\s)(?:at|en|@|bei|chez|na|em|presso)\s+([^|·•,;()\n]+?)(?=\s+[-–|·•]\s|[|·•,;()\n]|$)/gi)].map(m => m[1]).concat(String(h ?? "").split(/\s+[-–|·•]\s+/)[0] ?? "").map(companyKey).filter(k => k.length >= 4);
 /** The application a chat is about: its company in the sender's headline, or the sender's name written in the application. Open ones first, then the newest. */
 export function chatApp(c: { name: string; headline: string }, rows: Row[]): string | null {
-  const head = companyKey(c.headline), name = fold(c.name).replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
-  const hits = rows.filter(r => { const k = companyKey(r.company); return k.length >= 4 && head.includes(k) || name.split(" ").length > 1 && name.split(" ").every(w => w.length > 1) && fold(Object.values(r).join(" ")).includes(name); });
+  const heads = headlineCompanies(c.headline), name = fold(c.name).replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  const hits = rows.filter(r => { const k = companyKey(r.company); return k.length >= 4 && heads.some(x => x.includes(k) || k.length >= 5 && x.length >= 5 && k.includes(x)) || name.split(" ").length > 1 && name.split(" ").every(w => w.length > 1) && fold(Object.values(r).join(" ")).includes(name); });
   hits.sort((a, b) => +CLOSED.test(a.status ?? "") - +CLOSED.test(b.status ?? "") || String(b.date ?? "").localeCompare(String(a.date ?? "")));
   return hits[0]?.key ?? null;
 }
@@ -94,10 +96,12 @@ const keep = (d: Doc) => writeJson(FILE(), { ...d, chats: d.chats.slice(0, 500) 
 export const chatsStarted = () => readJson<Doc | null>(FILE(), null) !== null;
 export const chatsState = () => { const d = doc(); return { chats: d.chats, exportAt: d.exportAt ?? null }; };
 const apps = () => { const { rows } = readTracker(), keys = rowKeys(rows); return rows.map((r, i) => ({ ...r, key: keys[i] })); };
+/** The first time, LinkedIn's emails of the last two months come in: the ones older than two weeks were surely read already. */
+export const firstLook = (chats: Chat[], now = Date.now()) => chats.map(c => now - Date.parse(c.at) > 14 * 864e5 ? { ...c, done: true } : c);
 /** The new emails into the chats; returns how many chats are new or written again. */
 export function storeChats(notices: Notice[]): number {
-  const d = doc(); if (!notices.length && chatsStarted()) return 0;
-  const rows = apps(), after = addNotices(d.chats, notices, n => chatApp(n, rows));
+  const d = doc(), started = chatsStarted(); if (!notices.length && started) return 0;
+  const rows = apps(), merged = addNotices(d.chats, notices, n => chatApp(n, rows)), after = started ? merged : firstLook(merged);
   const changed = after.filter(c => { const b = d.chats.find(x => x.id === c.id); return !b || b.at !== c.at; }).length;
   keep({ ...d, chats: after }); return changed;
 }

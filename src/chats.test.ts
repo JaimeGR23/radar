@@ -47,6 +47,11 @@ const rows = [
 describe("which application", () => {
   test("the company in the headline, open applications first", () => { expect(chatApp({ name: "Ana P.", headline: "Acme Games - Talent Partner" }, rows)).toBe("b"); });
   test("the person's name written in the application", () => { expect(chatApp({ name: "Carla Ruiz", headline: "Recruiter" }, rows)).toBe("c"); });
+  test("skills in a headline are not its company", () => {
+    expect(chatApp({ name: "Jo Bo", headline: "Game Programmer | C++ | Unreal Engine & Acme Games" }, rows)).toBeNull();
+    expect(chatApp({ name: "Jo Bo", headline: "Talent Partner at Acme Games | Hiring" }, rows)).toBe("b");
+    expect(chatApp({ name: "Jo Bo", headline: "Reclutadora en Beta Labs" }, rows)).toBe("c");
+  });
   test("nothing clear, nothing linked", () => {
     expect(chatApp({ name: "Zed", headline: "Recruiter at Gamma Labs" }, rows)).toBeNull();
     expect(chatApp({ name: "Zed", headline: "Lab manager" }, rows)).toBeNull(); // "AB" is too short to trust
@@ -94,5 +99,13 @@ describe("mail check", () => {
     const mails = [{ from: FROM, subject: "Ana just messaged you", text: BODY, at: "2026-12-08T08:34:35.000Z" }, { from: "Bo <bo@acme.com>", subject: "Entrevista", text: "Hola", at: "2026-12-08T09:00:00.000Z" }, { from: FROM, subject: "Ana just messaged you", text: "no link", at: "2026-12-08T09:10:00.000Z" }];
     const [notices, rest] = chatNotices(mails);
     expect(notices.map((n: any) => n.id)).toEqual(["2-QUJDREVGR0g="]); expect(rest.map((m: any) => m.from)).toEqual(["Bo <bo@acme.com>"]);
+  });
+});
+
+describe("first look", () => {
+  test("old messages found the first time are already read", () => {
+    const { firstLook } = require("./chats");
+    const now = Date.parse("2026-12-08T12:00:00.000Z"), chats = addNotices([], [notice("old", "2026-10-20T10:00:00.000Z"), notice("new", "2026-12-01T10:00:00.000Z")], () => null);
+    expect(firstLook(chats, now).map((c: Chat) => [c.id, c.done])).toEqual([["new", false], ["old", true]]);
   });
 });
