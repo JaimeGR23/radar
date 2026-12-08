@@ -1,12 +1,14 @@
-/** Reads the person's mailbox (IMAP) to find answers to their applications, and leaves drafts there when they ask. It never sends anything, and no text of any email is written to disk: only where each one is. */
+/** Reads the person's mailbox (IMAP) to find answers to their applications, and leaves drafts there when they ask. It never sends anything. No text of any email is written to disk (only where each one is), unless the person turns on
+ *  the encrypted copy of their job emails (mailcopy.ts). What it reads has personal numbers, passwords and codes hidden (redact.js). */
 import { resolveMx } from "node:dns/promises";
 import { connect } from "node:tls";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { chatNotices, chatsStarted, chatsState, isLinkedinMessage, relinkChats, storeChats } from "./chats";
+import { chatNotices, chatsStarted, chatsState, dropChats, isLinkedinMessage, relinkChats, storeChats } from "./chats";
+import { copyFile, copyOpen, dropCopy, expiredApp, expiredThreads, openCopy, saveCopy, searchCopy } from "./mailcopy";
 import { redact } from "./redact.js";
 import { syncReminders } from "./reminders";
-import { DATA_DIR, HttpError, TRACKER, aboutMe, addApp, askObject, claudeReady, currentProfile, deleteEvent, docFile, inLang, markApplied, normStatus, profileName, readEvents, readJson, readTracker, rowKeys, updateApp, upsertEvent, writeJson } from "./server";
+import { DATA_DIR, HttpError, TRACKER, aboutMe, addApp, askObject, claudeReady, currentProfile, deleteEvent, docFile, inLang, markApplied, normStatus, profileName, readEvents, readJson, readTracker, rejectedSince, rowKeys, tidyDocuments, updateApp, upsertEvent, writeJson } from "./server";
 
 /* ---- reading a mailbox ---- */
 type Reply = { text: string; data: string[] }; // `data` are the literals; bytes are kept as latin1 letters
@@ -120,7 +122,53 @@ export async function addMailbox(b: any) {
   await Bun.secrets.set({ service: VAULT, name: email, value: pass });
   saveBoxes([...boxes().filter(x => x.email !== email), { ...boxes().find(x => x.email === email), email, host }]);
 }
-export async function removeMailbox(email: string) { await Bun.secrets.delete({ service: VAULT, name: email }).catch(() => {}); saveBoxes(boxes().filter(x => x.email !== email)); save(items().filter(x => x.box !== email)); }
+export async function removeMailbox(email: string) {
+  await Bun.secrets.delete({ service: VAULT, name: email }).catch(() => {}); saveBoxes(boxes().filter(x => x.email !== email)); save(items().filter(x => x.box !== email));
+  const copy = copyOpen(); if (copy) { for (const k of Object.keys(copy.threads)) if (k.startsWith(email + " ")) delete copy.threads[k]; saveCopy(); }
+}
+
+/* ---- the optional copy of the job emails (mailcopy.ts) ---- */
+const keeping = () => !!readJson<any>(SETTINGS(), {}).mailKeep;
+let fill: { done: number; total: number } | null = null;
+async function copyReady() { if (!keeping()) return null; copyFile(DATA_DIR); return openCopy(); }
+const threadKey = (x: { box: string; thread: string }) => `${x.box} ${x.thread}`;
+/** What has expired goes: the copy's emails and the LinkedIn chats of applications rejected a week ago, emails of no application after 60 days. */
+export function sweepMail() {
+  tidyDocuments(); // notes when each rejection happened
+  const { rows } = readTracker(), keys = rowKeys(rows), list = rows.map((r, i) => ({ key: keys[i], status: normStatus(r.status || "") })), since = rejectedSince();
+  dropChats(k => expiredApp(k, list, since));
+  const copy = copyOpen(); if (!copy) return;
+  const gone = expiredThreads(copy, list, since); for (const k of gone) delete copy.threads[k]; if (gone.length) saveCopy();
+}
+function remember(msgs: Msg[]) {
+  const copy = copyOpen(); if (!copy || !keeping()) return; const all = items(), now = new Date().toISOString();
+  for (const k of new Set(msgs.map(threadKey))) {
+    const mine = msgs.filter(m => threadKey(m) === k), appKey = all.find(x => threadKey(x) === k)?.appKey ?? null;
+    copy.threads[k] = { appKey, savedAt: now, last: mine.reduce((a, m) => m.at > a ? m.at : a, ""), msgs: mine.map(m => ({ ...m })) };
+  }
+  sweepMail(); saveCopy();
+}
+/** The conversation from the copy, when all its emails are there. */
+function fromCopy(g: Item[]): Msg[] | null {
+  const copy = copyOpen(); if (!copy || !keeping()) return null; const ks = [...new Set(g.map(threadKey))];
+  if (!ks.every(k => copy.threads[k])) return null;
+  const seen = new Set<string>(); return ks.flatMap(k => copy.threads[k].msgs as Msg[]).filter(m => !m.id || !seen.has(m.id) && !!seen.add(m.id)).sort((a, b) => a.at.localeCompare(b.at));
+}
+/** Turned on: every job email is read once into the copy. Turned off: the copy and its key are deleted. */
+export async function keepMail(on: boolean) {
+  writeJson(SETTINGS(), { ...readJson<any>(SETTINGS(), {}), mailKeep: on });
+  if (!on) { fill = null; copyFile(DATA_DIR); await dropCopy(); return; }
+  await copyReady(); sweepMail(); if (fill) return;
+  const copy = copyOpen()!, todo = groups().filter(g => !g.every(x => copy.threads[threadKey(x)]));
+  fill = { done: 0, total: todo.length };
+  (async () => { for (let i = 0; i < todo.length && fill && keeping(); i += 15) { await readTalks(todo.slice(i, i + 15)).catch(e => console.error("Email copy:", e?.message)); if (fill) fill.done = Math.min(i + 15, todo.length); } saveCopy(false); fill = null; })();
+}
+/** The emails whose words contain this. Only with the copy. */
+export async function searchMail(q: string): Promise<string[]> {
+  const copy = await copyReady(); if (!copy) return []; const hit = new Set(searchCopy(copy, q));
+  return items().filter(x => hit.has(threadKey(x))).map(x => x.id);
+}
+const keepState = () => ({ on: keeping(), threads: copyOpen() && keeping() ? Object.keys(copyOpen()!.threads).length : 0, fill });
 
 /* ---- looking for news ---- */
 type Kind = "received" | "rejected" | "interview" | "test" | "offer" | "info";
@@ -132,8 +180,10 @@ const save = (all: Item[]) => writeJson(FILE(), { items: all.sort((a, b) => b.at
 const live = new Map<string, Live>(); // sender, subject and summary: only while Radar is open
 export let progress: { running: boolean; phase: "open" | "read" | "think" | "sum" | ""; done: number; total: number; percent: number; error?: string; at?: number; found?: number; changed?: string[] } = { running: false, phase: "", done: 0, total: 0, percent: 0 };
 let briefing: { at: string; lines: { id: string; say: string; act: boolean }[] } | null = null;
-export const mailState = () => ({ items: items().map(x => ({ ...x, ...live.get(x.id) })), progress, briefing, ...chatsState() });
-export function relinkMail(to: Map<string, string | null>) { relinkChats(to); const all = items(); if (all.some(x => x.appKey && to.has(x.appKey))) save(all.map(x => x.appKey && to.has(x.appKey) ? { ...x, appKey: to.get(x.appKey)! } : x)); }
+export const mailState = () => ({ items: items().map(x => ({ ...x, ...live.get(x.id) })), progress, briefing, ...chatsState(), keep: keepState() });
+export function relinkMail(to: Map<string, string | null>) {
+  relinkChats(to); const copy = copyOpen();
+  if (copy && Object.values(copy.threads).some(t => t.appKey && to.has(t.appKey))) { for (const t of Object.values(copy.threads)) if (t.appKey && to.has(t.appKey)) t.appKey = to.get(t.appKey)!; saveCopy(); } const all = items(); if (all.some(x => x.appKey && to.has(x.appKey))) save(all.map(x => x.appKey && to.has(x.appKey) ? { ...x, appKey: to.get(x.appKey)! } : x)); }
 
 const FIRST_DAYS = 60, BATCH = 8, BODY = 100000, OWN = /\\(Draft|Sent)/i; // the folders of their own emails
 const when = (r: string) => { const d = new Date((/INTERNALDATE "([^"]+)"/i.exec(r)?.[1] ?? "").trim().replace(/-/g, (c, i) => i < 8 ? " " : c)); return isNaN(+d) ? new Date().toISOString() : d.toISOString(); };
@@ -277,6 +327,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
   save([...fresh, ...items().filter(x => !fresh.some(f => f.id === x.id))]);
   saveBoxes(boxes().map(b => ({ ...b, ...marks.get(b.email) }))); talks.clear(); if (touched) syncReminders();
   await loadMail(); settle();
+  if (keeping() && fresh.length) readTalks(groups().filter(g => g.some(x => fresh.some(f => f.id === x.id)))).catch(() => {}); // the copy gets the new emails
   if (fresh.length || !briefing) { progress = { ...progress, phase: "sum", percent: 90 }; await brief().catch(e => console.error("Summary:", e?.message)); }
   return { found: fresh.length + chatsNew, changed };
 }
@@ -292,6 +343,7 @@ export async function loadMail() {
       for (const x of want) if (!live.has(x.id)) live.set(x.id, { from: "", subject: "" }); // deleted from the mailbox
     });
   }
+  await copyReady().catch(e => console.error("Email copy:", e?.message)); sweepMail();
   settle(); readTalks(groups().filter(g => g.some(x => x.reply && !x.done)).slice(0, 12)).catch(() => {}); // so that they open at once
 }
 export function markMail(b: any) {
@@ -346,9 +398,12 @@ async function readTalks(wanted: Item[][]) {
     });
   }
   for (const [key, msgs] of all) talks.set(key, { at: Date.now(), msgs: msgs.sort((a, b) => a.at.localeCompare(b.at)) });
+  remember([...all.values()].flat());
 }
 export async function conversation(id: string): Promise<Msg[]> {
   const g = groups().find(g => g.some(x => x.id === id)); if (!g) throw new HttpError(404, "Not found");
+  await copyReady().catch(() => null);
+  const kept = recent(g) ? null : fromCopy(g); if (kept) { readTalks([g]).catch(() => {}); return kept; } // at once; the mailbox refreshes it behind
   await readTalks([g]); return recent(g) ?? [];
 }
 /** The news in a few lines, and which emails still need something from the person. Only kept while Radar is open. */

@@ -106,6 +106,8 @@ export function storeChats(notices: Notice[]): number {
   const changed = after.filter(c => { const b = d.chats.find(x => x.id === c.id); return !b || b.at !== c.at; }).length;
   keep({ ...d, chats: after }); return changed;
 }
+/** A week after their application is rejected, its chats go (sweepMail in mail.ts says which). */
+export function dropChats(expired: (appKey: string) => boolean) { const d = doc(), left = d.chats.filter(c => !c.appKey || !expired(c.appKey)); if (left.length < d.chats.length) keep({ ...d, chats: left }); }
 export function relinkChats(to: Map<string, string | null>) { const d = doc(); if (d.chats.some(c => c.appKey && to.has(c.appKey))) keep({ ...d, chats: d.chats.map(c => c.appKey && to.has(c.appKey) ? { ...c, appKey: to.get(c.appKey)! } : c) }); }
 const find = (d: Doc, id: unknown) => { const c = d.chats.find(x => x.id === String(id)); if (!c) throw new HttpError(404, "Not found"); return c; };
 export function markChat(b: any) {

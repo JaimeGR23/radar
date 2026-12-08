@@ -21,7 +21,7 @@ import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo 
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
-import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, undoMail, webMail } from "./mail";
+import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, keepMail, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
@@ -1457,6 +1457,8 @@ function documentPath(path: string): string | null {
 /* Rejected: the documents are deleted a week later (a status can be set by mistake). What they applied to stays.
  * Applications that were already rejected when this started are only cleaned from Settings. */
 const REJECTED = join(DATA_DIR, "rejected.json");
+/** When each application was rejected ("old": already rejected when Radar started counting). */
+export const rejectedSince = () => readJson<Record<string, string>>(REJECTED, {});
 function rejectedFiles(old: boolean): { key: string; files: string[] }[] {
   const { rows } = readTracker(), keys = rowKeys(rows), since = readJson<Record<string, string>>(REJECTED, {}), gone = (r: Row) => normStatus(r.status || "") === "rejected";
   const pdfs = (r: Row) => [docPdf(r.cv_file, "cv"), docPdf(r.cover_letter_file, "cover")].filter((f): f is string => !!f && /^(cv\/main_|cover_letters\/|documents\/applications\/)/.test(f) && !/example/i.test(f)).map(f => resolve(ROOT, f));
@@ -1697,6 +1699,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/load") { await loadMail(); return json(mailState()); }
         if (m === "POST" && p === "/api/mail/brief") { await brief(); return json(mailState()); }
         if (m === "POST" && p === "/api/mail/mark") { markMail(body); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/keep") { await keepMail(body.on === true); return json(mailState()); }
+        if (m === "POST" && p === "/api/mail/search") return json({ ids: await searchMail(String(body.q ?? "").slice(0, 200)) });
         if (m === "POST" && p === "/api/mail/undo") { undoMail(String(body.id)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
         if (m === "POST" && p === "/api/mail/talk") { const t = await conversation(String(body.id)), z = mailState().items.find(x => x.id === body.id); return json({ url: z ? webMail(z.box, z.thread) : null, msgs: t.map(x => ({ url: x.gm ? webMail(x.box, x.thread, x.gm) : null, at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) }); }
