@@ -39,7 +39,7 @@ export function fixture(root: string) {
     { id: "n1", text: "Asked about shadow maps and frame pacing.", appKey: key(rows[1]), pinned: true, createdAt: at(-5, 10), updatedAt: at(-5, 10) },
     { id: "n2", text: "Idea: write to Fabrikam's lead on LinkedIn.", appKey: null, pinned: false, createdAt: at(-1, 18), updatedAt: at(-1, 18) },
   ] }, null, 2));
-  writeFileSync(join(root, "radar", "settings.json"), JSON.stringify({ language: "es", timezone: "Europe/Madrid", seenVersion: "99.0.0",
+  writeFileSync(join(root, "radar", "settings.json"), JSON.stringify({ language: "es", timezone: "Europe/Madrid", seenVersion: "99.0.0", reminders: { on: false, leads: [] },
     profile: { name: "Alex Example", facts: { work: "Graphics programmer, C++ and Vulkan." } } }, null, 2));
   writeFileSync(join(root, "radar", "practice.json"), JSON.stringify({ topics: [
     { id: "t1", title: "Percentage-closer filtering", why: "Came up in the first call", tip: "Average several shadow-map comparisons around the point.", from: "Northwind Games", times: 2, done: false, at: at(-5, 11) },
