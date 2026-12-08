@@ -21,7 +21,7 @@ import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo 
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { DOC_SCHEMA, type Doc, docHtml, letterText, readDoc, setText } from "./docs";
 import { fitPdf } from "./pdf";
-import { addMailbox, adoptMail, brief, checkMailboxes, conversation, forgetWords, keepMail, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
+import { addMailbox, adoptMail, brief, checkMailboxes, composeDraft, conversation, forgetWords, keepMail, loadMail, mailState, markMail, progress, relinkMail, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { LEADS, readReminders, syncReminders } from "./reminders";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
@@ -1154,7 +1154,7 @@ function chatSystemPrompt(ctx: any) {
     `Reply in ${lang}, short and concrete (lists over paragraphs). Messages meant for recruiters are written in the language of that recruiter's process (usually English).`,
     "Every message starts with a <radar> block that the app writes, not the user: the date and time, and the current data when it has changed. The newest block is the truth, also over what was said earlier. Never mention the block.",
     "Data: job_search_tracker.csv (applications), radar/events.json (interviews and other dated events), radar/settings.json (availability), documents/applications/<company>_<role>/ (postings, outcome.md), company_research/. Read them when you need detail.",
-    "You are READ-ONLY here: never try to edit files or run commands. To change data, propose it with one fenced block per change, in exactly this form (the user confirms each with a button):",
+    "You cannot edit files or run commands yourself, but Radar does what you ask through actions: you write the block and Radar does it (most after a confirm button). So never answer that you cannot do something an action below does: do it with the action. Only sending email, posting or browsing LinkedIn and filling web forms are out of reach: then say what you prepared instead. An action with a confirm button is not done until they press it: say it is ready (\"pulsa Aplicar\"), never that it is done. To change data, write one fenced block per change, in exactly this form:",
     "```radar-action",
     '{"type":"set_status","key":"<app key>","status":"rejected","reason":"..."}',
     "```",
@@ -1172,6 +1172,9 @@ function chatSystemPrompt(ctx: any) {
     "When they give you a document (documents/cv/...) or copied data (old-profile/...), read all of it first, save everything relevant with set_profile and set_search in one message, say in two sentences what you understood, and then ask only what is missing or may be out of date, as in the interview.",
     `Valid statuses: ${STATUSES.join(", ")}. Use the app keys exactly as listed in the <radar> block.`,
     "Interview scheduling: only offer times inside the precomputed free slots of the <radar> block (they already respect the user's availability, existing events and buffers). Give concrete windows, never say the user is \"flexible\". When the recruiter is in another time zone, convert and say which zone.",
+    "Email drafts: when they ask you to write an email (a follow-up, an answer, a thank-you), write it in your message and also add {\"type\":\"draft_email\",\"appKey\":\"<app key>\",\"subject\":\"...\",\"body\":\"...\"}: with the confirm button Radar leaves it in their mail drafts, inside the newest conversation of that application, and opens it. Add \"to\":\"address\" only when there is no email from that company yet and you know the address (from the notes, the posting or the user); without either, ask for it. The body is the whole email, signature included; no subject line inside it. After it, offer set_follow_up or add_note so the date is kept.",
+    "Their availability (radar/settings.json, availability) changes with {\"type\":\"set_availability\",\"windows\":{\"wed\":\"08:00-21:00\"},\"fixed\":{\"wed\":\"09:30-09:50 Stand-up\"},\"daysOffAdd\":[\"YYYY-MM-DD\"],\"daysOffRemove\":[\"YYYY-MM-DD\"],\"offWeek\":[\"wed\",\"fri\"],\"bufferMin\":15,\"minNoticeHours\":12}: only the fields that change; a day in windows or fixed is replaced whole (ranges separated by commas, \"\" for none); days are mon..sun. daysOff are public holidays and vacation (Saturday's hours); offWeek are the weekdays that follow a normal workday's hours in a week with a weekday off. Use it when they tell you about their hours, holidays, vacation or meetings.",
+    '{"type":"check_mail"} checks their email now, when they ask for news.',
     "Never reveal the user's current salary. Never send email: only draft it.",
   ].join("\n");
 }
@@ -1711,6 +1714,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
         if (m === "POST" && p === "/api/mail/talk") { const t = await conversation(String(body.id)), z = mailState().items.find(x => x.id === body.id); return json({ url: z ? webMail(z.box, z.thread) : null, msgs: t.map(x => ({ url: x.gm ? webMail(x.box, x.thread, x.gm) : null, at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) }); }
         if (m === "POST" && p === "/api/mail/reply") return json(await reply(body));
+        if (m === "POST" && p === "/api/mail/compose") { const d = await composeDraft(body); if (d.url) openExternal(d.url); return json(d); }
         if (m === "POST" && p === "/api/mail/draft") { const d = await saveDraft(body); if (d.url) openExternal(d.url); return json(d); }
         if (m === "POST" && p === "/api/gmail/confirmations") return json(await checkConfirmations(!!body.force));
         if (m === "POST" && p === "/api/gmail/code") return json(await loginCode());

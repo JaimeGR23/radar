@@ -4,6 +4,15 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.20.0", es: [
+    "El chat de Claude hace más cosas por ti: pídele un correo (un seguimiento, una respuesta) y te lo deja en los borradores de tu correo, dentro de la conversación con la empresa; tú lo revisas y lo envías.",
+    "También cambia tus horarios si se lo dices: días libres y vacaciones, franjas de cada día y reuniones fijas. Y revisa el correo cuando le preguntas por novedades.",
+    "Antes de cambiar nada te enseña qué va a hacer, y lo hace al pulsar Aplicar. Ya no te dice que no puede hacer cosas que Radar sí sabe hacer.",
+  ], en: [
+    "The Claude chat does more for you: ask it for an email (a follow-up, an answer) and it leaves it in your mail drafts, inside the conversation with the company; you check it and send it.",
+    "It also changes your hours when you tell it: days off and vacation, each day's times and fixed meetings. And it checks your email when you ask for news.",
+    "Before changing anything it shows what it will do, and does it when you press Apply. It no longer says it cannot do things Radar can do.",
+  ] },
   { version: "1.19.0", es: [
     "Chats de LinkedIn: cuando en la conversación queda cerrada una cita, Radar te ofrece apuntarla en el calendario con un botón. Si ya está, lo dice: «En tu calendario».",
     "Lo importante dice qué ha anotado Radar de cada correo: el estado de la candidatura y la cita en el calendario. Si falta la fecha, puedes apuntarla desde ahí.",
