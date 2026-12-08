@@ -48,7 +48,7 @@ function renderOverview(){
 
   const open=apps.filter(a=>OPEN_ST.includes(a.status)), inter=apps.filter(a=>a.status==="interview"||a.status==="offer");
   const last30=apps.filter(a=>a.status!=="drafted"&&daysSince(a.date)!=null&&daysSince(a.date)<=30);
-  const sent=apps.filter(a=>a.status!=="drafted"), answered=sent.filter(a=>["interview","offer","hired","rejected","offer_declined"].includes(a.status)).length;
+  const sent=apps.filter(a=>a.status!=="drafted"&&/^\d{4}-\d{2}-\d{2}/.test(a.date||"")), answered=sent.filter(replied).length; // the same count as in Insights
   const go=(f)=>()=>{ state.filter=f; setView("apps"); };
   $("#tiles").replaceChildren(...[[inter.length,"tInterview",go("interview")],[open.length,"tOpen",go("open")],[last30.length,"t30",go("all")],[sent.length?Math.round(100*answered/sent.length)+"%":"–","tResp",go("all")]].map(([n,k,fn])=>h("button",{class:"tile",onclick:fn},h("div",{class:"n mono",text:String(n)}),h("div",{class:"t",text:T(k)}))));
   renderWeekStrip(); renderTopJobs();
@@ -74,6 +74,7 @@ function renderOverview(){
   }
   const staleN=apps.filter(isStale).length;
   if(staleN) todo.push({ico:"…",cls:"st-withdrawn",t:T("todoStale",staleN),s:T("todoStaleSub"),go:()=>{ state.filter="stale"; state.appsMode="table"; setView("apps"); },o:4});
+  for(const c of chatsWaiting()) todo.push({ico:"in",cls:"st-drafted",t:L2(`Responder en LinkedIn a ${c.name}`,`Answer ${c.name} on LinkedIn`),s:c.say||(chatState(c)==="new"?L2("Mensaje nuevo: pega la conversación para verla aquí","New message: paste the conversation to see it here"):""),go:()=>{ setView("mail"); setTimeout(()=>$("#ml-li")?.scrollIntoView({block:"start"}),50); },o:-1});
   for(const g of topMail().filter(g=>g.wait)) todo.push({ico:"@",cls:"st-drafted",t:L2(`Responder a ${g.name}`,`Answer ${g.name}`),s:g.say,go:()=>openTalk(g.wait.id),o:-1});
   todo.sort((x,y)=>x.o-y.o);
   $("#todo-count").textContent=todo.length?String(todo.length):"";
@@ -85,7 +86,7 @@ function renderOverview(){
   const col={drafted:"var(--amber)",applied:"var(--slate)",interview:"var(--accent)",offer:"var(--good)",hired:"var(--good)",rejected:"var(--bad)",no_response:"var(--faint)",withdrawn:"var(--faint)"};
   $("#funnel").replaceChildren(...order.filter(s=>counts[s]||["drafted","applied","interview","offer","rejected"].includes(s)).map(s=>h("div",{class:"fn-row"},h("span",{text:stLabel(s)}),h("div",{class:"fn-bar"},h("span",{style:`width:${(100*counts[s]/max).toFixed(1)}%;background:${col[s]}`})),h("span",{class:"mono",style:"text-align:right",text:String(counts[s])}))));
 
-  const acts=[]; for(const a of apps) for(const n of datedNotes(a.notes).slice(-3)) acts.push({...n,a});
+  const acts=[]; for(const a of apps) for(const n of datedNotes(a.notes).slice(-3)) acts.push({...n,text:niceNote(n.text),a});
   acts.sort((x,y)=>y.date.localeCompare(x.date));
   $("#activity").replaceChildren(...(acts.length?acts.slice(0,8).map(x=>h("button",{class:"act-item",style:"border:0;background:none;text-align:left;padding:0",onclick:()=>openApp(x.a.key)},h("span",{class:"mono faint",style:"font-size:12px",text:fmtYmd(x.date,{day:"numeric",month:"short"})}),h("span",{},h("b",{text:x.a.company+" "}),h("span",{class:"muted",text:x.text.length>150?x.text.slice(0,150)+"…":x.text})))):[h("div",{class:"empty",text:T("noActivity")})]));
 }
@@ -104,17 +105,17 @@ function renderWeek(body){
   const start=weekStartYmd(state.cal.anchor),days=[...Array(7)].map((_,i)=>addDaysYmd(start,i)),today=todayYmd();
   $("#cal-title").textContent=`${fmtYmd(days[0],{day:"numeric",month:"short"})} – ${fmtYmd(days[6],{day:"numeric",month:"long",year:"numeric"})}`;
   const grid=h("div",{class:"week"}); grid.append(h("div",{class:"wk-h"}));
-  for(const d of days) grid.append(h("div",{class:"wk-h"+(d===today?" today":"")},h("span",{class:"muted",text:fmtYmd(d,{weekday:"short"})}),h("b",{text:String(parseYmd(d).d)})));
+  for(const d of days) grid.append(h("div",{class:"wk-h"+(d===today?" today":"")},h("span",{class:"muted",text:fmtYmd(d,{weekday:"short"})}),h("b",{text:String(parseYmd(d).d)}),(state.avail.daysOff||[]).includes(d)?h("span",{class:"wk-off",text:L2("día libre","day off")}):hoursOf(d)!==wdOfYmd(d)?h("span",{class:"wk-off",title:L2("Semana con un día libre: horario de un día normal de trabajo","A week with a day off: a normal workday's hours"),text:L2("horario normal","normal hours")}):null));
   const hours=h("div",{class:"wk-hours"}); for(let x=H0;x<H1;x++) hours.append(h("div",{text:`${x}:00`})); grid.append(hours);
   const total=(H1-H0)*60,pos=m=>((m-H0*60)/total*100);
   for(const d of days){
-    const col=h("div",{class:"wk-col",style:`height:${(H1-H0)*PXH}px`,title:T("clickToAdd")}),wd=wdOfYmd(d);
+    const col=h("div",{class:"wk-col",style:`height:${(H1-H0)*PXH}px`,title:T("clickToAdd")}),wd=hoursOf(d);
     const ghost=h("div",{class:"ghost"}); col.append(ghost);
     const minAt=(ev)=>{ const r=col.getBoundingClientRect(); return Math.max(H0*60,Math.min(H1*60-15,Math.round(((ev.clientY-r.top)/r.height*total+H0*60)/15)*15)); };
     col.addEventListener("mousemove",ev=>{ if(ev.target.closest(".ev")){ ghost.style.display="none"; return; } ghost.style.display=""; const m=minAt(ev); ghost.style.top=pos(m)+"%"; ghost.textContent=`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`; });
     col.addEventListener("click",ev=>{ if(ev.target.closest(".ev")) return; const m=minAt(ev),{y,mo,dd}={y:parseYmd(d).y,mo:parseYmd(d).m,dd:parseYmd(d).d}; openEventForm({start:zoned(y,mo,dd,Math.floor(m/60),m%60).toISOString(),durationMin:60}); });
     for(const r of (state.avail.windows?.[wd]||[]).map(parseRange).filter(Boolean)){ const a=Math.max(r.a,H0*60),b=Math.min(r.b,H1*60); if(b>a) col.append(h("div",{class:"avail",style:`top:${pos(a)}%;height:${(b-a)/total*100}%`})); }
-    for(const r of (state.avail.fixed?.[wd]||[]).map(parseRange).filter(Boolean)){ const a=Math.max(r.a,H0*60),b=Math.min(r.b,H1*60); if(b>a) col.append(h("div",{class:"fixed",style:`top:${pos(a)}%;height:${(b-a)/total*100}%`,title:r.label||T("lgFixed")})); }
+    for(const r of (state.avail.fixed?.[fixedDay(d)]||[]).map(parseRange).filter(Boolean)){ const a=Math.max(r.a,H0*60),b=Math.min(r.b,H1*60); if(b>a) col.append(h("div",{class:"fixed",style:`top:${pos(a)}%;height:${(b-a)/total*100}%`,title:r.label||T("lgFixed")})); }
     for(const e of eventsList()){
       if(e.status==="cancelled") continue;
       if(isTimed(e)&&ymd(new Date(e.start))===d){
@@ -571,3 +572,10 @@ function openContacts(j){
       return h("section",{class:"pf-sec",style:"margin-top:12px"},h("div",{class:"pf-sh"},h("h2",{text:c.name})),c.position?h("div",{class:"muted",text:c.position}):null,msg,
         h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"btn primary",onclick:e=>copyText(msg.value,msg)},L2("Copiar mensaje","Copy message")),u?h("a",{class:"btn",href:u,target:"_blank",rel:"noopener noreferrer"},L2("Abrir su LinkedIn","Open their LinkedIn")):null)); }));
 }
+/** Radar's own lines in the notes, said in words: "status -> rejected (radar): email." is "Rechazada (por un correo)". */
+function niceNote(t){ const why=r=>r==="email"?L2(" (por un correo)"," (from an email)"):r==="undone"?L2(" (deshecho)"," (undone)"):r==="radar"||!r?"":` (${r})`;
+  let m=/^status -> (\w+) \(radar\)(?:: (.+?))?\.?$/.exec(t); if(m) return stLabel(m[1])+why(m[2]);
+  m=/^applied \((\w+)\)\.?$/.exec(t); if(m) return L2("Marcada como enviada","Marked as sent")+why(m[1]);
+  m=/^Follow-up ~(\d{4}-\d\d-\d\d) \(radar\)\.?$/.exec(t); if(m) return L2("Seguimiento para el ","Follow-up on ")+fmtYmd(m[1],{day:"numeric",month:"short"});
+  if(/^Follow-up cleared \(radar\)\.?$/.test(t)) return L2("Seguimiento quitado","Follow-up removed");
+  return t; }

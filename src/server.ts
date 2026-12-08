@@ -15,7 +15,7 @@ import { INDEX_HTML } from "./web/page";
 import { readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
 import { type Contact, contactMatcher, parseConnections } from "./contacts";
-import { chatMeeting, discardChat, importMessages, markChat, pasteChat, restoreChat, think } from "./chats";
+import { chatMeeting, discardChat, newChat, importMessages, markChat, pasteChat, restoreChat, think } from "./chats";
 import { listPostings } from "../portals/company-boards/src/boards";
 import { TOPICS, copyOldFiles, findOldData, officeText, oldData, topicsFromRepo } from "./profile";
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
@@ -1707,7 +1707,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/mail/mark") { markMail(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/mail/keep") { await keepMail(body.on === true); return json(mailState()); }
         if (m === "POST" && p === "/api/mail/search") return json({ ids: await searchMail(String(body.q ?? "").slice(0, 200)) });
-        if (m === "POST" && p === "/api/mail/undo") { undoMail(String(body.id)); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/mail/undo") return json({ ok: true, ...undoMail(String(body.id)) });
         if (m === "POST" && p === "/api/mail/adopt") return json(adoptMail(body));
         if (m === "POST" && p === "/api/mail/talk") { const t = await conversation(String(body.id)), z = mailState().items.find(x => x.id === body.id); return json({ url: z ? webMail(z.box, z.thread) : null, msgs: t.map(x => ({ url: x.gm ? webMail(x.box, x.thread, x.gm) : null, at: x.at, from: x.from, mine: x.mine, subject: x.subject, text: x.text })) }); }
         if (m === "POST" && p === "/api/mail/reply") return json(await reply(body));
@@ -1728,6 +1728,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/linkedin/mark") return json(markChat(body));
         if (m === "POST" && p === "/api/linkedin/import") return json(importMessages(body));
         if (m === "POST" && p === "/api/news/seen") { newsSeen(); return json({ ok: true }); }
+        if (m === "POST" && p === "/api/linkedin/new") return json(await newChat(body));
         if (m === "POST" && p === "/api/linkedin/meeting") { const r = chatMeeting(body); syncReminders(); return json(r); }
         if (m === "POST" && p === "/api/linkedin/think") return json(await think(body));
         if (m === "POST" && p === "/api/linkedin/discard") { discardChat(body); return json({ ok: true }); }

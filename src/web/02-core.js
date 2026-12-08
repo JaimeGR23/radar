@@ -84,7 +84,9 @@ function hoursOf(day,A=state.avail){ const off=new Set(A.daysOff||[]), wd=wdOfYm
   const mon=addDaysYmd(day,-((DAYS.indexOf(wd)+6)%7)); if(!WORKDAYS.some((_,i)=>off.has(addDaysYmd(mon,i)))) return wd;
   return WORKDAYS.find(d=>!as.includes(d)&&(A.windows?.[d]||[]).length)||wd; }
 function dayWindows(day){ const wd=hoursOf(day),{y,m,d}=parseYmd(day); return (state.avail.windows?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
-function fixedBlocks(day){ const wd=hoursOf(day),{y,m,d}=parseYmd(day); return (state.avail.fixed?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
+/** Fixed meetings follow the real weekday (a stand-up is still on in the office), and there are none on a day off. */
+const fixedDay=day=>(state.avail.daysOff||[]).includes(day)?null:wdOfYmd(day);
+function fixedBlocks(day){ const wd=fixedDay(day),{y,m,d}=parseYmd(day); return (state.avail.fixed?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
 /** Free intervals of one day: availability windows minus events (with buffer), fixed meetings and the notice period. */
 function freeIntervals(day,{buf=state.avail.bufferMin??15,notice=Date.now()+(state.avail.minNoticeHours??12)*3600000}={}){
   const blocks=[...busyIntervals(buf),...fixedBlocks(day)], out=[];
