@@ -861,3 +861,10 @@ body{overflow-x:clip}
 .ml-li-draft{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--accent);border-radius:var(--r);padding:10px 12px;margin-top:4px}.ml-li-draft-t{width:100%;resize:vertical;font:inherit}
 .ap-chat{border-top:0;padding:8px 0}
 .ml-li-draft .dv-ask{padding:0;border:0}.ml-li-draft .ml-talk{max-height:300px;overflow:auto}
+/* each LinkedIn chat its own card, so two chats never read as one */
+#ml-li .ml-chat{border:1px solid var(--line);border-radius:calc(var(--r) * 1.5);background:var(--surface-2);padding:14px 16px;margin:0 0 14px;gap:8px}
+#ml-li .ml-chat.st-new,#ml-li .ml-chat.st-reply{border-left:3px solid var(--accent)}
+#ml-li .ml-chat.st-waiting{background:transparent;border-style:dashed}#ml-li .ml-chat.st-waiting.small{padding:10px 14px;gap:6px}
+#ml-li .ml-chat.st-waiting.small .ml-li-talk{max-height:none;padding:0}#ml-li .ml-chat.st-waiting.small .msg{font-size:13px;opacity:.85}
+#ml-li .ml-chat.st-closed{background:transparent}
+#ml-li > ul{margin:8px 0 0;padding:0;list-style:none}

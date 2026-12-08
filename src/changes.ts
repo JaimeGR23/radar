@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.17.1", es: [
+    "Chats de LinkedIn: escribir ya no te devuelve arriba de la página, y cada chat va en su propia tarjeta.",
+    "«Ya le he respondido» añade al chat la respuesta que enviaste, y el chat se queda pequeño mientras esperas su respuesta.",
+  ], en: [
+    "LinkedIn chats: typing no longer takes you back to the top of the page, and each chat has its own card.",
+    "\"I have replied\" adds the answer you sent to the chat, and the chat stays small while you wait for theirs.",
+  ] },
   { version: "1.17.0", es: [
     "Respuestas de LinkedIn: habla con Claude sobre la respuesta que te propone («este miércoles no puedo», «más corto») y la reescribe.",
     "Claude te explica cada propuesta: qué horas ofrece y cuáles deja fuera, por ejemplo porque ya tienes una entrevista.",

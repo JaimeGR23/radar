@@ -158,3 +158,4 @@ describe("whose turn it is", () => {
     expect([c.state, c.draft, c.done]).toEqual(["new", undefined, false]);
   });
 });
+
