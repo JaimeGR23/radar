@@ -144,3 +144,23 @@ export function importMessages(b: any): { matched: number; conversations: number
   const d = doc(), r = checkExport(d.chats, msgs); keep({ chats: r.chats, exportAt: new Date().toISOString() });
   return { matched: r.matched, conversations: new Set(msgs.map(m => m.conv)).size };
 }
+
+/* ---- dismissed: gone without a trace; if they write again it is a new chat ---- */
+export const withoutChat = (chats: Chat[], id: string) => chats.filter(c => c.id !== id);
+const str = (v: unknown, n: number) => typeof v === "string" ? v.slice(0, n) : "";
+const iso = (v: unknown) => typeof v === "string" && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString();
+/** A chat brought back by "Undo", rebuilt from what the window sends: links are made again here, never taken from it. */
+export function cleanChat(x: any): Chat | null {
+  if (!x || typeof x.id !== "string" || !/^[\w=+.-]{1,200}$/.test(x.id)) return null;
+  const s = slug(str(x.profile, 300));
+  return {
+    id: x.id, name: str(x.name, 80), headline: str(x.headline, 200), profile: s ? `https://www.linkedin.com/in/${encodeURIComponent(s)}` : "",
+    url: `https://www.linkedin.com/messaging/thread/${encodeURIComponent(x.id).replace(/%3D/g, "=")}/`, at: iso(x.at), first: iso(x.first ?? x.at),
+    count: Math.max(1, Math.min(999, Number(x.count) || 1)), appKey: typeof x.appKey === "string" ? x.appKey.slice(0, 300) : null, done: !!x.done,
+    ...(x.text ? { text: redact(str(x.text, 20000)), pastedAt: iso(x.pastedAt) } : {}), ...(x.say ? { say: str(x.say, 240) } : {}),
+    ...(Array.isArray(x.export) ? { export: x.export.slice(0, 200).map((m: any) => ({ at: str(m?.at, 40), from: str(m?.from, 120), text: redact(str(m?.text, 5000)), them: !!m?.them })) } : {}),
+    check: x.check === "same" || x.check === "more" ? x.check : null,
+  };
+}
+export function discardChat(b: any) { const d = doc(); find(d, b.id); keep({ ...d, chats: withoutChat(d.chats, String(b.id)) }); }
+export function restoreChat(b: any) { const c = cleanChat(b?.chat), d = doc(); if (!c) throw new HttpError(400, "Bad chat"); if (!d.chats.some(x => x.id === c.id)) keep({ ...d, chats: [...d.chats, c].sort((a, b) => b.at.localeCompare(a.at)) }); }

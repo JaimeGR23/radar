@@ -120,3 +120,20 @@ describe("pasting again after the export", () => {
     expect(recheck({ ...c, text: undefined })).toBeNull();
   });
 });
+
+describe("dismissing a chat", () => {
+  test("it goes completely; if they write again it is a new chat", () => {
+    const { withoutChat } = require("./chats");
+    const chats = addNotices([], [notice("t1", "2026-12-07T10:00:00.000Z"), notice("t2", "2026-12-07T11:00:00.000Z")], () => null);
+    const left = withoutChat(chats, "t1");
+    expect(left.map((c: Chat) => c.id)).toEqual(["t2"]);
+    expect(addNotices(left, [notice("t1", "2026-12-09T10:00:00.000Z")], () => null).find(c => c.id === "t1")).toMatchObject({ count: 1, first: "2026-12-09T10:00:00.000Z" });
+  });
+  test("undo brings back only a well-formed chat", () => {
+    const { cleanChat } = require("./chats");
+    const c = { ...addNotices([], [notice("t1", "2026-12-07T10:00:00.000Z")], () => "b")[0], text: "hola 12345678Z" };
+    expect(cleanChat(c)).toMatchObject({ id: "t1", name: "Ana P.", appKey: "b", text: "hola ⟦DNI⟧", url: "https://www.linkedin.com/messaging/thread/t1/" });
+    expect(cleanChat({ ...c, url: "https://evil.example/x" }).url).toBe("https://www.linkedin.com/messaging/thread/t1/");
+    expect(cleanChat({ ...c, id: "../../x" })).toBeNull(); expect(cleanChat(null)).toBeNull();
+  });
+});
