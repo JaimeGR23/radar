@@ -987,3 +987,7 @@ dialog.find::backdrop{background:rgba(1,4,9,.55)}
 .find-foot kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;margin-right:2px;background:var(--surface-2)}
 .find-w{font-size:12px;color:var(--faint);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic}
 .find-k{white-space:nowrap} @media (max-width:900px){ .find-k{display:none} .find-btn{padding:0;width:32px;justify-content:center} }
+/* ---- empty screens on a new profile ---- */
+.first-steps{padding:28px 24px;max-width:640px} .first-steps h3{margin:0 0 6px;font-size:16px} .first-steps p{margin:0 0 16px;line-height:1.55}
+#board > .first-steps{grid-column:1/-1}
+#view-insights.ins-empty > :not(.page-title):not(#ins-none){display:none}

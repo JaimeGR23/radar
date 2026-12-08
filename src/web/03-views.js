@@ -178,6 +178,8 @@ function appCard(a){
     ne?h("div",{class:"nextev",text:`${T("k_"+ne.kind)} · ${isTimed(ne)?fmtShort(new Date(ne.start))+" "+hm(new Date(ne.start)):ne.date?fmtYmd(ne.date):T("tbd")}`}):null,
     h("div",{class:"ft"},a.fit!=null?h("span",{class:"fit",text:`${T("fit")} ${a.fit}`}):null,ds!=null?h("span",{text:T("daysAgo",ds)}):null,isStale(a)?h("span",{class:"stale",text:T("quietDays",daysQuiet(a))}):null,!["applied","interview","drafted"].includes(a.status)?statusPill(a.status):null));
 }
+/** An empty screen that says what it is for and what to do first. */
+function firstSteps(title,text,acts){ return h("div",{class:"card first-steps"},h("h3",{text:title}),h("p",{class:"muted",text}),h("div",{class:"row"},...acts.map(([t,go,main])=>h("button",{class:"btn"+(main?" primary":""),onclick:go},t)))); }
 function renderBoard(){
   renderFilters();
   const fuN=followDueCount(), fb=$("#fu-btn"); fb.hidden=!fuN; fb.textContent=L2(`Seguimientos (${fuN})`,`Follow-ups (${fuN})`); fb.title=L2("Candidaturas sin noticias: Claude escribe un correo para cada una","Quiet applications: Claude writes an email for each one");
@@ -190,6 +192,8 @@ function renderBoard(){
   const s=state.sort; list.sort((x,y)=>s==="fit"?(y.fit??-1)-(x.fit??-1):s==="company"?String(x.company).localeCompare(String(y.company)):String(y.date||"").localeCompare(String(x.date||"")));
   const board=$("#board"); board.replaceChildren();
   if(!state.loaded){ board.append(h("div",{class:"empty",text:T("loadingApps")})); return; }
+  if(!state.apps.size){ board.append(firstSteps(L2("Todavía no hay candidaturas","No applications yet"),L2("Aquí verás cada empresa a la que te presentas y en qué punto está. Se llenan solas cuando preparas una oferta desde Ofertas, cuando Radar lee tu correo, o a mano.","Here you see every company you apply to and where it stands. They fill in by themselves when you prepare a posting from Postings, when Radar reads your email, or by hand."),
+    [[L2("Ver ofertas","See postings"),()=>setView("jobs"),true],[L2("Añadir una a mano","Add one by hand"),openNewApp],[L2("Conectar el correo","Connect email"),()=>setView("mail")]])); return; }
   for(const [name,sts] of [["lane_active",["interview","offer","hired"]],["lane_applied",["applied"]],["lane_drafted",["drafted"]],["lane_closed",["rejected","no_response","offer_declined","withdrawn"]]]){
     const items=list.filter(a=>sts.includes(a.status)),closed=name==="lane_closed",cap=closed&&!state.showClosed&&!q?6:items.length;
     if(!items.length&&state.filter!=="all") continue;
@@ -308,6 +312,8 @@ function tipAt(tip,host,el,text){ const r=el.getBoundingClientRect(),hr=host.get
 function renderInsights(){
   const apps=[...state.apps.values()], sent=apps.filter(a=>a.status!=="drafted"&&/^\d{4}-\d{2}-\d{2}/.test(a.date||""));
   const first=sent.map(a=>a.date.slice(0,10)).sort()[0];
+  const none=!sent.length, view=$("#view-insights"); view.classList.toggle("ins-empty",none); $("#ins-none")?.remove();
+  if(none){ view.querySelector(".page-title").after(h("div",{id:"ins-none"},firstSteps(L2("Las estadísticas llegan con tus candidaturas","Insights come with your applications"),L2("Cuando envíes candidaturas verás aquí cuántas te contestan, cuántas llegan a entrevista, qué tipo de puesto funciona mejor y cuánto tardan las empresas.","Once you send applications you see here how many get a reply, how many reach an interview, which kind of role works best and how long companies take."),[[L2("Ver ofertas","See postings"),()=>setView("jobs"),true],[L2("Ir a Candidaturas","Go to Applications"),()=>setView("apps")]]))); $("#ins-range").textContent=""; return; }
   $("#ins-range").textContent=first?`${fmtYmd(first,{day:"numeric",month:"short",year:"numeric"})} – ${fmtYmd(todayYmd(),{day:"numeric",month:"short",year:"numeric"})}`:"";
   // KPIs
   const nRep=sent.filter(replied).length, nInt=sent.filter(reachedInterview).length;
