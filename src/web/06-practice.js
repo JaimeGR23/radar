@@ -215,12 +215,23 @@ function openAvailEditor(){
   const rows=order.map(d=>{ win[d]=h("input",{type:"text",id:"av-"+d,value:(state.avail.windows?.[d]||[]).join(", ")}); fix[d]=h("input",{type:"text",id:"avf-"+d,value:(state.avail.fixed?.[d]||[]).join(", "),placeholder:T("lgFixed")}); return h("div",{class:"row"},h("div",{class:"field",style:"flex:2 1 200px"},h("label",{class:"label",for:"av-"+d},dayName(d)),win[d]),h("div",{class:"field",style:"flex:1 1 140px"},h("label",{class:"label",for:"avf-"+d},T("lgFixed")),fix[d])); });
   const buf=h("input",{type:"number",id:"av-buf",min:0,step:5,value:String(state.avail.bufferMin??15)}),notice=h("input",{type:"number",id:"av-notice",min:0,value:String(state.avail.minNoticeHours??12)});
   const tzIn=h("select",{id:"av-tz"},...[...new Set([TZ,...TZ_CHOICES])].map(z=>h("option",{value:z,selected:z===TZ},z)));
+  /* days off: public holidays and vacation. Past ones older than a month go. */
+  const old=addDaysYmd(todayYmd(),-31); let off=[...new Set(state.avail.daysOff||[])].filter(d=>d>=old).sort();
+  const offList=h("div",{class:"chips av-off"}), offIn=h("input",{type:"date",id:"av-off","aria-label":L2("Añadir día libre","Add a day off")});
+  const drawOff=()=>offList.replaceChildren(...(off.length?off.map(d=>h("span",{class:"chipf"},fmtYmd(d,{weekday:"short",day:"numeric",month:"short",year:d.slice(0,4)===todayYmd().slice(0,4)?undefined:"numeric"}),h("button",{class:"lnk",type:"button","aria-label":L2("Quitar","Remove"),onclick:()=>{ off=off.filter(x=>x!==d); drawOff(); }},"×"))):[h("span",{class:"muted",text:L2("Ninguno","None")})]));
+  const addOff=()=>{ const v=offIn.value; if(v&&!off.includes(v)){ off=[...off,v].sort(); drawOff(); } offIn.value=""; }; offIn.onchange=addOff; drawOff();
+  const ow=new Set(state.avail.offWeek||[]), owBox=Object.fromEntries(WORKDAYS.map(d=>[d,h("input",{type:"checkbox",id:"av-ow-"+d,checked:ow.has(d)})]));
   const save=async()=>{
     const windows={},fixed={};
     for(const d of order){ const p=win[d].value.split(",").map(s=>s.trim()).filter(Boolean),q=fix[d].value.split(",").map(s=>s.trim()).filter(Boolean); if([...p,...q].some(x=>!parseRange(x))){ toast(T("badRange",dayName(d))); return; } windows[d]=p; if(q.length) fixed[d]=q; }
-    if(await write(()=>api("/api/settings",{method:"POST",body:JSON.stringify({timezone:tzIn.value,availability:{windows,fixed,bufferMin:Number(buf.value)||0,minNoticeHours:Number(notice.value)||0}})}),T("saved"))){ state.finder=null; closeLayer(); }
+    if(await write(()=>api("/api/settings",{method:"POST",body:JSON.stringify({timezone:tzIn.value,availability:{windows,fixed,bufferMin:Number(buf.value)||0,minNoticeHours:Number(notice.value)||0,daysOff:off,offWeek:WORKDAYS.filter(d=>owBox[d].checked)}})}),T("saved"))){ state.finder=null; closeLayer(); }
   };
   drawer(T("hoursT"),T("myHours"),h("div",{class:"ag-sub",text:T("hoursSub")}),...rows,
+    h("div",{class:"field"},h("label",{class:"label",for:"av-off"},L2("Días libres: festivos y vacaciones","Days off: public holidays and vacation")),
+      h("div",{class:"ag-sub",text:L2("Esos días Radar usa tu horario del sábado.","On those days Radar uses your Saturday hours.")}),offList,offIn),
+    h("div",{class:"field"},h("span",{class:"label"},L2("En una semana con algún día libre, estos días son un día normal de trabajo","In a week with a day off, these days are a normal workday")),
+      h("div",{class:"ag-sub",text:L2("Por ejemplo, si ese día no te dejan teletrabajar o salir antes. Radar usa tu horario de un día normal.","For example, if you cannot work from home or leave early then. Radar uses a normal workday's hours.")}),
+      h("div",{class:"row av-ow"},...WORKDAYS.map(d=>h("label",{for:"av-ow-"+d},owBox[d]," ",dayName(d))))),
     h("div",{class:"row"},h("div",{class:"field"},h("label",{class:"label",for:"av-buf"},T("buffer")),buf),h("div",{class:"field"},h("label",{class:"label",for:"av-notice"},T("notice")),notice),h("div",{class:"field"},h("label",{class:"label",for:"av-tz"},T("tzL")),tzIn)),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel"))));
 }

@@ -868,3 +868,4 @@ body{overflow-x:clip}
 #ml-li .ml-chat.st-waiting.small .ml-li-talk{max-height:none;padding:0}#ml-li .ml-chat.st-waiting.small .msg{font-size:13px;opacity:.85}
 #ml-li .ml-chat.st-closed{background:transparent}
 #ml-li > ul{margin:8px 0 0;padding:0;list-style:none}
+.av-off{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.av-off .chipf{display:inline-flex;gap:6px;align-items:center}.av-ow{gap:14px;flex-wrap:wrap}.av-ow label{display:inline-flex;gap:6px;align-items:center}

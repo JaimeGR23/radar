@@ -76,8 +76,15 @@ function statusPill(s){ return h("span",{class:"pill st-"+s,text:stLabel(s)}); }
 
 /* ---------------- availability & slots ---------------- */
 function busyIntervals(buf){ return eventsList().filter(e=>isTimed(e)&&e.status!=="cancelled").map(e=>[new Date(e.start).getTime()-buf*60000,evEnd(e).getTime()+buf*60000]); }
-function dayWindows(day){ const wd=wdOfYmd(day),{y,m,d}=parseYmd(day); return (state.avail.windows?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
-function fixedBlocks(day){ const wd=wdOfYmd(day),{y,m,d}=parseYmd(day); return (state.avail.fixed?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
+/** Which day's hours a date follows. A day off (public holiday, vacation) follows Saturday's. In a week with a day off, the
+ *  days in offWeek (e.g. a remote Wednesday, an early Friday) follow a normal workday's: some employers allow neither then. */
+const WORKDAYS=["mon","tue","wed","thu","fri"];
+function hoursOf(day,A=state.avail){ const off=new Set(A.daysOff||[]), wd=wdOfYmd(day); if(off.has(day)) return "sat";
+  const as=(A.offWeek||[]).filter(d=>WORKDAYS.includes(d)); if(!as.includes(wd)) return wd;
+  const mon=addDaysYmd(day,-((DAYS.indexOf(wd)+6)%7)); if(!WORKDAYS.some((_,i)=>off.has(addDaysYmd(mon,i)))) return wd;
+  return WORKDAYS.find(d=>!as.includes(d)&&(A.windows?.[d]||[]).length)||wd; }
+function dayWindows(day){ const wd=hoursOf(day),{y,m,d}=parseYmd(day); return (state.avail.windows?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
+function fixedBlocks(day){ const wd=hoursOf(day),{y,m,d}=parseYmd(day); return (state.avail.fixed?.[wd]||[]).map(parseRange).filter(Boolean).map(r=>[zoned(y,m,d,Math.floor(r.a/60),r.a%60).getTime(),zoned(y,m,d,Math.floor(r.b/60),r.b%60).getTime()]); }
 /** Free intervals of one day: availability windows minus events (with buffer), fixed meetings and the notice period. */
 function freeIntervals(day,{buf=state.avail.bufferMin??15,notice=Date.now()+(state.avail.minNoticeHours??12)*3600000}={}){
   const blocks=[...busyIntervals(buf),...fixedBlocks(day)], out=[];

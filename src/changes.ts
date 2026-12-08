@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.18.0", es: [
+    "Días libres: apunta tus festivos y vacaciones en «Horarios para entrevistas». Esos días Radar usa tu horario del sábado.",
+    "Si en las semanas con un día libre no puedes teletrabajar o salir antes, marca esos días: Radar los trata como un día normal de trabajo al proponer horas.",
+  ], en: [
+    "Days off: add your public holidays and vacation in \"Interview hours\". On those days Radar uses your Saturday hours.",
+    "If in a week with a day off you cannot work from home or leave early, tick those days: Radar treats them as a normal workday when it offers times.",
+  ] },
   { version: "1.17.2", es: [
     "Arreglado: con la copia cifrada activada, revisar el correo podía fallar con «y is not a function» cuando llegaban correos nuevos.",
   ], en: [
