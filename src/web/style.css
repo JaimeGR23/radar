@@ -860,3 +860,4 @@ body{overflow-x:clip}
 .ml-li-meta{font-size:11.5px;opacity:.75}.ml-li-said{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
 .ml-li-draft{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--accent);border-radius:var(--r);padding:10px 12px;margin-top:4px}.ml-li-draft-t{width:100%;resize:vertical;font:inherit}
 .ap-chat{border-top:0;padding:8px 0}
+.ml-li-draft .dv-ask{padding:0;border:0}.ml-li-draft .ml-talk{max-height:300px;overflow:auto}

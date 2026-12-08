@@ -283,7 +283,7 @@ function renderNotes(){
 }
 
 /* ---- LinkedIn messages: the email says who wrote; the person pastes the conversation ---- */
-const li={old:false,edit:new Set(),open:new Set(),busy:new Set(),all:new Set()};
+const li={old:false,edit:new Set(),open:new Set(),busy:new Set(),all:new Set(),drafts:new Map(),asking:new Map()};
 const LI_WHY=()=>L2("LinkedIn no deja que ningún programa abra ni lea tus mensajes por ti: sus normas prohíben el acceso automático y podrían restringirte la cuenta. Por eso Radar solo usa el correo que LinkedIn te manda cuando alguien te escribe (quién es, cuándo y el enlace al chat). Tú abres el chat, copias la conversación y la pegas aquí. Una vez al mes puedes subir el export oficial de LinkedIn (messages.csv) para comprobar que no falta nada.",
   "LinkedIn does not let any program open or read your messages for you: its rules forbid automated access and your account could be restricted. So Radar only uses the email LinkedIn sends when someone writes (who, when and the link to the chat). You open the chat, copy the conversation and paste it here. Once a month you can upload LinkedIn's official export (messages.csv) to check nothing is missing.");
 const LI_EXPORT=()=>L2("En LinkedIn: Ajustes › Privacidad de datos › Obtener una copia de tus datos › Mensajes. Llega por correo un archivo con messages.csv dentro.","On LinkedIn: Settings › Data privacy › Get a copy of your data › Messages. A file with messages.csv inside arrives by email.");
@@ -315,15 +315,26 @@ async function pasteChat(c,text){ li.busy.add(c.id); renderChats();
   try{ const r=await api("/api/linkedin/paste",posts({id:c.id,text,slots:chatSlots()})); li.edit.delete(c.id); await load();
     toast(r.msgs?.length?L2(`${r.msgs.length} mensajes en la conversación`,`${r.msgs.length} messages in the conversation`):L2("Texto guardado","Text saved")); }catch(e){ toast(e.message); }
   li.busy.delete(c.id); renderAll(); }
-async function rethink(c){ li.busy.add(c.id); renderChats(); try{ await api("/api/linkedin/think",posts({id:c.id,slots:chatSlots()})); await load(); }catch(e){ toast(e.message); } li.busy.delete(c.id); renderAll(); }
+/** Claude writes the answer again: a new one, or with what the person asks ("this Wednesday I can't"). */
+async function rethink(c,ask){ li.busy.add(c.id); if(ask) li.asking.set(c.id,ask); renderAll();
+  try{ await api("/api/linkedin/think",posts({id:c.id,slots:chatSlots(),...(ask?{ask,draft:li.drafts.get(c.id)??c.draft}:{})})); li.drafts.delete(c.id); await load(); }catch(e){ toast(e.message); }
+  li.busy.delete(c.id); li.asking.delete(c.id); renderAll(); }
 function chatDraft(c){
   if(chatState(c)!=="reply") return null; const busy=li.busy.has(c.id);
   if(!c.draft) return state.feat?.claude&&(c.msgs?.length||c.text)?h("div",{class:"acts"},h("button",{class:"btn small ai",disabled:busy,onclick:()=>rethink(c)},busy?L2("Pensando…","Thinking…"):L2("Proponer respuesta","Suggest an answer"))):null;
-  const ta=h("textarea",{rows:Math.min(8,2+c.draft.split("\n").length),class:"ml-li-draft-t","aria-label":L2("Respuesta propuesta","Suggested answer")}); ta.value=c.draft;
-  return h("div",{class:"ml-li-draft"},h("span",{class:"label",text:L2("Respuesta propuesta por Claude · revísala y envíala tú en LinkedIn","Answer suggested by Claude · check it and send it yourself on LinkedIn")}),ta,
+  const text=li.drafts.get(c.id)??c.draft;
+  const ta=h("textarea",{rows:Math.min(8,2+text.split("\n").length),class:"ml-li-draft-t","aria-label":L2("Respuesta propuesta","Suggested answer"),readOnly:busy}); ta.value=text; ta.oninput=()=>li.drafts.set(c.id,ta.value);
+  /* what Claude says about the answer, and what the person told it */
+  const asking=li.asking.get(c.id), said=(c.talk||[]).filter(x=>x.ask||x.note);
+  const talk=said.length||busy?h("div",{class:"ml-talk","aria-live":"polite"},...said.flatMap(x=>[x.ask?h("div",{class:"msg user",text:x.ask}):null,x.note?h("div",{class:"msg bot"},h("b",{class:"ml-who",text:"Claude"}),h("span",{},...hidden(x.note))):null]).filter(Boolean),
+    ...(busy?[asking?h("div",{class:"msg user",text:asking}):null,h("div",{class:"msg bot ml-wait",role:"status"},h("span",{class:"dots"},h("i"),h("i"),h("i")),h("span",{text:asking?L2("Claude está cambiando la respuesta…","Claude is changing the answer…"):L2("Claude está escribiendo otra respuesta…","Claude is writing another answer…")}))].filter(Boolean):[])):null;
+  const ask=h("input",{type:"text",disabled:busy,placeholder:L2("Dile algo a Claude: «este miércoles no puedo», «más corto»…","Tell Claude something: \"not this Wednesday\", \"shorter\"…"),"aria-label":L2("Pide un cambio a Claude","Ask Claude for a change")});
+  const send=()=>{ const v=ask.value.trim(); if(v&&!busy) rethink(c,v); }; ask.onkeydown=e=>{ if(e.key==="Enter") send(); };
+  return h("div",{class:"ml-li-draft"},h("span",{class:"label",text:L2("Respuesta propuesta por Claude · revísala y envíala tú en LinkedIn","Answer suggested by Claude · check it and send it yourself on LinkedIn")}),ta,talk,
+    h("div",{class:"dv-ask"},ask,h("button",{class:"btn small",disabled:busy,onclick:send},L2("Cambiar","Change"))),
     h("div",{class:"acts"},h("button",{class:"btn small primary",onclick:()=>copyText(ta.value,ta)},L2("Copiar","Copy")),
       h("button",{class:"btn small",onclick:()=>api("/api/open",posts({url:c.url})).catch(e=>toast(e.message))},L2("Abrir chat","Open chat")),
-      h("button",{class:"lnk",disabled:busy,onclick:()=>rethink(c)},busy?L2("Pensando…","Thinking…"):L2("Otra propuesta","Another one")))); }
+      h("button",{class:"lnk",disabled:busy,onclick:()=>rethink(c)},busy&&!asking?L2("Pensando…","Thinking…"):L2("Empezar otra desde cero","Start another from scratch")))); }
 function chatBody(c){
   const exp=c.export?.length&&(!(c.msgs?.length||c.text)||c.check==="more")?h("details",{},h("summary",{text:L2(`Export de LinkedIn (${c.export.length} mensajes)`,`LinkedIn's export (${c.export.length} messages)`)}),
     h("div",{class:"ml-li-text"},...c.export.map(m=>h("p",{},h("b",{text:`${m.from} · ${m.at?new Date(m.at).toLocaleString(LOC(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}):""}`}),h("br"),...hidden(m.text))))):null;
