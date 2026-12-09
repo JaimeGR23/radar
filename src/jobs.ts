@@ -10,9 +10,12 @@ import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { ROOT, SELF } from "./root";
 import { mtime, pages } from "./server";
 import { CONTACTS, DATA_DIR, HttpError, MY_COMPANIES, SETTINGS, inLang, parseCsv, readJson, today, writeJson, ymd } from "./store";
-import { runTriage, trackerMatcher } from "./triage";
+import { rescueTitles, runTriage, trackerMatcher } from "./triage";
 import { currentProfile, features } from "./settings";
-import { askObject, claudeReady } from "./claude";
+import { askObject as ask, claudeReady } from "./claude";
+import { costAs } from "./costs";
+import { texts } from "./textcache";
+const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 
 /* ---------------- job postings (seen_jobs.json + live portal search) ---------------- */
 export const SEEN = join(ROOT, "job_scraper", "seen_jobs.json");
@@ -105,6 +108,7 @@ export function updateJob(body: any) {
   if (!v) throw new HttpError(404, "Posting not found");
   if (body.status !== undefined) { if (!JOB_STATUSES.includes(body.status)) throw new HttpError(400, "Unknown status");
     const back = body.status === "new", open = v.status;
+    if (body.status === "skipped" && ["new", "ranked"].includes(open)) Object.assign(v, { human: "dismissed", human_at: today() }); else if (back && v.human === "dismissed") { delete v.human; delete v.human_at; }
     v.status = back && v.rank_verdict ? "ranked" : body.status; // back on the list, and Claude has already judged it
     for (const o of Object.values<any>(doc.seen)) { // its copies on other sites go with it
       if (o === v || !sameAd(o, v)) continue;
@@ -185,7 +189,7 @@ export function classifyPosting(title: string, location: string | null, cfg: { i
   if (loc && cfg.excludePlaces && matcher(cfg.excludePlaces)(loc) && !/remote|remoto|anywhere|europe|eu\b/i.test(loc)) return false;
   return true;
 }
-export type ScrapeCfg = { wide?: boolean; lastRunAt?: string | null; lastRun?: any; include?: string; exclude?: string; sources: Record<string, any> };
+export type ScrapeCfg = { wide?: boolean; autoTriage?: boolean; firstLook?: boolean; titleNet?: boolean; lastRunAt?: string | null; lastRun?: any; include?: string; exclude?: string; sources: Record<string, any> };
 export function readScrapeCfg(): ScrapeCfg {
   const c = readJson<ScrapeCfg>(SCRAPE_CFG, { sources: {} }); if (!c.sources) c.sources = {}; return c;
 }
@@ -312,7 +316,7 @@ export async function runScrape(rejudge = false): Promise<any> {
   const cfg = readScrapeCfg(); const days = scrapeWindowDays(cfg); const tasks = scrapeTasks(cfg, days);
   if (!tasks.length) throw new HttpError(400, "Nothing to search yet: set what you are looking for in “What I search for”.");
   scrape = { running: true, startedAt: new Date().toISOString(), days, total: tasks.length, done: 0, raw: 0, bad: 0, current: "", errors: [] as string[] };
-  const results: { portal: string; r: any }[] = [];
+  const results: { portal: string; label: string; r: any }[] = [];
   const runOne = async (task: typeof tasks[number]) => {
     scrape.current = task.label;
     const r = await runCli([task.portal, ...task.args], task.portal === "eures" ? 240000 : 90000);
@@ -320,7 +324,7 @@ export async function runScrape(rejudge = false): Promise<any> {
     const failed = parsed && boardsFailed(parsed);
     if (failed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${failed}`);
     if (!parsed || failed?.startsWith("all")) { scrape.bad++; if (!parsed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
-    else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, r: x }); scrape.raw++; }
+    else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, label: task.label, r: x }); scrape.raw++; }
     scrape.done++;
   };
   (async () => {
@@ -334,8 +338,11 @@ export async function runScrape(rejudge = false): Promise<any> {
       // store
       const doc = readSeen(); const seen = doc.seen; const byUrl = new Set<string>();
       for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
-      let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [];
-      for (const { portal, r } of results) {
+      let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [], dropped: string[] = [];
+      const perQuery: Record<string, { raw: number; stored: number; relevant: number }> = {};
+      for (const t of tasks) perQuery[t.label] ??= { raw: 0, stored: 0, relevant: 0 };
+      for (const { portal, label, r } of results) {
+        perQuery[label].raw++;
         const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
         if (!title) continue;
         const u = url ? canonUrl(url) : "", loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
@@ -348,7 +355,7 @@ export async function runScrape(rejudge = false): Promise<any> {
         seen[key] = { title, company, url: link, first_seen: today(), posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
           deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli", ...((portal === "eures" || portal === "remote-boards") && relevant && r.description ? { text: r.description } : {}), ...(r.via ? { via: String(r.via).slice(0, 40) } : {}),
           ...(portal === "freehire" && link !== `https://freehire.me/jobs/${r.id}` && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? { freehire_id: String(r.id) } : {}) };
-        stored++; if (relevant) { fresh++; freshKeys.push(key); }
+        stored++; perQuery[label].stored++; seen[key].q = label; if (relevant) { fresh++; freshKeys.push(key); perQuery[label].relevant++; } else dropped.push(key);
       }
       if (stored) {
         mkdirSync(join(DATA_DIR, "backups"), { recursive: true });
@@ -360,7 +367,11 @@ export async function runScrape(rejudge = false): Promise<any> {
         } catch {}
         writeSeen(doc);
       }
-      const summary = { at: new Date().toISOString(), days, runs: tasks.length, raw: scrape.raw, unique, stored, fresh, freshKeys: freshKeys.slice(0, 500), errors: scrape.errors.length };
+      noteQueries(perQuery);
+      // the word filter only read titles: a cheap look at them brings back what it should not have dropped
+      let rescued = 0;
+      if (dropped.length && claudeReady() && cfg.titleNet !== false) { scrape.phase = "titles"; rescued = await rescueTitles(dropped).catch(e => { scrape.errors.push(`titles: ${String(e?.message ?? e).slice(0, 160)}`); return 0; }); fresh += rescued; }
+      const summary = { at: new Date().toISOString(), days, runs: tasks.length, raw: scrape.raw, unique, stored, fresh, rescued, freshKeys: freshKeys.slice(0, 500), errors: scrape.errors.length };
       const c2 = readScrapeCfg(); c2.lastRun = summary; if (scrape.bad * 2 < tasks.length) { c2.lastRunAt = summary.at; if (!searchAgain) delete c2.wide; } // half failed: next time look at the same days again
       writeJson(SCRAPE_CFG, c2);
       scrape = { ...scrape, running: false, finishedAt: summary.at, summary };
@@ -426,7 +437,7 @@ export async function recheckOpen(max = 40, days = 3): Promise<number> {
       const r = await fetchPosting(String(v.url)).catch(() => null);
       if (r && (r.text || r.closed)) {
         const doc = readSeen(), e = doc.seen[key];
-        if (e && e.status === "ranked") { e.checked = today(); if (r.link) e.url = r.link; if (r.closed) { e.status = "expired"; gone++; } writeSeen(doc); }
+        if (e && e.status === "ranked") { e.checked = today(); if (r.link) e.url = r.link; if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r); writeSeen(doc); }
       }
       await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
     }
@@ -443,6 +454,7 @@ export async function comparePostings(max = 30): Promise<void> {
     try {
       for (const [key, v] of todo) {
         const read = texts.get(v.url), r = read ?? await fetchPosting(String(v.url)).catch(() => null);
+        if (!read && r?.text) texts.set(v.url, r);
         prints.set(key, print(r?.text ?? ""));
         if (!read) await Bun.sleep(1200);
       }
@@ -486,10 +498,35 @@ export async function jobDetail(portal: string, idOrUrl: string) {
   const r = await fetchPosting(isUrl ? idOrUrl : "", portal === "freehire" && !isUrl ? idOrUrl : null);
   return { text: r.text, location: r.location, closed: r.closed, source: r.source, error: r.error ?? null };
 }
-export const texts = new Map<string, Awaited<ReturnType<typeof fetchPosting>>>(); // already read since Radar was opened
+export { texts } from "./textcache";
 export async function postingText(b: any): Promise<string | null> {
   const known = Object.values<any>(readSeen().seen).find(v => v.url && v.url === b.url);
   if (known?.text) return known.text;
   const r = b.url ? texts.get(b.url) ?? await fetchPosting(String(b.url)).catch(() => null) : null;
+  if (r?.text && b.url) texts.set(b.url, r);
   return r?.text?.slice(0, 12000) ?? null;
+}
+
+/* ---------------- which searches bring something: kept per search, for the person to decide (Radar never drops one itself) ---------------- */
+export const QUERY_STATS = join(DATA_DIR, "query-stats.json");
+type QueryStat = { runs: number; raw: number; stored: number; relevant: number; first: string; last: string };
+export function noteQueries(perQuery: Record<string, { raw: number; stored: number; relevant: number }>) {
+  const doc = readJson<{ queries: Record<string, QueryStat> }>(QUERY_STATS, { queries: {} }), d = today();
+  for (const [label, s] of Object.entries(perQuery)) {
+    const q = doc.queries[label] ??= { runs: 0, raw: 0, stored: 0, relevant: 0, first: d, last: d };
+    q.runs++; q.raw += s.raw; q.stored += s.stored; q.relevant += s.relevant; q.last = d;
+  }
+  writeJson(QUERY_STATS, doc);
+}
+/** Every search with what it brought: results, new ones only it found, and how the postings it found were judged.
+ *  `weak` = searched at least 5 times and nothing it alone found ever reached the list. Only for searches still in use. */
+export function queryAudit() {
+  const stats = readJson<{ queries: Record<string, QueryStat> }>(QUERY_STATS, { queries: {} }).queries, now = new Set(scrapeTasks(readScrapeCfg(), 1).map(t => t.label));
+  const by: Record<string, { interesting: number; maybe: number; applied: number }> = {};
+  for (const v of Object.values<any>(readSeen().seen)) if (v.q) { const b = by[v.q] ??= { interesting: 0, maybe: 0, applied: 0 }; if (v.rank_verdict === "interesting") b.interesting++; else if (v.rank_verdict === "maybe") b.maybe++; if (v.status === "applied") b.applied++; }
+  const list = Object.entries(stats).filter(([label]) => now.has(label)).map(([label, s]) => {
+    const b = by[label] ?? { interesting: 0, maybe: 0, applied: 0 }, good = b.interesting + b.maybe + b.applied;
+    return { label, ...s, ...b, weak: s.runs >= 5 && good === 0, empty: s.runs >= 5 && s.raw === 0 };
+  }).sort((a, b) => Number(b.weak) - Number(a.weak) || a.relevant - b.relevant);
+  return { since: Object.values(stats).reduce((m, s) => (!m || s.first < m ? s.first : m), ""), searches: now.size, measured: list.length, list };
 }

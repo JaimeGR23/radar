@@ -3,10 +3,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { forgetWords } from "./mail";
 import { ROOT } from "./root";
-import { canonUrl, comparePostings, fetchPosting, foldText, readSeen, spawnQuiet, texts, writeSeen } from "./jobs";
+import { canonUrl, comparePostings, fetchPosting, foldText, readScrapeCfg, readSeen, sha6, spawnQuiet, texts, writeSeen } from "./jobs";
+import { print } from "./repeats";
+import { criteriaText } from "./criteria";
+import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
 import { SETTINGS, inLang, readJson, readTracker, today } from "./store";
 import { currentProfile, features, latest } from "./settings";
-import { askObject, claudeCmd, claudeJson, claudeReady } from "./claude";
+import { askObject as ask, claudeCmd, claudeJson, claudeReady } from "./claude";
+const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
+import { addCost, costAs, logRun, type Kind } from "./costs";
 
 /* ---------------- AI triage: read every candidate posting and keep only the really interesting ones ---------------- */
 export let triage: any = { running: false }, sortAgain = false;
@@ -40,10 +45,10 @@ function triagePrompt(batch: any[]): string {
 export function triageSystemPrompt(): string {
   const md = existsSync(join(ROOT, "CLAUDE.md")) ? readFileSync(join(ROOT, "CLAUDE.md"), "utf8") : "";
   const cut = md.indexOf("## Repo Structure");
-  return "You are a strict, honest job-search triage assistant. Answer only with the requested JSON.\n\n" + (cut > 0 ? md.slice(0, cut) : md) + latest();
+  return "You are a strict, honest job-search triage assistant. Answer only with the requested JSON.\n\n" + (cut > 0 ? md.slice(0, cut) : md) + latest() + criteriaText();
 }
-export async function claudeList(base: string[], file: string, prompt: string): Promise<any[]> {
-  const cmd = [...base, "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+export async function claudeList(base: string[], file: string, prompt: string, items = 0, kind: Kind = "triage", model = ""): Promise<any[]> {
+  const cmd = [...base, "-p", ...(model ? ["--model", model] : []), "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
     "--system-prompt-file", file, "--setting-sources", ""];
   const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
@@ -51,7 +56,7 @@ export async function claudeList(base: string[], file: string, prompt: string): 
   const out = await new Response(proc.stdout).text(); const err = await new Response(proc.stderr).text(); await proc.exited; clearTimeout(timer);
   let res: any; try { res = JSON.parse(out); } catch { throw new Error(`Claude Code did not answer (${err.slice(-200) || out.slice(-200)})`); }
   if (res.is_error) throw new Error(String(res.result ?? "Claude Code error").slice(0, 300));
-  triage.cost = (triage.cost ?? 0) + (res.total_cost_usd ?? 0);
+  triage.cost = (triage.cost ?? 0) + (res.total_cost_usd ?? 0); addCost(res.total_cost_usd, items, kind);
   const text = String(res.result ?? ""); const m = text.match(/\[[\s\S]*\]/);
   if (!m) throw new Error("Claude did not return a JSON list");
   return JSON.parse(m[0]);
@@ -60,6 +65,51 @@ export async function claudeList(base: string[], file: string, prompt: string): 
 export function freshVerdicts(batch: { key: string; status?: string }[], verdicts: any[], seen: Record<string, any>): [any, any][] {
   const asked = new Map(batch.map(j => [j.key, j.status]));
   return verdicts.filter(v => asked.has(v?.key) && seen[v.key] && seen[v.key].status === asked.get(v.key)).map(v => [seen[v.key], v]);
+}
+/** Which profile a verdict was given with: a verdict is reused only while the profile and deal-breakers stay the same. */
+export const profileMark = () => sha6(triageSystemPrompt());
+/** Where a verdict puts a posting: the list (interesting, maybe) or the dropped ones. */
+function place(e: any, verdict: string) {
+  if (verdict === "skip") { e.status = "skipped"; e.fit = "low"; triage.skipped++; }
+  else { e.status = "ranked"; e.fit = verdict === "interesting" ? "high" : "medium"; triage[verdict]++; }
+}
+/** The cheap first look (Haiku, 15 at a time, twice): a posting is settled only when both looks say "certainly not"
+ *  (measured on 185 postings Opus had judged: settles a third of them, and the only one of Opus's 41 kept that it
+ *  drops broke one of the person's own deal-breakers). Returns what still needs the careful reading; a batch that fails goes on whole. */
+async function firstLook(items: any[], of: string): Promise<any[]> {
+  const on: any[] = [], batches: any[][] = []; for (let i = 0; i < items.length; i += 15) batches.push(items.slice(i, i + 15));
+  triage.phase = "first-look";
+  await Promise.all([0, 1, 2].map(async () => { while (batches.length) {
+    const batch = batches.shift()!; let looks: any[] = [];
+    const ask = () => claudeJson(firstLookPrompt(batch, inLang("Spanish", "English")), { items: batch.length, kind: "sift", model: "haiku" });
+    try { looks = await Promise.all([ask(), ask()]); } catch (e: any) { triage.errors.push("first look: " + String(e?.message ?? e).slice(0, 160)); }
+    const says = (list: any[] = []) => new Map(list.filter(l => l?.look === "no" && l.key).map(l => [String(l.key), String(l.why ?? "").slice(0, 200)]));
+    const [a, b] = [says(looks[0]), says(looks[1])], no = new Map([...a].filter(([k]) => b.has(k)));
+    const doc = readSeen();
+    for (const j of batch) {
+      const e = doc.seen[j.key];
+      if (!no.has(j.key) || !e || e.status !== j.status) { on.push(j); continue; }
+      Object.assign(e, { rank_verdict: "skip", rank_score: 0, rank_date: today(), rank_of: of, rank_first: true, radar_why: no.get(j.key) || undefined, radar_lang: inLang("es", "en"), radar_what: undefined, strengths: [], gaps: [] });
+      place(e, "skip"); triage.firstNo = (triage.firstNo ?? 0) + 1;
+    }
+    writeSeen(doc);
+  } }));
+  triage.phase = "judging";
+  return on;
+}
+/** Postings the word filter dropped, looked at by title (Haiku, 150 at a time): the ones worth reading go back on the
+ *  list for the normal triage, marked `rescued: "titles"`. Measured on two weeks of searches: 28 of 1,742 brought back, $0.04. */
+export async function rescueTitles(keys: string[]): Promise<number> {
+  const seen = readSeen().seen, list = keys.filter(k => droppedByWords(seen[k])), chunks: string[][] = [], back: string[] = [];
+  for (let i = 0; i < list.length; i += 150) chunks.push(list.slice(i, i + 150));
+  await Promise.all([0, 1, 2].map(async () => { while (chunks.length) {
+    const c = chunks.shift()!, nums = await claudeJson(titleNetPrompt(c.map((k, n) => ({ n, title: seen[k].title, company: seen[k].company, place: seen[k].location ?? "" }))), { items: c.length, kind: "search", model: "haiku" });
+    for (const n of Array.isArray(nums) ? nums : []) if (Number.isInteger(n) && c[n]) back.push(c[n]);
+  } }));
+  if (!back.length) return 0;
+  const doc = readSeen(); let n = 0;
+  for (const k of back) { const e = doc.seen[k]; if (droppedByWords(e)) { Object.assign(e, { status: "new", fit: "medium", rescued: "titles" }); n++; } }
+  writeSeen(doc); return n;
 }
 export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", keys: string[] = []): Promise<any> {
   if (triage.running) { sortAgain ||= scope === "all"; return triage; }
@@ -76,7 +126,8 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
   const words = currentProfile().jobs.map(j => foldText(j).split(/[^a-z0-9+#]+/).filter(w => w.length > 2).map(w => w.length > 5 ? w.slice(0, -1) : w));
   const near = new Map(pick.map(k => { const t = foldText(seen[k]?.title ?? ""); return [k, Math.max(0, ...words.map(w => w.filter(x => t.includes(x)).length / (w.length || 1)))]; }));
   if (scope !== "keys") pick.sort((a, b) => near.get(b)! - near.get(a)!);
-  pick = pick.filter(k => seen[k] && !tracked(seen[k].company, seen[k].title, seen[k].url)).slice(0, 80);
+  // what they rescued themselves keeps their verdict: Claude does not judge it again
+  pick = pick.filter(k => seen[k] && !seen[k].rank_human && !tracked(seen[k].company, seen[k].title, seen[k].url)).slice(0, 80);
   triage = { running: true, phase: "reading", total: pick.length, read: 0, judged: 0, startedAt: new Date().toISOString(), interesting: 0, maybe: 0, skipped: 0, closed: 0, errors: [] as string[], cost: 0 };
   (async () => {
     try {
@@ -93,26 +144,44 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const live = items.filter(j => !j.closed);
       { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed && e.status === j.status) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // a posting they applied to meanwhile keeps that // the employer's own link instead of freehire's page
       triage.phase = "judging";
+      const of = profileMark(), lang = inLang("es", "en"), prints = new Map(live.map(j => [j.key, j.text ? print(j.text) : []]));
+      // the same advert again (a repost, an agency, another site): it takes the verdict its twin got with this same profile
+      const { read, copies, inBatch } = scope === "keys" ? { read: live, copies: [], inBatch: [] } : splitRepeats(live, readSeen().seen, of);
+      const copy = (list: { item: any; twin: string }[]) => {
+        if (!list.length) return; const doc = readSeen();
+        for (const { item, twin } of list) {
+          const e = doc.seen[item.key], t = doc.seen[twin]; if (!e || !t?.rank_verdict || e.status !== item.status) continue;
+          for (const k of VERDICT) (e as any)[k] = t[k];
+          Object.assign(e, { rank_copied: twin, rank_date: today(), print: prints.get(item.key)?.length ? prints.get(item.key) : e.print });
+          place(e, t.rank_verdict); triage.copied = (triage.copied ?? 0) + 1;
+        }
+        writeSeen(doc);
+      };
+      copy(copies);
+      // the cheap first look settles only "certainly not"; everything else goes on to the careful reading
+      const careful = readScrapeCfg().firstLook !== false && scope !== "keys" ? await firstLook(read, of) : read;
       // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
-      const batches: any[][] = []; for (let i = 0; i < live.length; i += 10) batches.push(live.slice(i, i + 10));
+      const batches: any[][] = []; for (let i = 0; i < careful.length; i += 10) batches.push(careful.slice(i, i + 10));
       const judge = async () => {
-        const batch = batches.shift()!, lang = inLang("es", "en"); let verdicts: any[] = [];
-        try { verdicts = await claudeJson(triagePrompt(batch)).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch)); throw e; }); } // a misplaced bracket: ask again
+        const batch = batches.shift()!; let verdicts: any[] = [];
+        try { verdicts = await claudeJson(triagePrompt(batch), { items: batch.length }).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch), { items: batch.length }); throw e; }); } // a misplaced bracket: ask again
         catch (e: any) { triage.errors.push(String(e?.message ?? e).slice(0, 200)); if (/limit|credit|log ?in/i.test(String(e?.message))) batches.length = 0; }
         const doc = readSeen();
         for (const [e, v] of freshVerdicts(batch, verdicts, doc.seen)) {
           const verdict = ["interesting", "maybe", "skip"].includes(v.verdict) ? v.verdict : "skip";
-          Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today(),
+          Object.assign(e, { rank_score: Math.max(0, Math.min(100, Math.round(Number(v.score) || 0))), rank_verdict: verdict, rank_date: today(), rank_of: of,
             strengths: (v.strengths ?? []).slice(0, 3).map(String), gaps: (v.gaps ?? []).slice(0, 3).map(String),
-            radar_what: v.what ? String(v.what).slice(0, 400) : undefined, radar_why: v.why ? String(v.why).slice(0, 300) : undefined, radar_level: v.level ?? undefined, radar_lang: lang, radar_other: undefined });
+            radar_what: v.what ? String(v.what).slice(0, 400) : undefined, radar_why: v.why ? String(v.why).slice(0, 300) : undefined, radar_level: v.level ?? undefined, radar_lang: lang, radar_other: undefined,
+            rank_first: undefined, rank_copied: undefined, print: prints.get(v.key)?.length ? prints.get(v.key) : e.print });
           if (!e.location && v.place && v.place !== "?") e.location = String(v.place).slice(0, 120);
-          if (verdict === "skip") { e.status = "skipped"; e.fit = "low"; triage.skipped++; }
-          else { e.status = "ranked"; e.fit = verdict === "interesting" ? "high" : "medium"; triage[verdict]++; }
+          place(e, verdict);
         }
         writeSeen(doc); triage.judged += batch.length;
       };
       if (batches.length) await judge();
       await Promise.all([0, 1, 2].map(async () => { while (batches.length) await judge(); }));
+      copy(inBatch);
+      logRun({ scope, read: items.length, closed: triage.closed, copied: triage.copied ?? 0, firstLookNo: triage.firstNo ?? 0, careful: careful.length, interesting: triage.interesting, maybe: triage.maybe, usd: triage.cost });
       await comparePostings().catch(() => {});
       triage = { ...triage, running: false, phase: "done", finishedAt: new Date().toISOString() };
       if (sortAgain) { sortAgain = false; runTriage("all").catch(() => {}); }
