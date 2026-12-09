@@ -6,8 +6,10 @@ export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   { version: "1.22.1", es: [
     "En Estadísticas, «Lo que cuesta la búsqueda» ya no muestra un texto raro («nullnull») cuando aún no hay datos de búsquedas.",
+    "El icono de Radar en la barra de tareas vuelve a verse nítido también cuando Edge se reinicia solo al abrir la ventana.",
   ], en: [
     "In Insights, \"What the search costs\" no longer shows stray text (\"nullnull\") when there is no search data yet.",
+    "Radar's taskbar icon stays sharp also when Edge restarts itself while opening the window.",
   ] },
   { version: "1.22.0", es: [
     "Buscar cuesta menos y es más rápido: si una oferta repite otra ya revisada (la misma vacante en otra web, en una agencia o publicada otra vez), se queda con el mismo veredicto sin volver a leerla. Y antes de la lectura a fondo, un primer vistazo barato aparta solo lo que seguro no es para ti; lo demás lo sigue leyendo Claude como siempre.",
