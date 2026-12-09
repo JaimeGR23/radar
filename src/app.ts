@@ -23,13 +23,14 @@ function portFor(dir: string): number {
   return 47300 + (h % 500);
 }
 
-let windowProc: ReturnType<typeof Bun.spawn> | null = null;
+let windowProc: ReturnType<typeof Bun.spawn> | null = null, windowPid = 0; // windowPid: the Edge that has the window, when Edge started itself again
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 function openWindow(url: string) {
   const exe = browser();
   if (exe) {
     const profile = process.platform === "win32" ? join(process.env.LOCALAPPDATA ?? homedir(), "Radar", "window") : join(homedir(), ".radar-window");
     const p = Bun.spawn([exe, `--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-sync", "--disable-features=Translate", "--window-size=1440,920"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
-    if (!windowProc || windowProc.exitCode !== null) windowProc = p; // with a window already open, Edge hands the new one to the first process
+    if (!windowProc || windowProc.exitCode !== null && !(windowPid && alive(windowPid))) { windowProc = p; windowPid = 0; } // with a window already open, Edge hands the new one to the first process
   } else {
     Bun.spawn(process.platform === "darwin" ? ["open", url] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler", url] : ["xdg-open", url], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   }
@@ -50,6 +51,9 @@ async function end() {
   if (windowProc && windowProc.exitCode === null && process.platform === "win32") {
     Bun.spawn(["taskkill", "/PID", String(windowProc.pid)], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
     await Promise.race([windowProc.exited, Bun.sleep(6000)]);
+  } else if (windowPid && alive(windowPid) && process.platform === "win32") {
+    Bun.spawn(["taskkill", "/PID", String(windowPid)], { windowsHide: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    for (let i = 0; i < 24 && alive(windowPid); i++) await Bun.sleep(250);
   }
   process.exit(0);
 }
@@ -90,8 +94,8 @@ export async function launch(root: string) {
   // Quit once the window is closed. A search already running is allowed to finish.
   let idle = 0; const started = Date.now();
   setInterval(() => {
-    const windowOpen = !!windowProc && windowProc.exitCode === null;
-    if (windowOpen && COMPILED && process.platform === "win32") sharpIcon(windowProc!.pid);
+    if (windowProc && COMPILED && process.platform === "win32" && (windowProc.exitCode === null || !windowPid || alive(windowPid))) windowPid = sharpIcon(windowProc.pid) || windowPid;
+    const windowOpen = !!windowProc && (windowProc.exitCode === null || !!windowPid && alive(windowPid));
     idle = openPages() || busy() || windowOpen || Date.now() - started < 60000 ? 0 : idle + 1;
     if (idle >= (update.state === "ready" ? 1 : 5)) process.exit(0);
   }, 2000);
