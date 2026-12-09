@@ -4,6 +4,11 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.22.1", es: [
+    "En Estadísticas, «Lo que cuesta la búsqueda» ya no muestra un texto raro («nullnull») cuando aún no hay datos de búsquedas.",
+  ], en: [
+    "In Insights, \"What the search costs\" no longer shows stray text (\"nullnull\") when there is no search data yet.",
+  ] },
   { version: "1.22.0", es: [
     "Buscar cuesta menos y es más rápido: si una oferta repite otra ya revisada (la misma vacante en otra web, en una agencia o publicada otra vez), se queda con el mismo veredicto sin volver a leerla. Y antes de la lectura a fondo, un primer vistazo barato aparta solo lo que seguro no es para ti; lo demás lo sigue leyendo Claude como siempre.",
     "No se te escapa nada por el filtro de palabras: después de cada búsqueda, Claude mira los títulos que el filtro dejó fuera y recupera los que sí podrían interesarte.",
