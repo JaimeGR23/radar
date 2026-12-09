@@ -133,4 +133,16 @@ To use an [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) folder
 
 The LinkedIn and freehire searchers come from [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) (MIT) and the PDF viewer is [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). The remote boards were picked from [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) and the Spanish-contract companies come from [remote-es/remotes](https://github.com/remote-es/remotes); each remote posting links to the board it came from. For personal use only: respect the terms of each site. Radar is an independent project, not related to Anthropic.
 
+### Games Jobs Index
+
+Game studio listings from [Games Jobs Index](https://gamesjobsindex.com/). Radar reads the board's data file with its owner's permission (December 2026), on these terms, which apply to every copy and fork of Radar:
+
+- **Personal job search only.** The list is read on your computer to find roles for your own search. Every posting links straight to the studio's own application page.
+- **No republishing.** Do not publish, share or sell the list or any part of the compiled index.
+- **No training.** Do not use it to train or build any model or product.
+- **No rebuilding the index.** Do not use it to recreate Games Jobs Index or another compiled board.
+- **Credit with a link**, as above, wherever the listings are shown.
+
+Radar asks for the file at most once a day (after 08:00 UK time, when the board updates), names itself in its User-Agent and downloads the file only when it has changed. The file is the board's own, not a public API: its fields can change and it can be unavailable. If you fork Radar, keep these terms and this credit, and ask the owner before changing how often it is read.
+
 Made by [JaimeGR23](https://github.com/JaimeGR23).

@@ -169,7 +169,7 @@ export async function searchJobs(body: any) {
 }
 /* ---------------- one-click "search for new postings since last time" ---------------- */
 export const SCRAPE_CFG = join(DATA_DIR, "scrape.json");
-export const SCRAPE_PORTALS = ["linkedin", "freehire", "company-boards", "workwithindies", "tecnoempleo", "eures", "remote-boards"];
+export const SCRAPE_PORTALS = ["linkedin", "freehire", "company-boards", "workwithindies", "tecnoempleo", "eures", "remote-boards", "gamesjobsindex"];
 export const foldText = (x: string) => String(x ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 /** A filter typed in the app: either plain words ("senior, becario") or, with | ( ) or a backslash, a regular expression. */
 export function matcher(filter: string): (text: string) => boolean {
@@ -228,6 +228,9 @@ export function scrapeTasks(cfg: ScrapeCfg, days: number): { portal: string; arg
   if (on("company-boards")) for (const r of S["company-boards"].runs ?? [["-q", mine.join(",")]]) t.push({ portal: "company-boards", serial: false, label: `Company boards · ${r[1] ?? ""}`, args: ["search", ...r.map(String), "--jobage", age, "--format", "json"] });
   if (myCompanies().length && S["my-companies"]?.enabled !== false) t.push({ portal: "company-boards", serial: false, label: "My companies", args: ["search", ...(mine.length ? ["-q", mine.join(",")] : []), "--file", MY_COMPANIES, "--jobage", age, "--format", "json"] });
   if (on("workwithindies")) for (const r of S.workwithindies.runs ?? [["-q", mine.join(",")]]) t.push({ portal: "workwithindies", serial: false, label: "Work With Indies", args: ["search", ...r.map(String), "--format", "json"] });
+  const places = [...new Set([...(S.linkedin?.locations ?? []), ...(S.linkedin?.extra ?? []).map((e: any) => String(e.l ?? ""))].filter(Boolean))].join("|");
+  // Games Jobs Index: one file a day for every run (its owner allows this; see portals/gamesjobsindex)
+  if (on("gamesjobsindex")) for (const r of S.gamesjobsindex.runs ?? [["-q", mine.join("|")]]) t.push({ portal: "gamesjobsindex", serial: false, label: "Games Jobs Index", args: ["search", ...r.map(String), ...(places ? ["--from", places] : []), "--jobage", age, "--cache", join(DATA_DIR, "cache"), "--format", "json"] });
   // remote-only boards and Spanish-contract companies: postings an employer can fill from where they live
   if (on("remote-boards") && mine.length) t.push({ portal: "remote-boards", serial: false, label: "Remote boards", args: ["search", "-q", (S["remote-boards"].queries ?? mine).join("|"), "--from", [...new Set([...(S.linkedin?.locations ?? []), ...(S.linkedin?.extra ?? []).map((e: any) => String(e.l ?? ""))].filter(Boolean))].join("|"), "--jobage", age, "--format", "json"] });
   if (on("tecnoempleo")) {
