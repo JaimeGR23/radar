@@ -8,7 +8,9 @@ import { join, resolve } from "node:path";
 import { ROOT } from "./root";
 import { DATA_DIR, HttpError, inLang, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { aboutMe } from "./triage";
-import { askObject, checkClaude, claudeCmd, claudeReady, promptFile } from "./claude";
+import { askObject as ask, checkClaude, claudeCmd, claudeReady, promptFile } from "./claude";
+import { costAs } from "./costs";
+const askObject = (...a: Parameters<typeof ask>) => costAs("prep", () => ask(...a));
 import { docFile, docPdf } from "./application-docs";
 import { folderName, readNotes } from "./apps";
 import { postingText, slugify } from "./jobs";
@@ -195,7 +197,7 @@ export function prepChat(b: any, signal: AbortSignal): Response {
   const said = p.chat.turns.slice(-8).map(t => `${t.role === "user" ? "Them" : "You"}: ${t.text.slice(0, 1500)}`).join("\n\n");
   const input = !p.chat.sid && said ? `Earlier in this study chat (for context):\n${said}\n\nNow they say:\n${message}` : message;
   const at = new Date().toISOString();
-  return claudeStream(cmd, input, signal, { file, sid: p.chat.sid ?? "", cwd: DATA_DIR, onDone: r => {
+  return claudeStream(cmd, input, signal, { file, sid: p.chat.sid ?? "", cwd: DATA_DIR, kind: "prep", onDone: r => {
     if (r.error) return;
     change(appKey, q => { q.chat.sid = r.sessionId || q.chat.sid; q.chat.turns = [...q.chat.turns, { role: "user", text: message, at }, { role: "assistant", text: r.all, at: new Date().toISOString() }].slice(-80); });
   } });
