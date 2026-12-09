@@ -310,6 +310,7 @@ function roleGroup(a){ const t=`${a.role} ${a.roleType||""}`.toLowerCase();
   return state.settings.roleGroups?.length?T("k_other"):(a.roleType||a.role||"—").trim(); }
 function tipAt(tip,host,el,text){ const r=el.getBoundingClientRect(),hr=host.getBoundingClientRect(); tip.textContent=text; tip.hidden=false; tip.style.left=(r.left-hr.left+r.width/2)+"px"; tip.style.top=(r.top-hr.top)+"px"; }
 function renderInsights(){
+  renderSearchInsights();
   const apps=[...state.apps.values()], sent=apps.filter(a=>a.status!=="drafted"&&/^\d{4}-\d{2}-\d{2}/.test(a.date||""));
   const first=sent.map(a=>a.date.slice(0,10)).sort()[0];
   const none=!sent.length, view=$("#view-insights"); view.classList.toggle("ins-empty",none); $("#ins-none")?.remove();

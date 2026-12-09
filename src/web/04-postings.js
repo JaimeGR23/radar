@@ -68,7 +68,7 @@ function jobRow(j,{search=false}={}){
     search&&!j.seenStatus?h("button",{class:"btn",onclick:async()=>{ await ensureSaved(j); toast(T("saved")); renderJobs(); }},T("saveJob")):null,
     st&&st!=="applied"?h("button",{class:"btn",title:fit==="high"?T("unstar"):T("star"),"aria-label":fit==="high"?T("unstar"):T("star"),onclick:async()=>{ await jobUpdate({key,fit:fit==="high"?"medium":"high",status:"new"}); if(search){ j.seenFit=fit==="high"?"medium":"high"; j.seenStatus="new"; } renderJobs(); }},fit==="high"?"★":"☆"):null,
     st==="new"||st==="ranked"?h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key,status:"skipped"}); if(search) j.seenStatus="skipped"; renderJobs(); }},T("skip")):null,
-    st==="skipped"?h("button",{class:"btn",onclick:async()=>{ await jobUpdate({key,status:"new"}); if(search) j.seenStatus="new"; renderJobs(); }},T("restore")):null,
+    st==="skipped"?h("button",{class:"btn",title:!search&&j.human!=="dismissed"?L2("Vuelve a tu lista, y Claude aprende de ello","Back on your list, and Claude learns from it"):"",onclick:async()=>{ if(!search&&j.human!=="dismissed") return rescueJob(j); await jobUpdate({key,status:"new"}); if(search) j.seenStatus="new"; renderJobs(); }},!search&&j.human!=="dismissed"?L2("Rescatar","Rescue"):T("restore")):null,
     ...prepActions(j),
     h("button",{class:"btn work-fill",onclick:()=>fillFlow(j)},T("pkFill")));
   return h("div",{class:"jrow"},h("span",{class:"jico f-"+(fit||"low")}),
@@ -126,8 +126,9 @@ function renderScrapeCard(){
   btn.disabled=!!st.running; btn.textContent=st.running?T("scRunning"):sc.tasks?T("scGo"):L2("Decir qué trabajo busco","Say what job I want"); btn.onclick=sc.tasks||st.running?startScrape:()=>state.feat.setup?setView("profile"):openProfile();
   const tr=sc.triage||{};
   if(st.running&&st.phase==="sites"){ prog.hidden=false; $("#sc-bar").style.width="3%"; $("#sc-msg").textContent=L2("Antes de buscar, Claude está mirando qué webs de empleo tienen más ofertas de este trabajo en tu zona…","Before searching, Claude is finding out which job sites carry the most postings for this job where you live…"); }
+  else if(st.running&&st.phase==="titles"){ prog.hidden=false; $("#sc-bar").style.width="98%"; $("#sc-msg").textContent=L2("Mirando los títulos que el filtro de palabras dejó fuera, por si alguno sí te interesa…","Looking at the titles the word filter left out, in case one does interest you…"); }
   else if(st.running){ prog.hidden=false; $("#sc-bar").style.width=(st.total?100*st.done/st.total:0)+"%"; $("#sc-msg").textContent=`${T("scProg",st.done,st.total,st.raw)} · ${st.current||""}`; }
-  else if(tr.running){ prog.hidden=false; btn.disabled=true; btn.textContent=T("scRunning"); const tot=Math.max(1,tr.total); const frac=tr.phase==="reading"?0.5*tr.read/tot:0.5+0.5*tr.judged/tot; $("#sc-bar").style.width=(100*frac)+"%"; $("#sc-msg").textContent=tr.phase==="reading"?T("trReading",tr.read,tr.total):T("trJudging",tr.judged,tr.total); }
+  else if(tr.running){ prog.hidden=false; btn.disabled=true; btn.textContent=T("scRunning"); const tot=Math.max(1,tr.total); const frac=tr.phase==="reading"?0.5*tr.read/tot:0.5+0.5*tr.judged/tot; $("#sc-bar").style.width=(100*frac)+"%"; $("#sc-msg").textContent=tr.phase==="reading"?T("trReading",tr.read,tr.total):tr.phase==="first-look"?L2(`Primer vistazo rápido a ${tr.total} ofertas: aparta solo lo que seguro no es para ti…`,`Quick first look at ${tr.total} postings: sets aside only what is surely not for you…`):T("trJudging",tr.judged,tr.total); }
   else if(tr.phase==="done"&&tr.finishedAt&&(!st.finishedAt||tr.finishedAt>=st.finishedAt)){ prog.hidden=false; $("#sc-bar").style.width="100%"; $("#sc-msg").textContent=T("trDone",tr.interesting||0,tr.maybe||0,tr.skipped||0,tr.cost||0).replace(state.feat?.ownProfile?/ · \$[\d.]+/:/$^/,""); }
   else if(st.failed){ prog.hidden=false; $("#sc-bar").style.width="0"; $("#sc-msg").textContent=say(st.failed); }
   else if(st.summary){ prog.hidden=false; $("#sc-bar").style.width="100%"; $("#sc-msg").textContent=st.summary.unique?T("scDone",st.summary.fresh,st.summary.unique):T("scNone"); }
@@ -168,6 +169,7 @@ function openScrapeCfg(){
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-inc"},T("cfgInclude")),inc),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
     h("div",{class:"ag-sub",text:T("cfgHint")}),
+    state.scrape?.criteria?.length?criteriaList():null,
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),state.feat?.ownProfile?h("button",{class:"btn",style:"margin-left:auto",onclick:openProfile},LANG==="es"?"Mi perfil":"My profile"):null));
 }
 const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",eures:"EURES (empleo público, todos los oficios)","remote-boards":"webs de teletrabajo y empresas con contrato español en remoto"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",eures:"EURES (public employment, every trade)","remote-boards":"remote job boards and remote jobs on a Spanish contract"};
@@ -321,8 +323,7 @@ function renderPicks(){
   if(raw.length) el.append(h("details",{class:"adv",style:"margin-top:12px"},h("summary",{text:LANG==="es"?`Ver las ${raw.length} sin revisar`:`Show the ${raw.length} not reviewed`}),h("div",{class:"box",style:"margin-top:12px"},...sortJobs(raw,"fit").slice(0,100).map(x=>jobRow(x)))));
   const live=state.jobs.filter(j=>["new","ranked"].includes(j.status)), twice=live.filter(j=>j.repeated).length, mine=live.filter(j=>!j.repeated&&pastApp(j)).length;
   if(twice||mine) el.append(h("div",{class:"ins-note",text:L2("Ocultas: ","Hidden: ")+[mine?L2(`${mine} que ya ${mine>1?"están":"está"} en tus candidaturas`,`${mine} already in your applications`):"",twice?L2(`${twice} ${twice>1?"repetidas":"repetida"}`,`${twice} repeated`):""].filter(Boolean).join(L2(" y "," and "))+"."}));
-  const skippedByAi=state.jobs.filter(j=>j.rank_verdict==="skip").length;
-  if(skippedByAi) el.append(h("div",{class:"ins-note",text:T("pkSkipped",skippedByAi)}));
+  const dropped=droppedSection(); if(dropped) el.append(dropped);
 }
 
 /* ---- history search over every posting ever seen ---- */

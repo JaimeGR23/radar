@@ -990,4 +990,8 @@ dialog.find::backdrop{background:rgba(1,4,9,.55)}
 /* ---- empty screens on a new profile ---- */
 .first-steps{padding:28px 24px;max-width:640px} .first-steps h3{margin:0 0 6px;font-size:16px} .first-steps p{margin:0 0 16px;line-height:1.55}
 #board > .first-steps{grid-column:1/-1}
-#view-insights.ins-empty > :not(.page-title):not(#ins-none){display:none}
+#view-insights.ins-empty > :not(.page-title):not(#ins-none):not(#ins-search){display:none}
+.crit-c{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line-soft);cursor:pointer}.crit-c input{margin-top:3px}
+.crit-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line-soft);font-size:13px}.crit-row>span:first-child{flex:1;min-width:0}
+.crit-list{margin-top:16px}
+#ins-search .hb{grid-template-columns:minmax(0,42%) minmax(0,1fr) 56px}.ins-sub-h{font-weight:600;font-size:14px;margin-bottom:4px}
