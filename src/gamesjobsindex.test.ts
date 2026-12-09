@@ -52,6 +52,9 @@ test("asks at most once a board day, politely, and keeps the copy when unchanged
   expect(calls[1].headers["If-Modified-Since"]).toContain("2026");
   const r = await loadBoard(dir, new Date("2026-12-11T09:00:00Z"), (async () => { throw new Error("offline"); }) as any);
   expect(r.from).toBe("stale"); expect(r.doc.records).toHaveLength(1);
+  const day4 = new Date("2026-12-13T09:00:00Z"), slow = (async () => { calls.push({ headers: {} }); await Bun.sleep(100); return new Response(null, { status: 304 }); }) as any, before = calls.length;
+  const both = await Promise.all([loadBoard(dir, day4, slow), loadBoard(dir, day4, slow)]); // two searches at once: one request
+  expect(calls.length - before).toBe(1); expect(both.map(b => b.from).sort()).toEqual(["cache", "unchanged"]);
   await loadBoard(dir, new Date("2026-12-12T09:00:00Z"), reply(200, { broken: true })); // a file it cannot read keeps the good copy
   expect(JSON.parse(readFileSync(join(dir, "gamesjobsindex.json"), "utf8")).records).toHaveLength(1);
 });

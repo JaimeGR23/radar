@@ -3,7 +3,7 @@
 // no rebuilding the index, credit with a link. The file changes once a day (about 07:30 UK time): Radar asks at
 // most once per board day, sends a User-Agent naming the app, and downloads only when the file has changed.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../../package.json"
 
@@ -39,6 +39,18 @@ type Meta = { etag?: string; modified?: string; day?: string }
 /** The list, from the copy on this computer when it is from this board day, else asked again (only sent when it changed). */
 export async function loadBoard(dir: string, now = new Date(), get: typeof fetch = fetch): Promise<{ doc: any; from: "cache" | "fresh" | "unchanged" | "stale"; warning?: string }> {
   mkdirSync(dir, { recursive: true })
+  // two searches at once ask only once: the second waits for the first and then reads its copy
+  const lock = join(dir, "gamesjobsindex.lock")
+  for (let i = 0; ; i++) {
+    try { mkdirSync(lock); break } catch {
+      try { if (Date.now() - statSync(lock).mtimeMs > 120000) { rmSync(lock, { recursive: true, force: true }); continue } } catch { continue } // left behind by a search that crashed
+      if (i > 240) throw new Error("Games Jobs Index: another search is still reading it")
+      await Bun.sleep(500)
+    }
+  }
+  try { return await loadOnce(dir, now, get) } finally { rmSync(lock, { recursive: true, force: true }) }
+}
+async function loadOnce(dir: string, now: Date, get: typeof fetch): Promise<{ doc: any; from: "cache" | "fresh" | "unchanged" | "stale"; warning?: string }> {
   const file = join(dir, "gamesjobsindex.json"), metaFile = join(dir, "gamesjobsindex.meta.json")
   const meta: Meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : {}
   const have = existsSync(file), day = boardDay(now)

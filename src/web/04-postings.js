@@ -165,7 +165,7 @@ function openScrapeCfg(){
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-l"},T("cfgLocs")),l),
     h("div",{class:"field"},h("span",{class:"label"},T("cfgPortals")),h("div",{class:"row",style:"gap:14px"},...boxes.map(([k,cb])=>h("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},cb,PORTAL_NAMES()[k]))),
       h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:LANG==="es"?"Radar lee las páginas públicas de empleo de cada web, sin tu cuenta y despacio, solo para ti. Las condiciones de LinkedIn no permiten herramientas automáticas y las de EURES limitan copiar sus ofertas: si prefieres no usarlas, desmárcalas.":"Radar reads each site's public job pages, without your account and slowly, only for you. LinkedIn's terms do not allow automated tools and EURES's limit copying its postings: if you would rather not use them, untick them."})),
-    portals.includes("gamesjobsindex")?h("div",{class:"muted",style:"font-size:12px;margin-top:-6px;margin-bottom:12px"},LANG==="es"?"Ofertas de estudios de videojuegos de ":"Game studio listings from ",h("a",{href:"https://gamesjobsindex.com/",target:"_blank",rel:"noopener noreferrer"},"Games Jobs Index")):null,
+    portals.includes("gamesjobsindex")?h("div",{class:"muted",style:"font-size:12px;margin-top:-6px;margin-bottom:12px"},"Game studio listings from ",h("a",{href:"https://gamesjobsindex.com/",target:"_blank",rel:"noopener noreferrer"},"Games Jobs Index")):null,
     companiesField(),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-inc"},T("cfgInclude")),inc),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
