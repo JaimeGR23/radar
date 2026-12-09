@@ -155,7 +155,7 @@ function openScrapeCfg(){
   const c=state.scrape?.config||{sources:{}}, S=c.sources||{};
   const q=h("textarea",{id:"cfg-q",rows:10}); q.value=(S.linkedin?.queries||S.freehire?.queries||[]).join("\n");
   const l=h("textarea",{id:"cfg-l",rows:3}); l.value=(S.linkedin?.locations||[]).join("\n");
-  const games=/\bgam(e|es|ing)\b|videojuego|gameplay/i.test(q.value), portals=["linkedin","freehire","company-boards","workwithindies","tecnoempleo","eures","remote-boards"].filter(k=>!["company-boards","workwithindies"].includes(k)||games||S[k]?.runs||S[k]&&S[k].enabled!==false);
+  const games=/\bgam(e|es|ing)\b|videojuego|gameplay/i.test(q.value), portals=["linkedin","freehire","company-boards","workwithindies","gamesjobsindex","tecnoempleo","eures","remote-boards"].filter(k=>!["company-boards","workwithindies","gamesjobsindex"].includes(k)||games||S[k]?.runs||S[k]&&S[k].enabled!==false);
   const boxes=portals.map(k=>{ const cb=h("input",{type:"checkbox",id:"cfg-"+k}); cb.checked=S[k]?S[k].enabled!==false:false; return [k,cb]; });
   const inc=h("input",{type:"text",id:"cfg-inc",value:c.include||"",placeholder:"…"});
   const exc=h("input",{type:"text",id:"cfg-exc",value:c.exclude||"",placeholder:"senior, becario, …"});
@@ -165,6 +165,7 @@ function openScrapeCfg(){
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-l"},T("cfgLocs")),l),
     h("div",{class:"field"},h("span",{class:"label"},T("cfgPortals")),h("div",{class:"row",style:"gap:14px"},...boxes.map(([k,cb])=>h("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},cb,PORTAL_NAMES()[k]))),
       h("div",{class:"muted",style:"font-size:12px;margin-top:6px",text:LANG==="es"?"Radar lee las páginas públicas de empleo de cada web, sin tu cuenta y despacio, solo para ti. Las condiciones de LinkedIn no permiten herramientas automáticas y las de EURES limitan copiar sus ofertas: si prefieres no usarlas, desmárcalas.":"Radar reads each site's public job pages, without your account and slowly, only for you. LinkedIn's terms do not allow automated tools and EURES's limit copying its postings: if you would rather not use them, untick them."})),
+    portals.includes("gamesjobsindex")?h("div",{class:"muted",style:"font-size:12px;margin-top:-6px;margin-bottom:12px"},"Game studio listings from ",h("a",{href:"https://gamesjobsindex.com/",target:"_blank",rel:"noopener noreferrer"},"Games Jobs Index")):null,
     companiesField(),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-inc"},T("cfgInclude")),inc),
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
@@ -172,7 +173,7 @@ function openScrapeCfg(){
     state.scrape?.criteria?.length?criteriaList():null,
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),state.feat?.ownProfile?h("button",{class:"btn",style:"margin-left:auto",onclick:openProfile},LANG==="es"?"Mi perfil":"My profile"):null));
 }
-const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",eures:"EURES (empleo público, todos los oficios)","remote-boards":"webs de teletrabajo y empresas con contrato español en remoto"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",eures:"EURES (public employment, every trade)","remote-boards":"remote job boards and remote jobs on a Spanish contract"};
+const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",gamesjobsindex:"Games Jobs Index (videojuegos)",eures:"EURES (empleo público, todos los oficios)","remote-boards":"webs de teletrabajo y empresas con contrato español en remoto"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",gamesjobsindex:"Games Jobs Index (games)",eures:"EURES (public employment, every trade)","remote-boards":"remote job boards and remote jobs on a Spanish contract"};
 /* ---- Claude: each person signs in with their own account, on Anthropic's page ---- */
 async function connectClaude(opts={}){ try{ await api("/api/claude/connect",{method:"POST",body:JSON.stringify(opts)}); await load(); }catch(e){ toast(e.message); } }
 function fillConnect(el){

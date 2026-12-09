@@ -16,6 +16,7 @@ export const PORTAL_INFO: Record<string, string> = {
   freehire: "freehire: software and tech jobs, mostly remote or in tech hubs",
   "company-boards": "the careers pages of about 200 video game studios",
   workwithindies: "Work With Indies: independent video game studios",
+  gamesjobsindex: "Games Jobs Index: the careers pages of about 1,000 video game studios worldwide, every trade in games (programming, art, design, production, QA, localisation); only for people who want to work in video games",
   "remote-boards": "remote-only job boards (Remote OK, Remotive, We Work Remotely, Working Nomads), mostly tech, marketing, support and design, plus companies that hire remotely on a Spanish contract (only for people in Spain)",
 };
 

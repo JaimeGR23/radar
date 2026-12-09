@@ -4,6 +4,11 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.23.0", es: [
+    "Nueva web para quien busca trabajo en videojuegos: Games Jobs Index, con las ofertas de las páginas de empleo de unos mil estudios de todo el mundo. Radar la consulta como mucho una vez al día y solo descarga la lista cuando ha cambiado, con permiso de su autor.",
+  ], en: [
+    "A new site for people looking for work in video games: Games Jobs Index, with the postings from the careers pages of about a thousand studios worldwide. Radar checks it at most once a day and downloads the list only when it has changed, with its owner's permission.",
+  ] },
   { version: "1.22.1", es: [
     "En Estadísticas, «Lo que cuesta la búsqueda» ya no muestra un texto raro («nullnull») cuando aún no hay datos de búsquedas.",
     "El icono de Radar en la barra de tareas vuelve a verse nítido también cuando Edge se reinicia solo al abrir la ventana.",
