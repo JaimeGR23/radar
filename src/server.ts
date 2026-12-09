@@ -307,7 +307,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/practice/mock") return json(await startMock(body));
         if (m === "POST" && p === "/api/practice/answer") { await answerMock(body); return json({ ok: true }); }
         if (m === "DELETE" && p.startsWith("/api/practice/mock/")) { deleteMock(decodeURIComponent(p.slice(19))); return json({ ok: true }); }
-        if (m === "POST" && p === "/api/chat") return streamChat(body, req.signal);
+        if (m === "POST" && p === "/api/chat") return await streamChat(body, req.signal);
         if (m === "POST" && p === "/api/prep/start") return json(await startPrep(body));
         if (m === "POST" && p === "/api/prep/tick") return json(tickPrep(body));
         if (m === "POST" && p === "/api/prep/chat") return prepChat(body, req.signal);

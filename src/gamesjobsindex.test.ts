@@ -50,11 +50,24 @@ test("asks at most once a board day, politely, and keeps the copy when unchanged
   expect((await loadBoard(dir, next, reply(304))).from).toBe("unchanged");
   expect(calls[1].headers["If-None-Match"]).toBe('"v1"');
   expect(calls[1].headers["If-Modified-Since"]).toContain("2026");
-  const r = await loadBoard(dir, new Date("2026-12-11T09:00:00Z"), (async () => { throw new Error("offline"); }) as any);
+  const r = await loadBoard(dir, new Date("2026-12-11T09:00:00Z"), (async () => { calls.push({ headers: {} }); throw new Error("offline"); }) as any);
   expect(r.from).toBe("stale"); expect(r.doc.records).toHaveLength(1);
+  const tried = calls.length; // down this morning: later searches that day use the copy without asking again
+  const later = await loadBoard(dir, new Date("2026-12-11T15:00:00Z"), reply(200, doc(["Other"])));
+  expect(later.from).toBe("stale"); expect(later.warning).toContain("earlier today"); expect(calls.length).toBe(tried);
   const day4 = new Date("2026-12-13T09:00:00Z"), slow = (async () => { calls.push({ headers: {} }); await Bun.sleep(100); return new Response(null, { status: 304 }); }) as any, before = calls.length;
   const both = await Promise.all([loadBoard(dir, day4, slow), loadBoard(dir, day4, slow)]); // two searches at once: one request
   expect(calls.length - before).toBe(1); expect(both.map(b => b.from).sort()).toEqual(["cache", "unchanged"]);
   await loadBoard(dir, new Date("2026-12-12T09:00:00Z"), reply(200, { broken: true })); // a file it cannot read keeps the good copy
   expect(JSON.parse(readFileSync(join(dir, "gamesjobsindex.json"), "utf8")).records).toHaveLength(1);
+});
+
+test("with no copy yet, a failure is tried again only after an hour", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gji-")); let n = 0;
+  const down = (async () => { n++; throw new Error("offline"); }) as any, up = (async () => { n++; return new Response(JSON.stringify(doc(["Engine Programmer"])), { status: 200 }); }) as any;
+  await expect(loadBoard(dir, new Date("2026-12-09T09:00:00Z"), down)).rejects.toThrow("offline");
+  await expect(loadBoard(dir, new Date("2026-12-09T09:30:00Z"), up)).rejects.toThrow("an hour later");
+  expect(n).toBe(1);
+  expect((await loadBoard(dir, new Date("2026-12-09T10:05:00Z"), up)).from).toBe("fresh");
+  expect(n).toBe(2);
 });

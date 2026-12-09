@@ -4,6 +4,17 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.24.0", es: [
+    "Cuando preguntas en el chat por una oferta con su enlace, Radar la lee antes y Claude contesta con el texto real. Si no se puede leer, te lo dice claro en vez de suponer lo que pone.",
+    "Ofertas que la web de la empresa no deja leer (por ejemplo Himalayas) se leen ahora desde la copia de freehire, también las que antes se quedaban sin texto.",
+    "El chat ya no te manda a otro programa para preparar una candidatura: te propone un botón «Preparar el CV y la carta» y lo hace dentro de Radar.",
+    "Si Games Jobs Index no responde, Radar no vuelve a preguntarle en cada búsqueda: usa la copia que tiene hasta el día siguiente.",
+  ], en: [
+    "When you ask the chat about a posting by its link, Radar reads it first and Claude answers from the real text. If it cannot be read, it tells you plainly instead of guessing what it says.",
+    "Postings whose employer site refuses to be read (for example Himalayas) are now read from freehire's copy, also the ones that used to be left without text.",
+    "The chat no longer sends you to another program to prepare an application: it offers a \"Prepare the CV and letter\" button and does it inside Radar.",
+    "If Games Jobs Index does not answer, Radar does not ask it again at every search: it uses the copy it has until the next day.",
+  ] },
   { version: "1.23.0", es: [
     "Nueva web para quien busca trabajo en videojuegos: Games Jobs Index, con las ofertas de las páginas de empleo de unos mil estudios de todo el mundo. Radar la consulta como mucho una vez al día y solo descarga la lista cuando ha cambiado, con permiso de su autor.",
   ], en: [
