@@ -8,7 +8,9 @@ import { redact } from "./redact.js";
 import { type Msg, mergeMsgs, parseCopy, sameName } from "./linkedin-copy";
 import { DATA_DIR, HttpError, inLang, parseCsv, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { aboutMe } from "./triage";
-import { askObject, claudeReady } from "./claude";
+import { askObject as ask, claudeReady } from "./claude";
+import { costAs } from "./costs";
+const askObject = (...a: Parameters<typeof ask>) => costAs("mail", () => ask(...a));
 import { upsertEvent } from "./apps";
 
 export type ExportMsg = { at: string; from: string; text: string; them?: boolean }; // them: written by the other person

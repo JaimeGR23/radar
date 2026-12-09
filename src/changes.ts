@@ -4,6 +4,19 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.22.0", es: [
+    "Buscar cuesta menos y es más rápido: si una oferta repite otra ya revisada (la misma vacante en otra web, en una agencia o publicada otra vez), se queda con el mismo veredicto sin volver a leerla. Y antes de la lectura a fondo, un primer vistazo barato aparta solo lo que seguro no es para ti; lo demás lo sigue leyendo Claude como siempre.",
+    "No se te escapa nada por el filtro de palabras: después de cada búsqueda, Claude mira los títulos que el filtro dejó fuera y recupera los que sí podrían interesarte.",
+    "Rescatar y aprender: en Ofertas, «Descartadas por Claude» enseña cada descartada con su motivo. Si rescatas una, Claude mira si tu criterio ha cambiado desde que configuraste la búsqueda y te propone cambiarlo; no se cambia nada hasta que lo aceptes, y puedes quitarlo después en «Qué busco».",
+    "Las ofertas ya leídas se guardan unos días en tu ordenador: no se descargan otra vez para comparar, revisar o preparar una entrevista.",
+    "En Estadísticas ves lo que cuesta la búsqueda (cuánto de tu plan usa cada cosa) y qué búsquedas no traen nada, para que decidas si quitarlas.",
+  ], en: [
+    "Searching costs less and is faster: when a posting repeats one already reviewed (the same job on another site, through an agency or posted again), it keeps the same verdict without being read again. And before the close reading, a cheap first look sets aside only what is surely not for you; the rest is read by Claude as always.",
+    "Nothing slips through the word filter: after each search, Claude looks at the titles the filter left out and brings back the ones that might interest you.",
+    "Rescue and learn: in Postings, \"Dropped by Claude\" shows each dropped posting with its reason. If you rescue one, Claude looks at whether your criteria changed since you set up the search and proposes the change; nothing changes until you accept, and you can remove it later in \"What I search for\".",
+    "Postings already read are kept on your computer for a few days: they are not downloaded again to compare, check or prepare an interview.",
+    "In Insights you see what the search costs (how much of your plan each thing uses) and which searches bring nothing, so you can decide to remove them.",
+  ] },
   { version: "1.21.0", es: [
     "Prepara cada entrevista: en Preparación, o con el botón de la cita, Claude investiga la empresa, cómo suelen ser sus entrevistas y quién te entrevista, y te hace una ficha con lo que pueden preguntarte, cómo responder, los términos de tu CV que conviene saber explicar, qué preguntar tú y una lista para el día. El CV, la carta y la oferta que enviaste están a un clic.",
     "Al lado de la ficha tienes un chat privado con Claude para estudiar: te explica un concepto paso a paso con un ejemplo, te dice cómo contarlo en la entrevista y te hace una pregunta para comprobar que lo has entendido. Puedes pedirle que te haga de entrevistador y guardar un concepto en tus temas de estudio.",

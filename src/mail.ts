@@ -11,7 +11,9 @@ import { syncReminders } from "./reminders";
 import { DATA_DIR, HttpError, TRACKER, inLang, normStatus, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { aboutMe } from "./triage";
 import { addApp, deleteEvent, markApplied, updateApp, upsertEvent } from "./apps";
-import { askObject, claudeReady } from "./claude";
+import { askObject as ask, claudeReady } from "./claude";
+import { costAs } from "./costs";
+const askObject = (...a: Parameters<typeof ask>) => costAs("mail", () => ask(...a));
 import { currentProfile } from "./settings";
 import { docFile, rejectedSince, tidyDocuments } from "./application-docs";
 

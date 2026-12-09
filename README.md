@@ -25,6 +25,8 @@ Tell Claude what job you want. Radar finds the postings that fit you, writes you
 | **Shows who you know** | Upload LinkedIn's export of your contacts: postings at a company where someone you know works say so, with a message to ask them for a referral that you send yourself. |
 | **Keeps your LinkedIn messages** | When someone writes to you on LinkedIn, the email LinkedIn sends shows in Radar, highlighted and tied to the application it is about. You open the chat, select the messages you want to keep and paste them: Radar keeps only the messages and shows them as a chat, also in the application. It says whose turn it is ("Your turn to reply", "Waiting for Ana", "Closed") and, when it is yours, Claude suggests an answer with your free times, says which times it left out and why, and rewrites it when you tell it something ("not this Wednesday"); you copy it and send it yourself. When the chat settles a date for an interview, Radar offers to put it in your calendar. A conversation Radar has not seen in your email can be added by hand. Radar never opens LinkedIn itself; once a month, LinkedIn's own export (messages.csv) checks nothing is missing. |
 | **Says which ones are worth it** | Claude reads each posting, scores it and explains why it fits you and what you are missing. |
+| **Spends your plan carefully** | The same job seen again (another site, an agency, a repost) keeps its verdict without being read again; a cheap first look sets aside only what is surely not for you, and the rest gets the close reading. Titles the word filter left out get a quick second look, so nothing good slips through. Insights shows what the search costs and which searches bring nothing. |
+| **Learns from you** | Every dropped posting shows its reason. Rescue one and Claude tells you what seems to have changed in what you want, and changes your criteria only if you accept. |
 | **Writes the CV and the letter** | For each posting, using only what is in your profile. Edit them in Radar and save them as PDF. |
 | **Tells you what it pays** | The pay in the posting or, if there is none, an estimate with its sources. |
 | **Reads the answers** | Connect your mailbox if you want. Interviews, rejections and confirmations update your applications on their own, and only what needs you stands out. |
@@ -92,7 +94,7 @@ Radar is a small program that runs on your computer, in its own window. It keeps
 
 ## Your data
 
-Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers. The CVs and letters you save as PDF go to `documents/applications/<company>_<role>/` inside it, one folder per application.
+Radar keeps your data only on your computer, in the `Radar` folder of your user. It has no accounts and no servers. The CVs and letters you save as PDF go to `documents/applications/<company>_<role>/` inside it, one folder per application. The text of the postings Radar reads is kept for 45 days in `radar/cache`, so it is not downloaded again.
 
 To start again or remove everything, delete that folder, and also:
 

@@ -7,7 +7,9 @@ import { ROOT } from "./root";
 import { DATA_DIR, HttpError, type Row, SETTINGS, TRACKER, normStatus, profileName, readJson, readTracker, rowKeys, today, writeJson } from "./store";
 import { SEEN, canonUrl, makeJobKey, postingText, readSeen } from "./jobs";
 import { currentProfile, topics } from "./settings";
-import { askObject } from "./claude";
+import { askObject as ask } from "./claude";
+import { costAs } from "./costs";
+const askObject = (...a: Parameters<typeof ask>) => costAs("docs", () => ask(...a));
 import { aboutMe } from "./triage";
 import { folderName } from "./apps";
 

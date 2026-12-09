@@ -4,13 +4,14 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { claudeList, runTriage, translateJobs, triageSystemPrompt } from "./triage";
 import { HttpError } from "./store";
+import { addCost, type Kind } from "./costs";
 import { spawnQuiet } from "./jobs";
 
 /** Instructions travel in a file: Windows allows 32,000 characters in a command, and a long profile does not fit. Whoever makes it deletes it. */
 export function promptFile(text: string): string { const f = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(f, text, { mode: 0o600 }); return f; }
-export async function claudeJson(prompt: string): Promise<any[]> {
+export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
   const base = claudeCmd(), file = promptFile(triageSystemPrompt());
-  try { return await claudeList(base, file, prompt); } finally { rmSync(file, { force: true }); }
+  try { return await claudeList(base, file, prompt, o.items, o.kind, o.model); } finally { rmSync(file, { force: true }); }
 }
 
 /* ---------------- chat: Claude Code headless ---------------- */
@@ -118,6 +119,7 @@ async function askOnce(system: string, prompt: string, tools: string[], schema?:
   try {
     const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]); await proc.exited;
     let res: any; try { res = JSON.parse(out); } catch { throw new HttpError(502, `Claude did not answer. ${err.slice(-200)}`); }
+    addCost(res.total_cost_usd);
     if (res.is_error) throw new HttpError(502, String(res.result ?? "Claude could not answer").slice(0, 300));
     if (res.structured_output) return res.structured_output;
     const text = String(res.result ?? ""); try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw new HttpError(502, "Claude's answer was not complete. Try again."); }
