@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { forgetWords } from "./mail";
 import { ROOT } from "./root";
-import { canonUrl, comparePostings, fetchPosting, foldText, readScrapeCfg, readSeen, sha6, spawnQuiet, texts, writeSeen } from "./jobs";
+import { canonUrl, comparePostings, fetchPosting, findFreehireId, foldText, relinked, readScrapeCfg, readSeen, sha6, spawnQuiet, texts, writeSeen } from "./jobs";
 import { print } from "./repeats";
 import { criteriaText } from "./criteria";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
@@ -137,12 +137,14 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       const readOne = async (j: any) => {
         let r: any = j.text ? { text: j.text, location: j.location, closed: false, source: j.via ?? "eures" } : texts.get(j.url) ?? await fetchPosting(j.url);
         // the employer's page may refuse readers (robots.txt) or be built by scripts: freehire keeps its own copy of the text
+        // stored before Radar kept freehire's id: found again by title and company
+        if (!r.text && !r.closed && !j.freehire_id && /^freehire/.test(j.portal ?? "")) j.freehire_id = await findFreehireId(j.title, j.company).catch(() => null) ?? undefined;
         if (!r.text && !r.closed && j.freehire_id) { const f = await fetchPosting("", j.freehire_id); if (f.text || f.closed) r = { ...f, link: null }; }
         if (r.text) texts.set(j.url, r); items.push({ ...j, text: r.text, location: j.location ?? r.location, closed: r.closed, link: (r as any).link }); triage.read++; };
       await Promise.all([(async () => { for (const j of li) { await readOne(j); await Bun.sleep(900); } })(),
         (async () => { const q = [...other]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await readOne(q.shift()!); })); })()]);
       const live = items.filter(j => !j.closed);
-      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.link) e.url = j.link; if (j.closed && e.status === j.status) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // a posting they applied to meanwhile keeps that // the employer's own link instead of freehire's page
+      { const doc = readSeen(); for (const j of items) { const e = doc.seen[j.key]; if (!e) continue; e.checked = today(); if (j.freehire_id && !e.freehire_id) e.freehire_id = j.freehire_id; if (j.link) { relinked(e, j.url, j); e.url = j.link; } if (j.closed && e.status === j.status) { e.status = "expired"; triage.closed++; } } writeSeen(doc); } // a posting they applied to meanwhile keeps that // the employer's own link instead of freehire's page
       triage.phase = "judging";
       const of = profileMark(), lang = inLang("es", "en"), prints = new Map(live.map(j => [j.key, j.text ? print(j.text) : []]));
       // the same advert again (a repost, an agency, another site): it takes the verdict its twin got with this same profile

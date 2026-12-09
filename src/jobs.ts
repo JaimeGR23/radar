@@ -437,10 +437,11 @@ export async function recheckOpen(max = 40, days = 3): Promise<number> {
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
       .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
     for (const [key, v] of todo) {
-      const r = await fetchPosting(String(v.url)).catch(() => null);
+      let r = await fetchPosting(String(v.url)).catch(() => null);
+      if (r && !r.text && !r.closed && v.freehire_id) { const f = await fetchPosting("", v.freehire_id).catch(() => null); if (f?.text || f?.closed) r = { ...f, link: null }; }
       if (r && (r.text || r.closed)) {
         const doc = readSeen(), e = doc.seen[key];
-        if (e && e.status === "ranked") { e.checked = today(); if (r.link) e.url = r.link; if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r); writeSeen(doc); }
+        if (e && e.status === "ranked") { e.checked = today(); if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r); if (r.link) { relinked(e, String(v.url), r); e.url = r.link; } writeSeen(doc); }
       }
       await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
     }
@@ -503,11 +504,46 @@ export async function jobDetail(portal: string, idOrUrl: string) {
 }
 export { texts } from "./textcache";
 export async function postingText(b: any): Promise<string | null> {
-  const known = Object.values<any>(readSeen().seen).find(v => v.url && v.url === b.url);
-  if (known?.text) return known.text;
-  const r = b.url ? texts.get(b.url) ?? await fetchPosting(String(b.url)).catch(() => null) : null;
-  if (r?.text && b.url) texts.set(b.url, r);
-  return r?.text?.slice(0, 12000) ?? null;
+  if (!b?.url) return null;
+  const r = await readKnown(String(b.url));
+  return r.text?.slice(0, 12000) ?? null;
+}
+/** A posting first read on freehire's own page and then pointed at the employer's link: it keeps freehire's id (the
+ *  employer's page may refuse readers, and freehire's copy is then the only one) and its text under the new link too.
+ *  Without this, the text kept under the old link could no longer be found (2026-12-09: Abstract on himalayas.app). */
+export function relinked(e: any, from: string, r: { text?: string | null; link?: string | null }) {
+  const slug = /^https:\/\/freehire\.me\/jobs\/([\w-]{6,200})/.exec(String(from || ""))?.[1];
+  if (slug && !e.freehire_id && r.link && !/^https:\/\/freehire\.me\//.test(r.link)) e.freehire_id = slug;
+  if (r.text && r.link) texts.set(r.link, r as any);
+}
+/** freehire's id for a posting it listed, found again by its title and company (for postings stored before the id was kept). */
+export async function findFreehireId(title: string, company: string): Promise<string | null> {
+  if (!title || !company) return null;
+  const r = await runCli(["freehire", "search", "-q", String(title).slice(0, 120), "--jobage", "60", "--no-description", "--format", "json"], 45000);
+  try {
+    const d = JSON.parse(r.out), list: any[] = Array.isArray(d) ? d : (d.jobs ?? d.results ?? []);
+    const flat = (s: any) => foldText(String(s ?? "")).replace(/[^a-z0-9+#]+/g, " ").trim();
+    const hit = list.find(x => flat(x.title) === flat(title) && flat(typeof x.company === "string" ? x.company : x.company?.name) === flat(company));
+    return hit && /^[\w-]{6,200}$/.test(String(hit.id ?? "")) ? String(hit.id) : null;
+  } catch { return null; }
+}
+/** The text of a posting, by every way Radar has: the text the search gave, the copy it kept, the page behind the link,
+ *  and freehire's copy (also when its id was lost: found again by title and company). What it finds is kept. */
+export async function readKnown(url: string): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null; link?: string | null }> {
+  const u = canonUrl(url), found = Object.entries<any>(readSeen().seen).find(([, v]) => v.url && canonUrl(v.url) === u), key = found?.[0], known = found?.[1];
+  if (known?.text) return { text: String(known.text), location: known.location ?? null, closed: false, source: known.via ?? "search" };
+  const kept = texts.get(url); if (kept) return kept;
+  let r = await fetchPosting(url).catch((e: any) => ({ text: null, location: null, closed: false, source: "web", error: String(e?.message ?? e) }));
+  if (!r.text && !r.closed && known && (known.freehire_id || /^freehire/.test(known.portal ?? ""))) {
+    const id = known.freehire_id ?? await findFreehireId(known.title, known.company);
+    const f = id ? await fetchPosting("", id).catch(() => null) : null;
+    if (f && (f.text || f.closed)) {
+      r = { ...f, link: null };
+      if (id && !known.freehire_id && key) { const doc = readSeen(); if (doc.seen[key]) { doc.seen[key].freehire_id = id; writeSeen(doc); } }
+    }
+  }
+  if (r.text) texts.set(url, r);
+  return r;
 }
 
 /* ---------------- which searches bring something: kept per search, for the person to decide (Radar never drops one itself) ---------------- */

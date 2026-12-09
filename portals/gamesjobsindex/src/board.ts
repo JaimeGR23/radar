@@ -35,7 +35,7 @@ export function readListings(doc: any): { rows: Listing[]; warning?: string } {
   return { rows, ...(v !== SCHEMA ? { warning: `Games Jobs Index schema_version is ${doc?._meta?.schema_version ?? "missing"}, Radar knows ${SCHEMA}` } : {}) }
 }
 
-type Meta = { etag?: string; modified?: string; day?: string }
+type Meta = { etag?: string; modified?: string; day?: string; failed?: { day: string; at: string; why: string } }
 /** The list, from the copy on this computer when it is from this board day, else asked again (only sent when it changed). */
 export async function loadBoard(dir: string, now = new Date(), get: typeof fetch = fetch): Promise<{ doc: any; from: "cache" | "fresh" | "unchanged" | "stale"; warning?: string }> {
   mkdirSync(dir, { recursive: true })
@@ -56,6 +56,13 @@ async function loadOnce(dir: string, now: Date, get: typeof fetch): Promise<{ do
   const have = existsSync(file), day = boardDay(now)
   const cached = () => JSON.parse(readFileSync(file, "utf8"))
   if (have && meta.day === day) return { doc: cached(), from: "cache" }
+  // it failed earlier today (down, or a file Radar cannot read): the copy it has serves until the next board day. With
+  // no copy at all, it tries again after an hour. Either way the site is not asked again at every search.
+  const failedAt = meta.failed?.day === day ? Date.parse(meta.failed.at) : NaN
+  if (Number.isFinite(failedAt) && (have || now.getTime() - failedAt < 3600000)) {
+    if (have) return { doc: cached(), from: "stale", warning: `Games Jobs Index could not be read earlier today (${meta.failed!.why}): using the copy from ${meta.day ?? "before"} until tomorrow` }
+    throw new Error(`Games Jobs Index could not be read earlier today (${meta.failed!.why}); it is tried again an hour later`)
+  }
   const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: "application/json" }
   if (have && meta.etag) headers["If-None-Match"] = meta.etag
   if (have && meta.modified) headers["If-Modified-Since"] = meta.modified
@@ -69,6 +76,7 @@ async function loadOnce(dir: string, now: Date, get: typeof fetch): Promise<{ do
     writeFileSync(metaFile, JSON.stringify({ etag: r.headers.get("etag") ?? undefined, modified: r.headers.get("last-modified") ?? undefined, day }))
     return { doc, from: "fresh" }
   } catch (e: any) {
+    try { writeFileSync(metaFile, JSON.stringify({ ...meta, failed: { day, at: now.toISOString(), why: String(e?.message ?? e).slice(0, 120) } })) } catch {}
     if (have) return { doc: cached(), from: "stale", warning: `Games Jobs Index could not be reached (${e?.message ?? e}): using the copy from ${meta.day ?? "before"}` }
     throw e
   }

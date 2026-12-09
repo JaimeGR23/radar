@@ -78,6 +78,7 @@ function describeAction(a){
   if(a.type==="set_profile") return L2("Apuntado en tu perfil","Saved in your profile")+": "+[...(a.name?[a.name]:[]),...Object.keys(a.facts||{}).filter(k=>TOPIC_UI()[k]).map(k=>TOPIC_UI()[k][0].toLowerCase())].join(", ");
   if(a.type==="find_old_data") return L2("Buscar tus datos de antes","Look for your earlier data");
   if(a.type==="open_documents") return L2("Abrir el CV y la carta","Open the CV and letter");
+  if(a.type==="prepare_application"){ const t=prepTarget(a); return L2("Preparar el CV y la carta","Prepare the CV and letter")+(t?`: ${[t.title,t.company].filter(Boolean).join(" · ")}`:""); }
   if(a.type==="open_profile") return L2("Abrir tu perfil","Open your profile");
   if(a.type==="run_search") return LANG==="es"?"Buscar ofertas nuevas":"Search for new postings";
   if(a.type==="sort_jobs") return LANG==="es"?"Ordenar las ofertas":"Sort the postings";
@@ -110,6 +111,10 @@ function nextAvail(a){ const A=JSON.parse(JSON.stringify(state.avail||{})), ok=d
   return A; }
 const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents","check_mail"]; // the user just asked for these in the chat
 async function sortJobs2(){ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"all"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }
+/** The posting a prepare_application action means: by its key, else by its link. */
+function prepTarget(a){ const j=state.jobs.find(x=>x.key===a.key)||(a.url?state.jobs.find(x=>x.url===a.url):null), p=state.apps.get(a.key)||(a.url?[...state.apps.values()].find(x=>x.source===a.url):null);
+  const url=j?.url||p?.source||(/^https:\/\//.test(a.url||"")?a.url:""); if(!j&&!p&&!url) return null;
+  return {j,p,url,title:j?.title||p?.role||"",company:j?.company||p?.company||""}; }
 async function applyAction(a){
   for(const k of ["key","appKey"]) if(a[k]) a[k]=appKeyOf(a[k]);
   if(AUTO.includes(a.type)){ try{
@@ -124,6 +129,11 @@ async function applyAction(a){
     else if(a.type==="set_search"&&["jobs","places","remote","tech","portals"].some(k=>a[k]!==undefined)) await startScrape(true);
     else await sortJobs2();
     return true; }catch(e){ toast(T("saveFail")+": "+e.message); return false; } }
+  if(a.type==="prepare_application"){ const t=prepTarget(a); if(!t){ toast(L2("No encuentro esa oferta","I cannot find that posting")); return false; }
+    // with the ai-job-search workflow: the same as the "Prepare application" button; else Radar's own CV and letter
+    if(state.feat.apply&&t.url){ setTimeout(()=>workTask(`/apply ${t.url}`,`${T("pkPrep")} · ${t.title} (${t.company})`)); return true; }
+    if(t.j||t.p){ openDocs(t.j||{...t.p,title:t.p.role,url:t.p.source},t.p); return true; }
+    toast(L2("No encuentro esa oferta","I cannot find that posting")); return false; }
   if(a.type==="set_availability"){ const ok=await write(()=>api("/api/settings",{method:"POST",body:JSON.stringify({availability:nextAvail(a)})}),L2("Horarios cambiados","Hours changed")); if(ok) state.finder=null; return ok; }
   if(a.type==="draft_email"){ try{ const r=await api("/api/mail/compose",{method:"POST",body:JSON.stringify({appKey:a.appKey||a.key||null,to:a.to||"",subject:a.subject||"",text:a.body||a.text||""})}); toast(r.inThread?L2("Borrador guardado en tu correo, dentro de la conversación con la empresa. Revísalo y envíalo tú.","Draft saved in your mail, inside the conversation with the company. Check it and send it yourself."):L2("Borrador guardado en tu correo. Revísalo y envíalo tú.","Draft saved in your mail. Check it and send it yourself.")); return true; }catch(e){ toast(e.message); return false; } }
   if(a.type==="set_status"&&STATUSES.includes(a.status)) return updateApp(a.key,{status:a.status,reason:a.reason||""});
