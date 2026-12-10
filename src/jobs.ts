@@ -189,7 +189,7 @@ export function classifyPosting(title: string, location: string | null, cfg: { i
   if (loc && cfg.excludePlaces && matcher(cfg.excludePlaces)(loc) && !/remote|remoto|anywhere|europe|eu\b/i.test(loc)) return false;
   return true;
 }
-export type ScrapeCfg = { wide?: boolean; autoTriage?: boolean; firstLook?: boolean; titleNet?: boolean; lastRunAt?: string | null; lastRun?: any; include?: string; exclude?: string; sources: Record<string, any> };
+export type ScrapeCfg = { paused?: string[]; wide?: boolean; autoTriage?: boolean; firstLook?: boolean; titleNet?: boolean; lastRunAt?: string | null; lastRun?: any; include?: string; exclude?: string; sources: Record<string, any> };
 export function readScrapeCfg(): ScrapeCfg {
   const c = readJson<ScrapeCfg>(SCRAPE_CFG, { sources: {} }); if (!c.sources) c.sources = {}; return c;
 }
@@ -237,8 +237,24 @@ export function scrapeTasks(cfg: ScrapeCfg, days: number): { portal: string; arg
     for (const q of S.tecnoempleo.queries ?? mine) t.push({ portal: "tecnoempleo", serial: false, label: `tecnoempleo · ${q}`, args: ["search", "-q", q, "--jobage", age, "--format", "json"] });
     for (const q of S.tecnoempleo.remoteQueries ?? []) t.push({ portal: "tecnoempleo", serial: false, label: `tecnoempleo · ${q} · remoto`, args: ["search", "-q", q, "--remote", "remote", "--jobage", age, "--format", "json"] });
   }
-  return t;
+  const paused = new Set(cfg.paused ?? []);
+  return paused.size ? t.filter(x => !paused.has(x.label)) : t;
 }
+/** LinkedIn gives 10 postings a page. A full first page with new postings worth reading is worth the next page
+ *  (up to page 3); one with nothing new is not. Returns the next page's task, or null. */
+export function deeperPage(task: { portal: string; args: string[]; label: string; serial: boolean }, batch: any[], cfg: ScrapeCfg, known: Set<string>, planned: Set<string>) {
+  if (task.portal !== "linkedin" || batch.length < 10 || task.args.includes("--remote")) return null;
+  const at = task.args.indexOf("--page"), page = at >= 0 ? Number(task.args[at + 1]) || 1 : 1;
+  if (page >= 3) return null;
+  const good = batch.filter(r => { const u = r.url ? canonUrl(String(r.url)) : ""; return (!u || !known.has(u)) && classifyPosting(String(r.title ?? ""), r.location ?? null, cfg as any, typeof r.company === "string" ? r.company : r.company?.name ?? ""); }).length;
+  if (good < 2) return null;
+  const args = at >= 0 ? task.args.map((a, i) => i === at + 1 ? String(page + 1) : a) : [...task.args.slice(0, -2), "--page", String(page + 1), ...task.args.slice(-2)];
+  const id = pageId(args);
+  if (planned.has(id)) return null;
+  planned.add(id);
+  return { ...task, args };
+}
+const pageId = (args: string[]) => { const v = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : ""; }; return `${v("-q")}|${v("-l")}|${v("--remote")}|${v("--page") || "1"}`.toLowerCase(); };
 export let scrape: any = { running: false }, searchAgain = false;
 /** A connector that searched several boards says how many failed: all of them is a failed search, not an empty one. */
 export function boardsFailed(parsed: any): string | null {
@@ -320,6 +336,8 @@ export async function runScrape(rejudge = false): Promise<any> {
   if (!tasks.length) throw new HttpError(400, "Nothing to search yet: set what you are looking for in “What I search for”.");
   scrape = { running: true, startedAt: new Date().toISOString(), days, total: tasks.length, done: 0, raw: 0, bad: 0, current: "", errors: [] as string[] };
   const results: { portal: string; label: string; r: any }[] = [];
+  const known = new Set<string>(); for (const v of Object.values<any>(readSeen().seen)) if (v.url) known.add(canonUrl(v.url));
+  const planned = new Set(tasks.filter(t => t.portal === "linkedin").map(t => pageId(t.args))), serialQ: typeof tasks = [];
   const runOne = async (task: typeof tasks[number]) => {
     scrape.current = task.label;
     const r = await runCli([task.portal, ...task.args], task.portal === "eures" ? 240000 : 90000);
@@ -327,14 +345,19 @@ export async function runScrape(rejudge = false): Promise<any> {
     const failed = parsed && boardsFailed(parsed);
     if (failed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${failed}`);
     if (!parsed || failed?.startsWith("all")) { scrape.bad++; if (!parsed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`); }
-    else for (const x of parsed.results ?? []) { results.push({ portal: task.portal, label: task.label, r: x }); scrape.raw++; }
+    else {
+      for (const x of parsed.results ?? []) { results.push({ portal: task.portal, label: task.label, r: x }); scrape.raw++; }
+      const next = deeperPage(task, parsed.results ?? [], cfg, known, planned);
+      if (next) { tasks.push(next); serialQ.push(next); scrape.total++; scrape.deeper = (scrape.deeper ?? 0) + 1; }
+    }
     scrape.done++;
   };
   (async () => {
     try {
       const serial = tasks.filter(t => t.serial), par = tasks.filter(t => !t.serial);
       // LinkedIn answers 429 to parallel requests: run it one at a time, the other portals three at a time alongside.
-      const serialRun = (async () => { for (const t of serial) { await runOne(t); await Bun.sleep(400); } })();
+      serialQ.push(...serial);
+      const serialRun = (async () => { while (serialQ.length) { await runOne(serialQ.shift()!); await Bun.sleep(400); } })();
       const parRun = (async () => { const q = [...par]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await runOne(q.shift()!); })); })();
       await Promise.all([serialRun, parRun]);
       if (scrape.bad === tasks.length) throw new Error("The job sites cannot be reached. Check your internet connection and try again.");
@@ -374,7 +397,7 @@ export async function runScrape(rejudge = false): Promise<any> {
       // the word filter only read titles: a cheap look at them brings back what it should not have dropped
       let rescued = 0;
       if (dropped.length && claudeReady() && cfg.titleNet !== false) { scrape.phase = "titles"; rescued = await rescueTitles(dropped).catch(e => { scrape.errors.push(`titles: ${String(e?.message ?? e).slice(0, 160)}`); return 0; }); fresh += rescued; }
-      const summary = { at: new Date().toISOString(), days, runs: tasks.length, raw: scrape.raw, unique, stored, fresh, rescued, freshKeys: freshKeys.slice(0, 500), errors: scrape.errors.length };
+      const summary = { at: new Date().toISOString(), days, runs: tasks.length, deeper: scrape.deeper ?? 0, raw: scrape.raw, unique, stored, fresh, rescued, freshKeys: freshKeys.slice(0, 500), errors: scrape.errors.length };
       const c2 = readScrapeCfg(); c2.lastRun = summary; if (scrape.bad * 2 < tasks.length) { c2.lastRunAt = summary.at; if (!searchAgain) delete c2.wide; } // half failed: next time look at the same days again
       writeJson(SCRAPE_CFG, c2);
       scrape = { ...scrape, running: false, finishedAt: summary.at, summary };
@@ -567,5 +590,15 @@ export function queryAudit() {
     const b = by[label] ?? { interesting: 0, maybe: 0, applied: 0 }, good = b.interesting + b.maybe + b.applied;
     return { label, ...s, ...b, weak: s.runs >= 5 && good === 0, empty: s.runs >= 5 && s.raw === 0 };
   }).sort((a, b) => Number(b.weak) - Number(a.weak) || a.relevant - b.relevant);
-  return { since: Object.values(stats).reduce((m, s) => (!m || s.first < m ? s.first : m), ""), searches: now.size, measured: list.length, list };
+  return { since: Object.values(stats).reduce((m, s) => (!m || s.first < m ? s.first : m), ""), searches: now.size, measured: list.length, list, paused: readScrapeCfg().paused ?? [] };
+}
+/** Searches the person chose to stop (from the weak ones in Insights), or to start again. Kept by name: nothing else in
+ *  their search changes, and the same search with another place or board still runs. */
+export function pauseSearches(labels: unknown, on: boolean) {
+  const cfg = readScrapeCfg(), want = (Array.isArray(labels) ? labels : []).map(String).filter(Boolean).slice(0, 200);
+  const now = new Set(scrapeTasks({ ...cfg, paused: [] }, 1).map(t => t.label)), paused = new Set(cfg.paused ?? []);
+  for (const l of want) if (!on) paused.delete(l); else if (now.has(l)) paused.add(l);
+  if (paused.size) cfg.paused = [...paused]; else delete cfg.paused;
+  writeJson(SCRAPE_CFG, cfg);
+  return { paused: cfg.paused ?? [] };
 }

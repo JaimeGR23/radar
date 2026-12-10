@@ -4,6 +4,17 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.25.0", es: [
+    "Nuevo en Estadísticas: «Aprender de tus resultados». Claude mira qué candidaturas llegaron a entrevista, cuáles se rechazaron y cuáles nadie contestó, te dice qué te está funcionando y te propone ajustes en tu búsqueda. No cambia nada hasta que lo aceptes.",
+    "Las búsquedas que no traen nada tras 5 pasadas se pueden pausar con un botón en Estadísticas, y volver a activar cuando quieras.",
+    "LinkedIn: cuando la primera página de resultados viene llena de ofertas nuevas que encajan, Radar mira también la siguiente (hasta la tercera). Si no trae nada nuevo, no pierde tiempo.",
+    "Cuando Claude duda entre «para mirar» y «descartar», ahora la deja para que la mires: perder un minuto leyendo es mejor que no ver la oferta buena.",
+  ], en: [
+    "New in Insights: \"Learn from your results\". Claude looks at which applications reached an interview, which were rejected and which nobody answered, tells you what is working, and proposes changes to your search. Nothing changes until you accept.",
+    "Searches that bring nothing after 5 runs can be paused with one button in Insights, and turned back on whenever you like.",
+    "LinkedIn: when the first page of results is full of new postings that fit, Radar also looks at the next one (up to the third). If it brings nothing new, it does not waste time.",
+    "When Claude cannot decide between \"worth a look\" and \"drop\", it now keeps the posting for you to look at: a minute spent reading beats missing the good job.",
+  ] },
   { version: "1.24.0", es: [
     "Cuando preguntas en el chat por una oferta con su enlace, Radar la lee antes y Claude contesta con el texto real. Si no se puede leer, te lo dice claro en vez de suponer lo que pone.",
     "Ofertas que la web de la empresa no deja leer (por ejemplo Himalayas) se leen ahora desde la copia de freehire, también las que antes se quedaban sin texto.",
