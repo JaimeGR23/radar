@@ -154,7 +154,7 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   // to follow workflows that do not exist here.
   cmd.push("--setting-sources", "project,local");
   const read = work ? "" : await postingNotes(message).catch(() => "");
-  return claudeStream(cmd, (data?.text ?? message) + read, signal, { file, sid, onDone: r => { if (!r.error && data) told.set(r.sessionId, data.mark); } });
+  return claudeStream(cmd, (data?.text ?? message) + read, signal, { file, sid, kind: work ? "docs" : "chat", onDone: r => { if (!r.error && data) told.set(r.sessionId, data.mark); } });
 }
 
 /** One answer of Claude Code, streamed as AG-UI events. `input` is the user's message as Claude Code reads it;
@@ -178,6 +178,8 @@ export function claudeStream(cmd: string[], input: string, signal: AbortSignal, 
       }
       signal.addEventListener("abort", () => { try { proc.kill(); } catch {} });
       (proc.stdin as any).write(input); (proc.stdin as any).end();
+      // stderr is read all along (only its end is kept): a full pipe would stop Claude Code in the middle of a long run
+      const errTail = (async () => { let t = ""; const d = new TextDecoder(), r = (proc.stderr as ReadableStream<Uint8Array>).getReader(); for (let c = await r.read(); !c.done; c = await r.read()) t = (t + d.decode(c.value, { stream: true })).slice(-600); return t; })().catch(() => "");
       (async () => {
         const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader(); const dec = new TextDecoder(); let buf = ""; let finalText = ""; let sessionId = sid, said = "";
         let ended = false, msgId: string | null = null, msgN = 0; const toolsSeen = new Set<string>();
@@ -212,7 +214,7 @@ export function claudeStream(cmd: string[], input: string, signal: AbortSignal, 
         }
         const code = await proc.exited; rmSync(file, { force: true });
         if (code !== 0 && !finalText && !ended) {
-          const err = (await new Response(proc.stderr as ReadableStream).text()).slice(-600);
+          const err = await errTail;
           send({ type: "RUN_ERROR", message: signal.aborted ? "stopped" : (err.trim() || `Claude Code exited with code ${code}`) });
         }
         clearInterval(beat);
