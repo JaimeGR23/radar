@@ -50,8 +50,12 @@ function saveSearch(b: any, cur: Profile, next: Profile, cfg: ScrapeCfg, own: bo
   const same = (a: any, c: any) => JSON.stringify(a) === JSON.stringify(c);
   if (!same(next.jobs, cur.jobs)) {
     // a title filter written for the old jobs must not hide the new ones
-    const words = next.jobs.filter(j => !cur.jobs.includes(j)).flatMap(j => j.split(/[\s,/]+/)).filter(w => w.length > 3).map(w => w.length > 5 ? w.slice(0, -1) : w);
-    if (cfg.include && words.length) cfg.include += /[|()\\]/.test(cfg.include) ? "|" + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") : ", " + words.join(", ");
+    // (a pattern matches inside words, so a shortened word also lets plurals in; a list matches whole words only, so it gets them whole)
+    const full = [...new Set(next.jobs.filter(j => !cur.jobs.includes(j)).flatMap(j => j.split(/[\s,/]+/)).filter(w => w.length > 3))];
+    if (cfg.include && full.length) {
+      if (/[|()\\]/.test(cfg.include)) cfg.include += "|" + full.map(w => (w.length > 5 ? w.slice(0, -1) : w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+      else { const has = new Set(cfg.include.split(/[,;\n]/).map(w => w.trim().toLowerCase())), add = full.filter(w => !has.has(w.toLowerCase())); if (add.length) cfg.include += ", " + add.join(", "); }
+    }
     for (const k of ["freehire", "tecnoempleo"]) S[k] = { enabled: false, ...S[k], queries: next.jobs };
   }
   if (!same([next.jobs, next.places, next.remote], [cur.jobs, cur.places, cur.remote])) cfg.wide = true;

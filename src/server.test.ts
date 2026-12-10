@@ -332,6 +332,16 @@ describe("audit fixes", () => {
     expect(r.out).toBe(""); expect(r.ok).toBe(true);
     expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
   }, 30000);
+  test("a job added to the profile gets through the title filter, as a list of words or as a pattern", () => {
+    const code = "s.saveProfile({ jobs: ['Technical Artist', 'Graphics Programmer'] }); const c = s.readScrapeCfg(); console.log(JSON.stringify([c.include, ['Graphics Programmer', 'Senior Graphics Programmers', 'Technical Artist'].map(t => s.matcher(c.include)(t))]));";
+    for (const include of ["artist, animator", "\\b(artist|animator)\\b"]) {
+      const cfg = { include, sources: { linkedin: { enabled: true, queries: ["Technical Artist"], locations: ["Spain"] } } };
+      const r = inRadar({ "radar/scrape.json": JSON.stringify(cfg) }, code);
+      expect(r.ok).toBe(true);
+      const [, hits] = JSON.parse(r.out.trim().split("\n").pop()!);
+      expect(hits).toEqual([true, true, true]);
+    }
+  }, 30000);
   test("undoing a rescue leaves the posting exactly as it was", () => {
     const { readFileSync } = require("node:fs"), { join } = require("node:path");
     const seen = { seen: {
