@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { USER_AGENT, boardDay, countriesOf, loadBoard, placeFits, readListings, titleMatches } from "../portals/gamesjobsindex/src/board";

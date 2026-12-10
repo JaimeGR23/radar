@@ -5,7 +5,6 @@
 // adapter without re-reading companies.json.
 
 import { readFileSync } from "fs"
-import { join } from "path"
 import { decodeEntities, fetchJSON, fetchText, htmlToText, isoDate, xmlBlocks, xmlTag } from "./helpers.js"
 
 export type Ats =

@@ -8,7 +8,7 @@ import { listPostings } from "../portals/company-boards/src/boards";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { ROOT, SELF } from "./root";
-import { mtime, pages } from "./server";
+import { mtime } from "./server";
 import { CONTACTS, DATA_DIR, HttpError, MY_COMPANIES, SETTINGS, inLang, parseCsv, readJson, today, writeJson, ymd } from "./store";
 import { rescueTitles, runTriage, trackerMatcher } from "./triage";
 import { currentProfile, features } from "./settings";
