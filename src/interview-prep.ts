@@ -199,7 +199,7 @@ export function prepChat(b: any, signal: AbortSignal): Response {
   const at = new Date().toISOString();
   return claudeStream(cmd, input, signal, { file, sid: p.chat.sid ?? "", cwd: DATA_DIR, kind: "prep", onDone: r => {
     if (r.error) return;
-    change(appKey, q => { q.chat.sid = r.sessionId || q.chat.sid; q.chat.turns = [...q.chat.turns, { role: "user", text: message, at }, { role: "assistant", text: r.all, at: new Date().toISOString() }].slice(-80); });
+    change(appKey, q => { q.chat.sid = r.sessionId || q.chat.sid; q.chat.turns = ([...q.chat.turns, { role: "user", text: message, at }, { role: "assistant", text: r.all, at: new Date().toISOString() }] as Turn[]).slice(-80); });
   } });
 }
 export function clearPrepChat(appKey: string) { change(appKey, p => { p.chat = { sid: null, turns: [] }; }); }

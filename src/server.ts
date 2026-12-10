@@ -18,6 +18,7 @@ import { type Doc, docHtml, letterText, setText } from "./docs";
 import { addMailbox, adoptMail, brief, checkMailboxes, composeDraft, conversation, keepMail, loadMail, mailState, markMail, progress, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { readReminders, syncReminders } from "./reminders";
+import { backupIfDue, backupState, makeBackup, setBackup } from "./backup";
 import { ROOT } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 import { newsSince } from "./changes";
@@ -185,6 +186,8 @@ export function startServer(port: number) {
       return res;
     },
   });
+  // the daily copy of the data, if the person turned it on (never keeps Radar from closing)
+  setTimeout(() => backupIfDue(), 60_000).unref(); setInterval(() => backupIfDue(), 3_600_000).unref();
   async function route(req: Request, srv: { port?: number }): Promise<Response> {
       try {
         checkHost(req);
@@ -220,7 +223,6 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/scrape") { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, criteria: readCriteria(), pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); }
         if (m === "GET" && p === "/api/costs") return json({ ...costSummary(Math.max(1, Math.min(120, Number(url.searchParams.get("days")) || 30))), runs: recentRuns(8) });
         if (m === "GET" && p === "/api/scrape/audit") return json(queryAudit());
-        if (m === "POST" && p === "/api/scrape/pause") return json(pauseSearches(body.labels, body.on !== false));
         if (m === "GET" && p === "/api/jobs/detail") return json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400)));
         if (m === "GET" && p === "/api/claude/usage") return json({ usage: await claudeUsage() });
         if (m === "GET" && p === "/api/mail/progress") return json({ progress, keep: mailState().keep });
@@ -229,6 +231,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/upload") return json(await saveDocument(req, String(url.searchParams.get("name") ?? "")));
         if (m === "POST" && p === "/api/jobs/search") return json(await searchJobs(await req.json().catch(() => ({}))));
         const body = m === "POST" || m === "PUT" ? await req.json().catch(() => ({})) : {};
+        if (m === "POST" && p === "/api/scrape/pause") return json(pauseSearches(body.labels, body.on !== false));
         if (m === "POST" && p === "/api/open") { openExternal(String(body.url)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/profile") { saveProfile(body); return json({ ok: true }); }
         if (m === "POST" && p === "/api/doc") { const d = readJson<Doc | null>(docFile(body), null); return json({ doc: d, letter: d ? letterText(d) : "", contact: contactLine() }); }
@@ -245,6 +248,10 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/import/find") return json({ found: await findOldData(ROOT) });
         if (m === "POST" && p === "/api/import/pick") { const dir = await pickFolder(); return json({ dir, found: dir ? oldData(dir) : null }); }
         if (m === "POST" && p === "/api/import") return json(importOld(String(body.dir ?? "")));
+        if (m === "GET" && p === "/api/backup") return json(backupState());
+        if (m === "POST" && p === "/api/backup") { const b = setBackup(body); return json(b.on && !b.last ? makeBackup() : b); }
+        if (m === "POST" && p === "/api/backup/now") return json(makeBackup());
+        if (m === "POST" && p === "/api/backup/open") { const d = backupState().dir; if (!d || !existsSync(d)) throw new HttpError(404, "There is no copy yet."); Bun.spawn([process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open", d], { stdin: "ignore", stdout: "ignore", stderr: "ignore" }); return json({ ok: true }); }
         if (m === "POST" && p === "/api/folder") { mkdirSync(ROOT, { recursive: true }); Bun.spawn([process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open", ROOT], { stdin: "ignore", stdout: "ignore", stderr: "ignore" }); return json({ ok: true }); }
         if (m === "POST" && p === "/api/claude/connect") { connectClaude(body); return json({ connect }); }
         if (m === "POST" && p === "/api/claude/check") { await checkClaude(); return json({ connect }); }

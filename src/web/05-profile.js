@@ -115,7 +115,7 @@ function renderProfile(){
     h("aside",{},has("skills")?sec("skills",U.skills[0],chips(rowsOf("skills",1).map(r=>r[0]))):null,has("languages")?sec("languages",U.languages[0],langs()):null,
       ...["conditions","now","basics","contact"].filter(has).map(id=>sec(id,U[id][0],facts(id))),
       photoCard(),contactsCard(),lookCard(),
-      h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:"Radar"})),h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:openAlerts},L2("Avisos de ofertas nuevas","Alerts for new postings")),h("button",{class:"lnk",onclick:openMailboxes},L2("Correo para las respuestas","Email for the answers")),
+      h("section",{class:"pf-sec"},h("div",{class:"pf-sh"},h("h2",{text:"Radar"})),h("div",{class:"pf-links"},h("button",{class:"lnk",onclick:openAlerts},L2("Avisos de ofertas nuevas","Alerts for new postings")),h("button",{class:"lnk",onclick:openMailboxes},L2("Correo para las respuestas","Email for the answers")),h("button",{class:"lnk",onclick:openBackup},L2("Copia de seguridad","Backup")),
         state.feat.ownProfile&&state.feat.claude?h("button",{class:"lnk",onclick:openImport},L2("Traer datos de ai-job-search","Bring data from ai-job-search")):null,
         state.oldFiles?h("button",{class:"lnk",onclick:()=>{ if(confirm(L2(`Se borrarán ${state.oldFiles} documentos de candidaturas que ya te rechazaron. Las candidaturas se quedan. ¿Los borro?`,`${state.oldFiles} documents of applications that were already rejected will be deleted. The applications stay. Delete them?`))) write(()=>api("/api/tidy",{method:"POST",body:"{}"}),T("deleted")); }},L2(`Borrar ${state.oldFiles} documentos de rechazadas`,`Delete ${state.oldFiles} documents of rejected ones`)):null,updateLine())))),
     privacyCard());
@@ -222,6 +222,24 @@ function openAlerts(){
         h("p",{class:"muted",style:"margin:0"},L2("No es tu contraseña normal: es una clave aparte que creas en ","This is not your normal password: it is a separate key you create at "),h("a",{href:"https://myaccount.google.com/apppasswords",target:"_blank",rel:"noopener noreferrer",text:L2("esta página de Google","this Google page")}),L2(". Se guarda en el almacén de contraseñas de tu ordenador. Radar solo la usa para enviarte los avisos a ti.",". It is kept in your computer's password store. Radar only uses it to send you the alerts.")))),
       A.last?h("div",{class:"muted",text:L2("Última búsqueda automática: ","Last automatic search: ")+fmtShort(new Date(A.last))+" · "+(A.error||L2(`${A.lastFound||0} nuevas`,`${A.lastFound||0} new`))}):null),msg,
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:test},L2("Guardar y probar","Save and test")),h("button",{class:"btn",style:"margin-left:auto",onclick:()=>{ meet.checked=on.checked=false; dim(); save(); }},L2("Quitar todas","Turn all off"))));
+}
+/* ---- backup: a daily copy of the data in a folder the person picks ---- */
+async function openBackup(){
+  let B; try{ B=await api("/api/backup"); }catch(e){ return toast(e.message); }
+  const on=h("input",{type:"checkbox"}), dir=h("input",{type:"text",autocomplete:"off",spellcheck:"false"}); on.checked=!!B.on; dir.value=B.dir||B.suggested;
+  const msg=h("div",{class:"muted",role:"status"}), say=(t,bad)=>{ msg.textContent=t; msg.style.color=bad?"var(--bad)":""; };
+  const lastLine=b=>b.last?L2("Última copia: ","Last copy: ")+fmtShort(new Date(b.last))+(b.files?L2(` · ${b.files} archivos`,` · ${b.files} files`):""):L2("Todavía no hay ninguna copia.","There is no copy yet.");
+  const last=h("div",{class:"muted",text:lastLine(B)}), err=B.error?h("div",{style:"color:var(--bad)",text:L2("La última vez falló: ","Last time it failed: ")+B.error}):null;
+  const run=async(path,b,btn)=>{ btn.disabled=true; say(L2("Haciendo la copia…","Making the copy…")); try{ const r=await api(path,posts(b)); last.textContent=lastLine(r); err?.remove(); say(r.on||path.endsWith("now")?L2("Hecho.","Done."):L2("Guardado. Radar no hará copias.","Saved. Radar will not make copies.")); }catch(e){ say(e.message,true); } btn.disabled=false; };
+  const save=h("button",{class:"btn primary",onclick:e=>run("/api/backup",{on:on.checked,dir:dir.value},e.currentTarget)},T("save"));
+  const now=h("button",{class:"btn",onclick:e=>run("/api/backup/now",{},e.currentTarget)},L2("Hacer una copia ahora","Make a copy now"));
+  drawer(L2("Copia de seguridad","Backup"),null,
+    h("p",{style:"margin:0",text:L2("Tus datos están solo en este ordenador. Si se estropea, se pierden. Radar puede copiarlos una vez al día a otra carpeta; si esa carpeta es de OneDrive o iCloud Drive, la copia queda también en la nube.","Your data is only on this computer. If it breaks, the data is lost. Radar can copy it once a day to another folder; if that folder is in OneDrive or iCloud Drive, the copy is in the cloud too.")}),
+    h("div",{class:"nt-sec"},h("label",{class:"dv-chk"},on,L2("Hacer una copia cada día","Make a copy every day")),
+      h("label",{class:"field"},h("span",{class:"label",text:L2("Carpeta de las copias","Folder for the copies")}),dir),
+      h("p",{class:"muted",style:"margin:0",text:L2("Se guardan las 10 últimas. Van tu lista de candidaturas, tu perfil, las ofertas, tus notas y tus CV y cartas. No van las contraseñas.","The last 10 are kept. They hold your applications, your profile, the postings, your notes and your CVs and letters. Passwords are not included.")}),
+      last,err,msg),
+    h("div",{class:"row"},save,B.dir?now:null,B.last?h("button",{class:"btn",style:"margin-left:auto",onclick:()=>api("/api/backup/open",posts({})).catch(e=>toast(e.message))},L2("Ver las copias","Show the copies")):null));
 }
 /* ---- email: answers to the applications ---- */
 /** Which mailboxes Radar may read. They have nothing to do with the Claude account. */

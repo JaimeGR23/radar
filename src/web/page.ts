@@ -2,22 +2,39 @@
  *  They are put back together here into one page, so the window still loads everything in a single answer. */
 import PAGE from "./page.html" with { type: "text" };
 import CSS from "./style.css" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import I18N from "./01-i18n.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import CORE from "./02-core.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import VIEWS from "./03-views.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import POSTINGS from "./04-postings.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import PROFILE from "./05-profile.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import MAIL from "./06-mail.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import LINKEDIN from "./07-linkedin.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import NOTES from "./08-notes.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import PREP from "./09-prep.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import DRAWERS from "./10-drawers.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import CHAT from "./11-chat.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import LOOK from "./12-look.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import FXS from "./13-fx.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import STYLES from "./14-styles.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import WIRING from "./15-wiring.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import FIND from "./16-find.js" with { type: "text" };
+// @ts-ignore: read as text, not as a module
 import RESCUE from "./17-rescue.js" with { type: "text" };
 import { REDACT_SOURCE } from "../redact.js";
 
