@@ -332,6 +332,18 @@ describe("audit fixes", () => {
     expect(r.out).toBe(""); expect(r.ok).toBe(true);
     expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
   }, 30000);
+  test("marking one application applied marks only its own posting, not the others on the same careers page", () => {
+    const { readFileSync } = require("node:fs"), { join } = require("node:path");
+    const seen = { seen: {
+      a: { title: "Graphics Engineer", company: "Stripe", url: "https://stripe.com/jobs/search?gh_jid=111&utm_source=freehire.me", status: "ranked" },
+      b: { title: "Rendering Engineer", company: "Stripe", url: "https://stripe.com/jobs/search?gh_jid=222", status: "ranked" },
+    } };
+    const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Stripe,,Graphics Engineer,,,drafted,,,,,,https://stripe.com/jobs/search?gh_jid=111,\n", "job_scraper/seen_jobs.json": JSON.stringify(seen) },
+      "s.markApplied(s.rowKeys(s.readTracker().rows)[0]);");
+    expect(r.out).toBe(""); expect(r.ok).toBe(true);
+    const after = JSON.parse(readFileSync(join(r.dir, "job_scraper", "seen_jobs.json"), "utf8")).seen;
+    expect(after.a.status).toBe("applied"); expect(after.b.status).toBe("ranked");
+  }, 30000);
   test("a tracker that cannot be saved keeps the original documents, and a retry finishes the job", () => {
     const { existsSync, readFileSync, rmSync } = require("node:fs"), { join } = require("node:path");
     const r = inRadar({ "job_search_tracker.csv": HEAD + "2026-12-01,Acme,,Dev,,,drafted,,,,cv/main_acme.tex,cover_letters/cover_acme.tex,,\n",

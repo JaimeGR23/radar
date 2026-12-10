@@ -1,12 +1,12 @@
 /** Applications, dated events and the notes journal: every write to the tracker, events.json and notes.json, and the calendar export. */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { relinkMail } from "./mail";
 import { relinkPreps } from "./interview-prep";
 import { ROOT } from "./root";
 import { DATA_DIR, HEADER, HttpError, type Row, STATUSES, TRACKER, normStatus, readEvents, readJson, readTracker, rowKeys, today, writeEvents, writeJson, writeTracker } from "./store";
 import { docFile } from "./application-docs";
-import { readSeen, writeSeen } from "./jobs";
+import { canonUrl, readSeen, writeSeen } from "./jobs";
 
 /** Interviews and notes point at applications by key: they follow when a key changes (null: the application is gone). */
 function relink(before: string[], after: (string | null)[], name = "") {
@@ -60,18 +60,17 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   const { header, rows } = readTracker(); const keys = rowKeys(rows); const i = keys.indexOf(key);
   if (i < 0) throw new HttpError(404, "Application not found (the tracker may have changed; reload).");
   const r = rows[i]; const archived: string[] = [];
-  const fs = require("node:fs");
   // the archive folder: the one the documents already point into, else <company>_<role>
   const inDocs = /documents\/applications\/([^/]+)\//.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
   const fromCv = /^cv\/main_([^/]+)\.(tex|pdf)$/.exec(String(r.cv_file || "").replace(/\\/g, "/"))?.[1];
   const folder = inDocs || fromCv || folderName(r.company, r.role);
   if (!folder || folder.includes("..")) throw new HttpError(400, "Cannot derive the application folder");
   const dir = join(ROOT, "documents", "applications", folder); mkdirSync(dir, { recursive: true });
-  const same = (a: string, b: string) => { try { return Buffer.compare(fs.readFileSync(a), fs.readFileSync(b)) === 0; } catch { return false; } };
+  const same = (a: string, b: string) => { try { return Buffer.compare(readFileSync(a), readFileSync(b)) === 0; } catch { return false; } };
   const moveIn = (srcRel: string, dstName: string): boolean => {
     const src = join(ROOT, srcRel), dst = join(dir, dstName);
     if (!within(join(ROOT, srcRel.split("/")[0]), src) || !existsSync(src)) return false; // only from cv/ or cover_letters/
-    if (!existsSync(dst)) fs.copyFileSync(src, dst);
+    if (!existsSync(dst)) copyFileSync(src, dst);
     if (!same(src, dst)) return false; // archived copy differs (an older submission): keep both
     archived.push(`documents/applications/${folder}/${dstName}`); return true;
   };
@@ -94,14 +93,14 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   r.status = "applied"; if (wasDraft || !r.date) r.date = today();
   r.notes = appendNote(r.notes, `applied (${how}).`.replace(/[,"\r\n]/g, " "));
   writeTracker(header, rows); relink(keys, rowKeys(rows));
-  for (const f of leftovers) try { fs.unlinkSync(f); } catch {}
+  for (const f of leftovers) try { unlinkSync(f); } catch {}
   const outcome = join(dir, "outcome.md");
   if (!existsSync(outcome)) writeFileSync(outcome, `# Outcome: ${r.company} — ${r.role}\n\n**Status:** in_progress\n\n## Interview stages reached\n- [ ] Phone screen\n- [ ] Technical interview\n- [ ] Case interview\n- [ ] Final round\n- [ ] Offer received\n\n## Notes\n- ${today()}: Applied (${how}).${archived.length ? ` Archived: ${archived.map(a => a.split("/").pop()).join(" ")}.` : ""}\n`, "utf8");
-  // the posting it came from leaves "new postings"
+  // the posting it came from leaves "new postings": the same link, tracking aside (what says which posting it is, such as
+  // ?gh_jid=, counts: before 1.26 a careers page with several postings had all of them marked applied)
   try {
-    const base = (s: string) => String(s || "").split("?")[0].replace(/\/+$/, "").toLowerCase();
-    const doc = readSeen(); let hit = false;
-    for (const v of Object.values<any>(doc.seen)) if (r.source && base(v.url) === base(r.source)) { v.status = "applied"; hit = true; }
+    const from = r.source ? canonUrl(r.source) : "", doc = readSeen(); let hit = false;
+    if (from) for (const v of Object.values<any>(doc.seen)) if (v.url && canonUrl(v.url) === from) { v.status = "applied"; hit = true; }
     if (hit) writeSeen(doc);
   } catch {}
   return { key: rowKeys(rows)[i], archived };
