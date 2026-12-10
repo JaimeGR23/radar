@@ -1,5 +1,5 @@
 /** Job postings: what was seen, the search across portals and company boards, sites to look at, comparing and re-checking postings. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
@@ -255,6 +255,41 @@ export function deeperPage(task: { portal: string; args: string[]; label: string
   return { ...task, args };
 }
 const pageId = (args: string[]) => { const v = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : ""; }; return `${v("-q")}|${v("-l")}|${v("--remote")}|${v("--page") || "1"}`.toLowerCase(); };
+/** What one search brought, put into the store (`seen` changes in place): postings already there (same link, or the same job
+ *  under its key) are left alone; a new one goes on the list when the person's word filter keeps it, else among the dropped
+ *  ones (the title look and the rescue can still bring it back). Counted per search, for Insights. */
+export function storeFound(seen: Record<string, any>, results: { portal: string; label: string; r: any }[], labels: string[], cfg: ScrapeCfg, day = today()) {
+  const byUrl = new Set<string>();
+  for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
+  let unique = 0, stored = 0; const freshKeys: string[] = [], dropped: string[] = [];
+  const perQuery: Record<string, { raw: number; stored: number; relevant: number }> = {};
+  for (const label of labels) perQuery[label] ??= { raw: 0, stored: 0, relevant: 0 };
+  for (const { portal, label, r } of results) {
+    const counts = perQuery[label] ??= { raw: 0, stored: 0, relevant: 0 };
+    counts.raw++;
+    const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
+    if (!title) continue;
+    const u = url ? canonUrl(url) : "", loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
+    const key = u && byUrl.has(u) ? null : newPostingKey(seen, company, title, url, loc);
+    if (!key) continue;
+    unique++; byUrl.add(u);
+    const relevant = classifyPosting(title, loc, cfg as any, company);
+    // freehire lists some postings without the employer's link: its own job page has the text and the apply link
+    const freehireId = portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? String(r.id) : null;
+    const link = url || (freehireId ? `https://freehire.me/jobs/${freehireId}` : "");
+    seen[key] = {
+      title, company, url: link, first_seen: day, posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
+      deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli",
+      ...((portal === "eures" || portal === "remote-boards") && relevant && r.description ? { text: r.description } : {}),
+      ...(r.via ? { via: String(r.via).slice(0, 40) } : {}),
+      ...(freehireId && link !== `https://freehire.me/jobs/${freehireId}` ? { freehire_id: freehireId } : {}),
+      q: label,
+    };
+    stored++; counts.stored++;
+    if (relevant) { freshKeys.push(key); counts.relevant++; } else dropped.push(key);
+  }
+  return { unique, stored, freshKeys, dropped, perQuery };
+}
 export let scrape: any = { running: false }, searchAgain = false;
 /** A connector that searched several boards says how many failed: all of them is a failed search, not an empty one. */
 export function boardsFailed(parsed: any): string | null {
@@ -361,35 +396,15 @@ export async function runScrape(rejudge = false): Promise<any> {
       const parRun = (async () => { const q = [...par]; await Promise.all([0, 1, 2].map(async () => { while (q.length) await runOne(q.shift()!); })); })();
       await Promise.all([serialRun, parRun]);
       if (scrape.bad === tasks.length) throw new Error("The job sites cannot be reached. Check your internet connection and try again.");
-      // store
-      const doc = readSeen(); const seen = doc.seen; const byUrl = new Set<string>();
-      for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
-      let unique = 0, stored = 0, fresh = 0; const freshKeys: string[] = [], dropped: string[] = [];
-      const perQuery: Record<string, { raw: number; stored: number; relevant: number }> = {};
-      for (const t of tasks) perQuery[t.label] ??= { raw: 0, stored: 0, relevant: 0 };
-      for (const { portal, label, r } of results) {
-        perQuery[label].raw++;
-        const company = typeof r.company === "string" ? r.company : (r.company?.name ?? r.company_name ?? ""), title = String(r.title ?? ""), url = String(r.url ?? r.applyUrl ?? "");
-        if (!title) continue;
-        const u = url ? canonUrl(url) : "", loc = r.location ?? r.city ?? (Array.isArray(r.countries) ? r.countries.map((c: string) => String(c).toUpperCase()).join(", ") : null);
-        const key = u && byUrl.has(u) ? null : newPostingKey(seen, company, title, url, loc);
-        if (!key) continue;
-        unique++; byUrl.add(u);
-        const relevant = classifyPosting(title, loc, cfg as any, company);
-        // freehire lists some postings without the employer's link: its own job page has the text and the apply link
-        const link = url || (portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? `https://freehire.me/jobs/${r.id}` : "");
-        seen[key] = { title, company, url: link, first_seen: today(), posted_date: /^\d{4}-\d{2}-\d{2}/.test(r.date ?? "") ? String(r.date).slice(0, 10) : null, location: loc ? String(loc).slice(0, 120) : null,
-          deadline: null, fit: relevant ? "medium" : "low", status: relevant ? "new" : "skipped", portal: `${portal}-search`, source: "cli", ...((portal === "eures" || portal === "remote-boards") && relevant && r.description ? { text: r.description } : {}), ...(r.via ? { via: String(r.via).slice(0, 40) } : {}),
-          ...(portal === "freehire" && link !== `https://freehire.me/jobs/${r.id}` && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? { freehire_id: String(r.id) } : {}) };
-        stored++; perQuery[label].stored++; seen[key].q = label; if (relevant) { fresh++; freshKeys.push(key); perQuery[label].relevant++; } else dropped.push(key);
-      }
+      const doc = readSeen(), { unique, stored, freshKeys, dropped, perQuery } = storeFound(doc.seen, results, tasks.map(t => t.label), cfg);
+      let fresh = freshKeys.length;
       if (stored) {
         mkdirSync(join(DATA_DIR, "backups"), { recursive: true });
         try {
           const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
           writeFileSync(join(DATA_DIR, "backups", `seen_jobs-${stamp}.json`), readFileSync(SEEN));
-          const old = require("node:fs").readdirSync(join(DATA_DIR, "backups")).filter((f: string) => f.startsWith("seen_jobs-")).sort();
-          for (const f of old.slice(0, Math.max(0, old.length - 5))) require("node:fs").unlinkSync(join(DATA_DIR, "backups", f));
+          const old = readdirSync(join(DATA_DIR, "backups")).filter((f: string) => f.startsWith("seen_jobs-")).sort();
+          for (const f of old.slice(0, Math.max(0, old.length - 5))) unlinkSync(join(DATA_DIR, "backups", f));
         } catch {}
         writeSeen(doc);
       }
