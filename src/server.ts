@@ -25,11 +25,12 @@ import { CONTACTS, DATA_DIR, EVENTS, FIRST_RUN, HttpError, PROFILE_MD, type Row,
 import { DOCS, PHOTO, REJECTED, SALARIES, contactLine, docFile, docKey, docKeys, docPdf, documentPath, estimateSalary, keepPosting, makeDoc, photoUri, rejectedFiles, savePdf, tidyDocuments, writeDoc } from "./application-docs";
 import { VIEW, currentProfile, features, saveProfile, saveSettings, tidyProfile, topics, viewOf } from "./settings";
 import { asking, checkClaude, claudeUsage, connect, connectClaude, quiet } from "./claude";
-import { SCRAPE_PORTALS, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen, queryAudit } from "./jobs";
+import { SCRAPE_PORTALS, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen, queryAudit, pauseSearches } from "./jobs";
 import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, readNotes, updateApp, upsertEvent, upsertNote, folderName } from "./apps";
 import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts";
 import { newLanguage, runTriage, triage } from "./triage";
 import { applyCriteria, readCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
+import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
 import { checkConfirmations, loginCode } from "./gmail";
 import { streamChat } from "./assistant";
@@ -219,6 +220,7 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/scrape") { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, criteria: readCriteria(), pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); }
         if (m === "GET" && p === "/api/costs") return json({ ...costSummary(Math.max(1, Math.min(120, Number(url.searchParams.get("days")) || 30))), runs: recentRuns(8) });
         if (m === "GET" && p === "/api/scrape/audit") return json(queryAudit());
+        if (m === "POST" && p === "/api/scrape/pause") return json(pauseSearches(body.labels, body.on !== false));
         if (m === "GET" && p === "/api/jobs/detail") return json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400)));
         if (m === "GET" && p === "/api/claude/usage") return json({ usage: await claudeUsage() });
         if (m === "GET" && p === "/api/mail/progress") return json({ progress, keep: mailState().keep });
@@ -292,6 +294,8 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/jobs/rescue") return json({ was: rescue(String(body.key ?? "")) });
         if (m === "POST" && p === "/api/jobs/unrescue") { unrescue(String(body.key ?? "")); return json({ ok: true }); }
         if (m === "POST" && p === "/api/criteria/think") return json(await thinkCriteria(String(body.key ?? ""), String(body.note ?? "")));
+        if (m === "GET" && p === "/api/outcomes/learn") return json(enoughToLearn(outcomes()));
+        if (m === "POST" && p === "/api/outcomes/learn") return json(await thinkOutcomes(String(body.note ?? "")));
         if (m === "POST" && p === "/api/criteria/apply") return json(applyCriteria(body.changes, String(body.from ?? "").slice(0, 200)));
         if (m === "POST" && p === "/api/criteria/remove") { removeCriterion(Number(body.i)); return json({ ok: true }); }
         if (m === "POST" && p === "/api/jobs/locate") return json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80))));

@@ -303,14 +303,14 @@ function outcomeRows(el,groups){
 
 /* ---- insights ---- */
 const SGROUPS=[["interview",["interview"],"--s-interview"],["rejected",["rejected"],"--s-rejected"],["applied",["applied"],"--s-applied"],["drafted",["drafted"],"--s-drafted"],["other",["no_response","withdrawn","offer_declined"],"--s-other"],["offer",["offer","hired"],"--s-offer"]];
-const reachedInterview=a=>["interview","offer","hired","offer_declined"].includes(a.status)||eventsList().some(e=>!e.virtual&&e.appKey===a.key&&["interview","call","test"].includes(e.kind))||/(screening|interview)\s+(call|with|on|invite|booked)|after (the )?(screening|interview)|invited to (a )?(technical )?interview/i.test(a.notes||"");
+const reachedInterview=a=>["interview","offer","hired","offer_declined"].includes(a.status)||eventsList().some(e=>!e.virtual&&e.appKey===a.key&&["interview","call","test"].includes(e.kind))||/(screening|interview)\s+(call|with|on|invite|booked)|after (the )?(technical |first |second |final )?(screening|interview)|invited to (a )?(technical )?interview/i.test(a.notes||"");
 const replied=a=>reachedInterview(a)||["rejected","offer","hired","offer_declined"].includes(a.status);
 function roleGroup(a){ const t=`${a.role} ${a.roleType||""}`.toLowerCase();
   for(const [name,re] of state.settings.roleGroups||[]) try{ if(new RegExp(re,"i").test(t)) return name; }catch{}
   return state.settings.roleGroups?.length?T("k_other"):(a.roleType||a.role||"—").trim(); }
 function tipAt(tip,host,el,text){ const r=el.getBoundingClientRect(),hr=host.getBoundingClientRect(); tip.textContent=text; tip.hidden=false; tip.style.left=(r.left-hr.left+r.width/2)+"px"; tip.style.top=(r.top-hr.top)+"px"; }
 function renderInsights(){
-  renderSearchInsights();
+  renderSearchInsights(); renderLearnCard();
   const apps=[...state.apps.values()], sent=apps.filter(a=>a.status!=="drafted"&&/^\d{4}-\d{2}-\d{2}/.test(a.date||""));
   const first=sent.map(a=>a.date.slice(0,10)).sort()[0];
   const none=!sent.length, view=$("#view-insights"); view.classList.toggle("ins-empty",none); $("#ins-none")?.remove();
