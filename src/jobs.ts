@@ -37,11 +37,12 @@ function lostLetters(text: string): boolean {
   return false;
 }
 const capSlug = (slug: string, limit: number) => slug.length <= limit ? slug : `${slug.slice(0, limit).replace(/-+$/, "")}-${sha6(slug)}`;
+/** Link parameters that only track the visit. The window has the same list (canonLink in web/02-core.js; a test keeps them equal). */
+export const LINK_NOISE = /^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
 /** A posting's address without what only tracks the visit: parameters that say which posting it is (?jobId=, ?gh_jid=) are kept. */
 export function canonUrl(raw: string): string {
   let u: URL; try { u = new URL(String(raw).trim()); } catch { return String(raw ?? "").split("#")[0]; }
-  const drop = /^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
-  const kept = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a], [b]) => a.localeCompare(b));
+  const kept = [...u.searchParams].filter(([k]) => !LINK_NOISE.test(k)).sort(([a], [b]) => a.localeCompare(b));
   const q = new URLSearchParams(kept).toString();
   return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, "")}${q ? "?" + q : ""}`;
 }

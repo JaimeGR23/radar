@@ -17,7 +17,7 @@ const pastApp=j=>!!preparedApp(j);
 function trackerAppFor(j){
   const c=normCo(j.company), t=normT(j.title); if(!c||!t) return null;
   for(const a of state.apps.values()){ const ac=normCo(a.company), at=normT(a.role); if(!ac||!at) continue;
-    if((ac===c||ac.includes(c)||c.includes(ac))&&(at===t||at.includes(t)||t.includes(at))) return a; }
+    if((ac===c||Math.min(ac.length,c.length)>=4&&(ac.includes(c)||c.includes(ac)))&&(at===t||at.includes(t)||t.includes(at))) return a; } // short names do not match by containment, as in the engine (trackedMatcher)
   return null;
 }
 function rankedJobs(filter){
@@ -229,8 +229,8 @@ function niceNote(t){ const why=r=>r==="email"?L2(" (por un correo)"," (from an 
 /* ---- picks: only what Claude judged worth it ---- */
 /* ---- prepare once: a posting whose application already has its PDFs shows them instead of preparing again ---- */
 function preparedApp(j){
-  const base=s=>String(s||"").split("?")[0].replace(/\/+$/,"").toLowerCase(), u=base(safeUrl(j.url));
-  if(u) for(const a of state.apps.values()) if(a.source&&base(a.source)===u) return a;
+  const u=safeUrl(j.url)?canonLink(j.url):"";
+  if(u) for(const a of state.apps.values()) if(a.source&&canonLink(a.source)===u) return a;
   return trackerAppFor(j);
 }
 function prepActions(j,cls="btn"){

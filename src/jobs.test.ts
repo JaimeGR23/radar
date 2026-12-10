@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { canonUrl, classifyPosting, makeJobKey, matcher, storeFound } from "./jobs";
+import { LINK_NOISE, canonUrl, classifyPosting, makeJobKey, matcher, storeFound } from "./jobs";
+// @ts-ignore: read as text, not as a module
+import CORE from "./web/02-core.js" with { type: "text" };
 
 // What a search brings and how it lands in the store: the step that decides whether a posting reaches the list.
 describe("storing what a search found", () => {
@@ -98,3 +100,12 @@ test("a link without what only tracks the visit; what says which posting it is s
   expect(canonUrl("https://Jobs.Example.com/a/?utm_source=x&gh_jid=42&ref=y")).toBe("https://jobs.example.com/a?gh_jid=42");
   expect(canonUrl("not a url#frag")).toBe("not a url");
 });
+
+test("the window compares links exactly as the engine does", () => {
+  const core = String(CORE);
+  expect(core).toContain(`const LINK_NOISE=${LINK_NOISE};`);
+  const noise = core.match(/const LINK_NOISE=[^\n]+/)![0], fn = core.match(/function canonLink\(raw\)[\s\S]*?\n  return [^\n]+\n/)![0];
+  const canonLink = new Function(`${noise}\n${fn}\nreturn canonLink;`)();
+  for (const u of ["https://stripe.com/jobs/search?gh_jid=8299649&utm_source=freehire.me", "https://Jobs.Example.com/a/?utm_source=x&gh_jid=42&ref=y", "https://x.com/p?b=2&a=1", "nonsense#x"]) expect(canonLink(u)).toBe(canonUrl(u));
+});
+
