@@ -315,7 +315,7 @@ describe("audit fixes", () => {
   });
 
   // Every module of the engine as one object, as server.ts was before it was split.
-  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "settings", "apps", "jobs", "triage", "claude", "application-docs", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
+  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "settings", "apps", "jobs", "triage", "claude", "application-docs", "criteria", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
   // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
   const inRadar = (files: Record<string, string>, code: string) => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
@@ -331,6 +331,16 @@ describe("audit fixes", () => {
       "s.markApplied(s.rowKeys(s.readTracker().rows)[0]);");
     expect(r.out).toBe(""); expect(r.ok).toBe(true);
     expect(existsSync(join(r.dir, "victim.tex"))).toBe(true); expect(existsSync(join(r.dir, "victim.pdf"))).toBe(true);
+  }, 30000);
+  test("undoing a rescue leaves the posting exactly as it was", () => {
+    const { readFileSync } = require("node:fs"), { join } = require("node:path");
+    const seen = { seen: {
+      a: { title: "Graphics Engineer", company: "A", url: "https://example.com/a", status: "ranked", fit: "low", rank_verdict: "skip", rank_score: 12, rank_date: "2026-12-01", radar_why: "too senior" },
+      b: { title: "Engine Programmer", company: "B", url: "https://example.com/b", status: "skipped", fit: "low" },
+    } };
+    const r = inRadar({ "job_scraper/seen_jobs.json": JSON.stringify(seen) }, "for (const k of ['a', 'b']) { s.rescue(k); s.unrescue(k); }");
+    expect(r.out).toBe(""); expect(r.ok).toBe(true);
+    expect(JSON.parse(readFileSync(join(r.dir, "job_scraper", "seen_jobs.json"), "utf8")).seen).toEqual(seen.seen);
   }, 30000);
   test("marking one application applied marks only its own posting, not the others on the same careers page", () => {
     const { readFileSync } = require("node:fs"), { join } = require("node:path");
