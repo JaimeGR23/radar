@@ -397,6 +397,20 @@ describe("audit fixes", () => {
   }, 30000);
 });
 
+test("pausing a search goes through the API and needs the write header", () => {
+  const { mkdtempSync } = require("node:fs"), { join } = require("node:path");
+  const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-pause-"));
+  const code = `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")});
+    const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, h = { "x-radar-token": s.sessionToken(), "content-type": "application/json" };
+    const post = (x) => fetch(u + "/api/scrape/pause", { method: "POST", headers: { ...h, ...x }, body: JSON.stringify({ labels: ["nothing"], on: true }) });
+    const bare = (await post({})).status, ok = await post({ "x-radar": "1" });
+    console.log(JSON.stringify({ bare, ok: ok.status, body: await ok.json() })); srv.stop(true);`;
+  const run = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+  const out = run.stdout.toString() + run.stderr.toString();
+  expect(run.exitCode).toBe(0);
+  expect(JSON.parse(out.trim().split("\n").pop()!)).toEqual({ bare: 403, ok: 200, body: { paused: [] } });
+}, 30000);
+
 describe("postings already in the tracker", () => {
   const is = trackedMatcher([
     { company: "Ubisoft Sofia", role: "Gameplay Programmer", source: "https://jobs.smartrecruiters.com/Ubisoft2/744000161749429-gameplay-programmer-" },

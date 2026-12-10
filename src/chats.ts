@@ -125,7 +125,7 @@ const doc = (): Doc => { const d = readJson<Doc>(FILE(), { chats: [] }); return 
 const keep = (d: Doc) => writeJson(FILE(), { ...d, chats: d.chats.slice(0, 500) });
 export const chatsStarted = () => readJson<Doc | null>(FILE(), null) !== null;
 export const chatsState = () => { const d = doc(); return { chats: d.chats, exportAt: d.exportAt ?? null }; };
-const apps = () => { const { rows } = readTracker(), keys = rowKeys(rows); return rows.map((r, i) => ({ ...r, key: keys[i] })); };
+const apps = () => { const { rows } = readTracker(), keys = rowKeys(rows); return rows.map((r, i) => ({ ...r, key: keys[i] }) as Row); };
 /** The first time, LinkedIn's emails of the last two months come in: the ones older than two weeks were surely read already. */
 export const firstLook = (chats: Chat[], now = Date.now()) => chats.map(c => now - Date.parse(c.at) > 14 * 864e5 ? { ...c, done: true, state: "closed" as const } : c);
 /** The new emails into the chats; returns how many chats are new or written again. */

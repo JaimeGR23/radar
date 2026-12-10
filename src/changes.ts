@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.26.0", es: [
+    "Nuevo en tu perfil: «Copia de seguridad». Radar copia tus datos una vez al día a la carpeta que elijas; si es de OneDrive o iCloud Drive, la copia queda también en la nube. Se guardan las 10 últimas.",
+    "Pausar una búsqueda desde Estadísticas fallaba siempre en la versión anterior. Ya funciona.",
+  ], en: [
+    "New in your profile: \"Backup\". Radar copies your data once a day to the folder you choose; if it is in OneDrive or iCloud Drive, the copy is in the cloud too. The last 10 are kept.",
+    "Pausing a search from Insights always failed in the previous version. It works now.",
+  ] },
   { version: "1.25.0", es: [
     "Nuevo en Estadísticas: «Aprender de tus resultados». Claude mira qué candidaturas llegaron a entrevista, cuáles se rechazaron y cuáles nadie contestó, te dice qué te está funcionando y te propone ajustes en tu búsqueda. No cambia nada hasta que lo aceptes.",
     "Las búsquedas que no traen nada tras 5 pasadas se pueden pausar con un botón en Estadísticas, y volver a activar cuando quieras.",
