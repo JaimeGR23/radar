@@ -104,8 +104,8 @@ test("a link without what only tracks the visit; what says which posting it is s
 test("the window compares links exactly as the engine does", () => {
   const core = String(CORE);
   expect(core).toContain(`const LINK_NOISE=${LINK_NOISE};`);
-  const noise = core.match(/const LINK_NOISE=[^\n]+/)![0], fn = core.match(/function canonLink\(raw\)[\s\S]*?\n  return [^\n]+\n/)![0];
-  const canonLink = new Function(`${noise}\n${fn}\nreturn canonLink;`)();
+  const noise = core.match(/const LINK_NOISE=[^\n]+/)![0], fn = core.match(/function canonLinkOf\(raw\)[\s\S]*?\n  return [^\n]+\n/)![0];
+  const canonLink = new Function(`${noise}\n${fn}\nreturn canonLinkOf;`)();
   for (const u of ["https://stripe.com/jobs/search?gh_jid=8299649&utm_source=freehire.me", "https://Jobs.Example.com/a/?utm_source=x&gh_jid=42&ref=y", "https://x.com/p?b=2&a=1", "nonsense#x"]) expect(canonLink(u)).toBe(canonUrl(u));
 });
 

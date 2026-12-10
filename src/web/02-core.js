@@ -16,7 +16,9 @@ const safeUrl=u=>(typeof u==="string"&&/^https:\/\//i.test(u))?u:null;
 /** A posting's link without what only tracks the visit, as the engine compares them (canonUrl in jobs.ts): what says which
  *  posting it is (?gh_jid=, ?jobId=) stays, so two postings on one careers page never look like the same one. */
 const LINK_NOISE=/^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
-function canonLink(raw){ let u; try{ u=new URL(String(raw).trim()); }catch{ return String(raw??"").split("#")[0]; }
+const linkMemo=new Map();
+function canonLink(raw){ const k=String(raw??""); let c=linkMemo.get(k); if(c===undefined){ if(linkMemo.size>20000) linkMemo.clear(); linkMemo.set(k,c=canonLinkOf(k)); } return c; }
+function canonLinkOf(raw){ let u; try{ u=new URL(String(raw).trim()); }catch{ return String(raw??"").split("#")[0]; }
   const q=new URLSearchParams([...u.searchParams].filter(([k])=>!LINK_NOISE.test(k)).sort(([a],[b])=>a.localeCompare(b))).toString();
   return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/,"")}${q?"?"+q:""}`; }
 function h(tag,attrs={},...kids){
