@@ -1,6 +1,6 @@
 /** The data folder's plain files: paths, the tracker CSV, JSON stores, events, settings language and HttpError. Imports nothing else of Radar's. */
 import { rmSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { ROOT } from "./root";
 
 export const TRACKER = join(ROOT, "job_search_tracker.csv");

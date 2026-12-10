@@ -22,7 +22,7 @@ export function criteriaText(): string {
 /** Back on the list: as "maybe" if Claude had dropped it, kept as it was if Claude liked it. */
 export function rescue(key: string) {
   const doc = readSeen(), v = doc.seen[key]; if (!v) throw new HttpError(404, "Posting not found");
-  const was = { status: v.status, verdict: v.rank_verdict ?? null, by: v.rank_first ? "first-look" : v.rank_verdict ? "claude" : "words" };
+  const was = { status: v.status, verdict: v.rank_verdict ?? null, by: v.rank_first ? "first-look" : v.rank_verdict ? "claude" : "words", fit: v.fit ?? null, score: v.rank_score ?? null, date: v.rank_date ?? null };
   Object.assign(v, { status: "ranked", fit: v.rank_verdict === "interesting" ? "high" : "medium", rank_verdict: v.rank_verdict === "interesting" ? "interesting" : "maybe", rank_human: "rescued", human: "rescued", human_at: today(), rank_was: was });
   v.rank_date ??= today(); v.rank_score ??= 50;
   writeSeen(doc); return was;
@@ -30,7 +30,9 @@ export function rescue(key: string) {
 /** Undo of a rescue (the toast): back to how it was. */
 export function unrescue(key: string) {
   const doc = readSeen(), v = doc.seen[key]; if (!v?.rank_was) return;
-  const w = v.rank_was; v.status = w.status; v.rank_verdict = w.verdict ?? undefined; if (w.status === "skipped") v.fit = "low";
+  const w = v.rank_was, put = (k: string, x: any) => { if (x == null) delete v[k]; else v[k] = x; };
+  v.status = w.status; put("rank_verdict", w.verdict);
+  if ("fit" in w) { put("fit", w.fit); put("rank_score", w.score); put("rank_date", w.date); } else if (w.status === "skipped") v.fit = "low"; // rescued before 1.26
   for (const k of ["rank_was", "rank_human", "human", "human_at"]) delete v[k];
   writeSeen(doc);
 }

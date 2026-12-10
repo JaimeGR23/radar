@@ -37,6 +37,7 @@ async function spanishContracts(queries: string[], cutoff: string | null): Promi
 
 function flag(argv: string[], ...names: string[]): string | undefined {
   for (const n of names) { const i = argv.indexOf(n); if (i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith("-")) return argv[i + 1] }
+  return undefined
 }
 
 async function main(argv: string[]): Promise<number> {

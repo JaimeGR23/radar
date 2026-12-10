@@ -7,9 +7,17 @@ export const CHANGES: Change[] = [
   { version: "1.26.0", es: [
     "Nuevo en tu perfil: «Copia de seguridad». Radar copia tus datos una vez al día a la carpeta que elijas; si es de OneDrive o iCloud Drive, la copia queda también en la nube. Se guardan las 10 últimas.",
     "Pausar una búsqueda desde Estadísticas fallaba siempre en la versión anterior. Ya funciona.",
+    "Si cambias o añades un trabajo en tu perfil y tu filtro de títulos es una lista de palabras, sus ofertas ya no se quedan fuera por error.",
+    "Marcar una candidatura como enviada ya no marca también las otras ofertas de la misma página de empleo de esa empresa; tampoco te enseña el CV de otra oferta de esa página.",
+    "Deshacer «recuperar» deja la oferta exactamente como estaba.",
+    "Por dentro: revisión a fondo del código, más pruebas automáticas y el coste de preparar candidaturas ya no se cuenta como chat.",
   ], en: [
     "New in your profile: \"Backup\". Radar copies your data once a day to the folder you choose; if it is in OneDrive or iCloud Drive, the copy is in the cloud too. The last 10 are kept.",
     "Pausing a search from Insights always failed in the previous version. It works now.",
+    "If you change or add a job in your profile and your title filter is a list of words, its postings are no longer left out by mistake.",
+    "Marking an application sent no longer also marks the other postings on that company's careers page; nor does it show you the CV of another posting on that page.",
+    "Undoing \"rescue\" leaves the posting exactly as it was.",
+    "Under the hood: a thorough code review, more automatic tests, and the cost of preparing applications is no longer counted as chat.",
   ] },
   { version: "1.25.0", es: [
     "Nuevo en Estadísticas: «Aprender de tus resultados». Claude mira qué candidaturas llegaron a entrevista, cuáles se rechazaron y cuáles nadie contestó, te dice qué te está funcionando y te propone ajustes en tu búsqueda. No cambia nada hasta que lo aceptes.",

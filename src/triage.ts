@@ -53,7 +53,7 @@ export async function claudeList(base: string[], file: string, prompt: string, i
   const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 8 * 60000);
-  const out = await new Response(proc.stdout).text(); const err = await new Response(proc.stderr).text(); await proc.exited; clearTimeout(timer);
+  const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]); await proc.exited; clearTimeout(timer);
   let res: any; try { res = JSON.parse(out); } catch { throw new Error(`Claude Code did not answer (${err.slice(-200) || out.slice(-200)})`); }
   if (res.is_error) throw new Error(String(res.result ?? "Claude Code error").slice(0, 300));
   triage.cost = (triage.cost ?? 0) + (res.total_cost_usd ?? 0); addCost(res.total_cost_usd, items, kind);

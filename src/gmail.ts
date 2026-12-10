@@ -13,7 +13,7 @@ function gmailDir(): string | null { const d = readJson<any>(SETTINGS, {}).gmail
 async function gmailPy(args: string[], stdin = ""): Promise<any> {
   const dir = gmailDir(); if (!dir) return { error: "no-gmail-dir" };
   const py = [join(dir, ".venv", "Scripts", "python.exe"), join(dir, ".venv", "bin", "python")].find(p => existsSync(p)) ?? (Bun.which("python") ?? "python");
-  const proc = Bun.spawn([py, "-I", GMAIL_PY, ...args], { ...spawnQuiet, cwd: ROOT, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env, RADAR_GMAIL_DIR: dir, PYTHONIOENCODING: "utf-8" } });
+  const proc = Bun.spawn([py, "-I", GMAIL_PY, ...args], { ...spawnQuiet, cwd: ROOT, stdin: "pipe", stdout: "pipe", stderr: "ignore", env: { ...process.env, RADAR_GMAIL_DIR: dir, PYTHONIOENCODING: "utf-8" } });
   (proc.stdin as any).write(stdin); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 60000);
   const out = await new Response(proc.stdout).text(); await proc.exited; clearTimeout(timer);
