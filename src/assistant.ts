@@ -17,7 +17,7 @@ function chatSystemPrompt(ctx: any) {
   return [
     "You are answering inside Radar, the local dashboard of this job-search repo. The user is the candidate described in CLAUDE.md.",
     `Reply in ${lang}, short and concrete (lists over paragraphs). Messages meant for recruiters are written in the language of that recruiter's process (usually English).`,
-    "Every message starts with a <radar> block that the app writes, not the user: the date and time, and the current data when it has changed. The newest block is the truth, also over what was said earlier. Never mention the block.",
+    "Every message starts with a <radar> block that the app writes, not the user: the date and time, and the parts of the current data that changed (a part it does not repeat is as the last block that gave it said). The newest block is the truth, also over what was said earlier. Never mention the block.",
     "When the user mentions a posting by its link, a <radar-posting> block after their words says where Radar saved the text it read, or that it could not read it. Read that file before you talk about the posting; when it could not be read, say so and never write as if you had read it. You cannot open web pages yourself.",
     "Data: job_search_tracker.csv (applications), radar/events.json (interviews and other dated events), radar/settings.json (availability), documents/applications/<company>_<role>/ (postings, outcome.md), company_research/. Read them when you need detail.",
     "You cannot edit files or run commands yourself, but Radar does what you ask through actions: you write the block and Radar does it (most after a confirm button). So never answer that you cannot do something an action below does: do it with the action. Only sending email, posting or browsing LinkedIn and filling web forms are out of reach: then say what you prepared instead. An action with a confirm button is not done until they press it: say it is ready (\"pulsa Aplicar\"), never that it is done. To change data, write one fenced block per change, in exactly this form:",
@@ -46,11 +46,31 @@ function chatSystemPrompt(ctx: any) {
 }
 /** What changes between messages goes in the message: Claude Code keeps the instructions of the first one for the whole conversation. */
 const spent = new Map<string, number>(); // conversation -> cost so far
-const told = new Map<string, string>(); // conversation -> data it already has
-function withData(message: string, ctx: any, sessionId: string): { text: string; mark: string } {
-  const data = [`Topics still empty: ${topics().filter(t => !t.text && t.id !== "about").map(t => t.id).join(", ") || "none"}.`, latest().trim(), `Current search: ${JSON.stringify({ ...currentProfile(), facts: undefined })}`, String(ctx?.summary ?? "").slice(0, 60000)].filter(Boolean).join("\n");
-  const mark = sha6(data), now = `Now: ${ctx?.now ?? new Date().toString()} (${ctx?.tz ?? "time zone unknown"}).`;
-  return { mark, text: `<radar>\n${now}\n${sessionId && told.get(sessionId) === mark ? "Data: the same as before." : data}\n</radar>\n\n${message}` };
+/** What a conversation already has: each part of the data by its name, and how many messages since the whole data went. */
+export type Told = { parts: Map<string, string>; since: number };
+const told = new Map<string, Told>();
+/** The whole data again after this many messages that carried only changes: a long conversation gets summarised by
+ *  Claude Code, and an old part may be lost in the summary. */
+const FULL_EVERY = 10;
+/** A part's name: its first line up to ":" or "(", without numbers (the number of applications changes, the part does not). */
+const partName = (part: string) => part.split("\n")[0].split(/[:(]/)[0].replace(/\d+/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "data";
+/** The data a message carries. Measured on the chat (2026-12-10): the data block is 9,000 to 13,000 characters and
+ *  was sent whole whenever anything in it changed, usually only the free times (they move every quarter of an hour)
+ *  or one application; now only the parts that changed go, so each message adds hundreds of tokens, not thousands. */
+export function dataBlock(parts: string[], before?: Told): { text: string; told: Told } {
+  const now = new Map<string, string>();
+  for (const part of parts.map(p => p.trim()).filter(Boolean)) { let name = partName(part); for (let n = 2; now.has(name); n++) name = `${partName(part)} #${n}`; now.set(name, part); }
+  const marks = new Map([...now].map(([name, part]) => [name, sha6(part)]));
+  if (!before || before.since >= FULL_EVERY) return { text: [...now.values()].join("\n"), told: { parts: marks, since: 0 } };
+  const changed = [...now].filter(([name]) => before.parts.get(name) !== marks.get(name)).map(([, part]) => part);
+  const gone = [...before.parts.keys()].filter(name => !now.has(name)).map(name => `${name}: none now.`);
+  const text = changed.length || gone.length ? ["Data: only the parts that changed (every other part is as the last <radar> block that gave it said):", ...changed, ...gone].join("\n") : "Data: the same as before.";
+  return { text, told: { parts: marks, since: before.since + 1 } };
+}
+function withData(message: string, ctx: any, sessionId: string): { text: string; told: Told } {
+  const parts = [`Topics still empty: ${topics().filter(t => !t.text && t.id !== "about").map(t => t.id).join(", ") || "none"}.`, latest().trim(), `Current search: ${JSON.stringify({ ...currentProfile(), facts: undefined })}`, ...String(ctx?.summary ?? "").slice(0, 60000).split(/\n\s*\n/)];
+  const block = dataBlock(parts, sessionId ? told.get(sessionId) : undefined), now = `Now: ${ctx?.now ?? new Date().toString()} (${ctx?.tz ?? "time zone unknown"}).`;
+  return { told: block.told, text: `<radar>\n${now}\n${block.text}\n</radar>\n\n${message}` };
 }
 const WORK_ALLOWED = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "TodoWrite", "Agent", "Task", "Skill", "WebFetch", "WebSearch",
   "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(rm -f cv/*)", "Bash(rm -f cover_letters/*)",
@@ -154,7 +174,7 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   // to follow workflows that do not exist here.
   cmd.push("--setting-sources", "project,local");
   const read = work ? "" : await postingNotes(message).catch(() => "");
-  return claudeStream(cmd, (data?.text ?? message) + read, signal, { file, sid, kind: work ? "docs" : "chat", onDone: r => { if (!r.error && data) told.set(r.sessionId, data.mark); } });
+  return claudeStream(cmd, (data?.text ?? message) + read, signal, { file, sid, kind: work ? "docs" : "chat", onDone: r => { if (!r.error && data) told.set(r.sessionId, data.told); } });
 }
 
 /** One answer of Claude Code, streamed as AG-UI events. `input` is the user's message as Claude Code reads it;
