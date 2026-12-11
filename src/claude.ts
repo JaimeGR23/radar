@@ -2,10 +2,8 @@
 import { rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudeList, runTriage, translateJobs, triageSystemPrompt } from "./triage";
-import { HttpError } from "./store";
-import { addCost, type Kind } from "./costs";
-import { spawnQuiet } from "./jobs";
+import { HttpError, spawnQuiet } from "./store";
+import { addCost } from "./costs";
 
 /** The environment for one question to Claude Code. Claude Code keeps everything it sends in Anthropic's prompt cache
  *  for an hour, and writing there costs twice the normal price: worth it when the next call reads it back (a chat, a
@@ -17,10 +15,6 @@ import { spawnQuiet } from "./jobs";
 export const claudeEnv = (tools: readonly string[] = [], reuse = false): Record<string, string | undefined> => ({ ...process.env, ...(tools.length || reuse ? {} : { DISABLE_PROMPT_CACHING: "1" }) });
 /** Instructions travel in a file: Windows allows 32,000 characters in a command, and a long profile does not fit. Whoever makes it deletes it. */
 export function promptFile(text: string): string { const f = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(f, text, { mode: 0o600 }); return f; }
-export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
-  const base = claudeCmd(), file = promptFile(triageSystemPrompt());
-  try { return await claudeList(base, file, prompt, o.items, o.kind, o.model); } finally { rmSync(file, { force: true }); }
-}
 
 /* ---------------- chat: Claude Code headless ---------------- */
 /** The command that runs Claude Code. On Windows, npm installs a `claude.cmd`
@@ -65,6 +59,9 @@ export async function checkClaude(error?: string) {
 }
 let loginProc: ReturnType<typeof Bun.spawn> | null = null;
 /** Install the official Claude Code if needed, then open its sign-in page in the browser. */
+/** What runs once the person has signed in to Claude from Radar (app.ts: judge what was found before they connected). */
+const connected: (() => void)[] = [];
+export const whenConnected = (f: () => void) => { connected.push(f); };
 export function connectClaude(body: any) {
   if (connect.state === "installing") return;
   const how = body.console ? ["--console"] : [];
@@ -91,7 +88,7 @@ export function connectClaude(body: any) {
       loginProc = null;
     }
     await checkClaude();
-    if (connect.state === "ready") translateJobs().catch(() => {}), runTriage("fresh").catch(() => {}); // judge what was found before connecting
+    if (connect.state === "ready") for (const f of connected) f();
   })().catch(e => { connect = { state: CLAUDE_CMD ? "out" : "missing", error: String(e?.message ?? e).slice(0, 300) }; });
 }
 /** "Current session: 75% used · resets Dec 4, 11:10pm (Europe/Berlin)": the lines Claude Code shows for /usage, with the time of this computer. */

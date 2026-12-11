@@ -2,8 +2,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
-import { HttpError, SETTINGS, normStatus, readJson, readTracker, rowKeys } from "./store";
-import { spawnQuiet } from "./jobs";
+import { HttpError, SETTINGS, normStatus, readJson, readTracker, rowKeys, spawnQuiet } from "./store";
 import { markApplied } from "./apps";
 
 /* ---------------- Gmail (read-only, through tools/radar/gmail.py and an existing local OAuth token) ---------------- */

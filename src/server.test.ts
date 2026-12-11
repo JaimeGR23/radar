@@ -61,7 +61,7 @@ test("iCalendar export: timed + all-day events, skips pending/cancelled, escapes
 
 describe("posting keys match tools/job_key.py", () => {
   // Expected values produced by python tools/job_key.py make_key().
-  const { makeJobKey } = require("./jobs");
+  const { makeJobKey } = require("./seen");
   test.each([
     ["AMD", "Senior Rendering Development Engineer.", "", "amd_senior-rendering-development-engineer"],
     ["Deloitte", "Junior Cybersecurity Analyst (OT/IoT)", "", "deloitte_junior-cybersecurity-analyst-ot-iot"],
@@ -72,7 +72,7 @@ describe("posting keys match tools/job_key.py", () => {
 });
 
 describe("two postings with the same company and title", () => {
-  const { canonUrl, newPostingKey } = require("./jobs");
+  const { canonUrl, newPostingKey } = require("./seen");
   test("addresses keep what names the posting and drop what tracks the visit", () => {
     expect(canonUrl("https://Jobs.Acme.com/apply/?jobId=42&utm_source=x&refId=abc#top")).toBe("https://jobs.acme.com/apply?jobId=42");
     expect(canonUrl("https://acme.com/a?jobId=1")).not.toBe(canonUrl("https://acme.com/a?jobId=2"));
@@ -90,7 +90,7 @@ describe("two postings with the same company and title", () => {
 });
 
 describe("relevance filter", () => {
-  const { classifyPosting } = require("./jobs");
+  const { classifyPosting } = require("./seen");
   const cfg = { exclude: "senior, becario, c++" };
   test.each([
     ["Administrativo/a", true], ["Secretaria/o", true],
@@ -315,7 +315,7 @@ describe("audit fixes", () => {
   });
 
   // Every module of the engine as one object, as server.ts was before it was split.
-  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "settings", "apps", "jobs", "triage", "claude", "application-docs", "criteria", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
+  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "seen", "settings", "apps", "jobs", "triage", "claude", "application-docs", "criteria", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
   // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
   const inRadar = (files: Record<string, string>, code: string) => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
@@ -472,7 +472,7 @@ test("the remote boards are searched once, with every job and where the person l
 test("the window's change mark: postings changing alone do not make it load everything again", () => {
   const { mkdtempSync } = require("node:fs"), { join } = require("node:path");
   const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-version-"));
-  const code = `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}), j = await import(${JSON.stringify(import.meta.dir + "/jobs.ts")}), st = await import(${JSON.stringify(import.meta.dir + "/store.ts")});
+  const code = `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}), j = await import(${JSON.stringify(import.meta.dir + "/seen.ts")}), st = await import(${JSON.stringify(import.meta.dir + "/store.ts")});
     const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, h = { "x-radar-token": s.sessionToken() };
     const v = async () => (await fetch(u + "/api/version", { headers: h })).json();
     const a = await v(); await Bun.sleep(30);

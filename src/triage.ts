@@ -1,15 +1,15 @@
 /** Claude reads every new posting and keeps the interesting ones; and what it wrote follows the person's language. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { forgetWords } from "./mail";
 import { ROOT } from "./root";
-import { SCRAPE_PORTALS, canonUrl, comparePostings, fetchPosting, findFreehireId, foldText, relinked, readScrapeCfg, readSeen, sha6, spawnQuiet, texts, writeSeen } from "./jobs";
+import { comparePostings, fetchPosting, findFreehireId, relinked } from "./jobs";
+import { SCRAPE_PORTALS, canonUrl, foldText, readScrapeCfg, readSeen, sha6, writeSeen } from "./seen";
 import { print } from "./repeats";
-import { criteriaText } from "./criteria";
+import { texts } from "./textcache";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
-import { SETTINGS, inLang, readJson, readTracker, today, ymd } from "./store";
-import { currentProfile, features, latest } from "./settings";
-import { askObject as ask, claudeCmd, claudeEnv, claudeJson, claudeReady } from "./claude";
+import { SETTINGS, inLang, readJson, readTracker, spawnQuiet, today, ymd } from "./store";
+import { criteriaText, currentProfile, features, latest } from "./settings";
+import { askObject as ask, claudeCmd, claudeEnv, claudeReady, promptFile } from "./claude";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 import { addCost, costAs, logRun, type Kind } from "./costs";
 
@@ -49,6 +49,11 @@ export function triageSystemPrompt(): string {
   const md = existsSync(join(ROOT, "CLAUDE.md")) ? readFileSync(join(ROOT, "CLAUDE.md"), "utf8") : "";
   const cut = md.indexOf("## Repo Structure");
   return "You are a strict, honest job-search triage assistant. Answer only with the requested JSON.\n\n" + (cut > 0 ? md.slice(0, cut) : md) + latest() + criteriaText();
+}
+/** A question to Claude with the profile as the instructions and a JSON list as the answer. */
+export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
+  const file = promptFile(triageSystemPrompt());
+  try { return await claudeList(claudeCmd(), file, prompt, o.items, o.kind, o.model); } finally { rmSync(file, { force: true }); }
 }
 export async function claudeList(base: string[], file: string, prompt: string, items = 0, kind: Kind = "triage", model = ""): Promise<any[]> {
   const cmd = [...base, "-p", ...(model ? ["--model", model] : []), "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
@@ -200,7 +205,6 @@ const WORDS = ["radar_lang", "radar_what", "radar_why", "strengths", "gaps"];
 /** Puts new words on a posting and keeps the old ones, so that going back costs nothing. */
 export function reword(v: any, words: any) { v.radar_other = Object.fromEntries(WORDS.map(k => [k, v[k]])); for (const k of WORDS) v[k] = words[k]; }
 export function newLanguage(was: string) {
-  forgetWords();
   const doc = readSeen(), judged = Object.values<any>(doc.seen).filter(v => v.status === "ranked"); if (!judged.length) return;
   for (const v of judged) v.radar_lang ??= was;
   writeSeen(doc); translateJobs().catch(e => console.error("Translation:", e?.message));

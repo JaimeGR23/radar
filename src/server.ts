@@ -6,7 +6,7 @@
  * The work itself is in the modules it imports: store (the files), apps, jobs, triage, claude, assistant, application-docs...
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
@@ -15,22 +15,23 @@ import { INDEX_HTML } from "./web/page";
 import { chatMeeting, discardChat, newChat, importMessages, markChat, pasteChat, restoreChat, think } from "./chats";
 import { copyOldFiles, findOldData, officeText, oldData } from "./profile";
 import { type Doc, docHtml, letterText, setText } from "./docs";
-import { addMailbox, adoptMail, brief, checkMailboxes, composeDraft, conversation, keepMail, loadMail, mailState, markMail, progress, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
+import { addMailbox, adoptMail, brief, checkMailboxes, composeDraft, conversation, forgetWords, keepMail, loadMail, mailState, markMail, progress, removeMailbox, reply, saveDraft, searchMail, undoMail, webMail } from "./mail";
 import { answerMock, deleteMock, profileAdvice, readPractice, review, startMock, topic } from "./practice";
 import { readReminders, syncReminders } from "./reminders";
 import { backupIfDue, backupState, makeBackup, setBackup } from "./backup";
 import { ROOT } from "./root";
 import { VERSION, checkUpdate, update } from "./update";
 import { newsSince } from "./changes";
-import { CONTACTS, DATA_DIR, EVENTS, FIRST_RUN, HttpError, PROFILE_MD, type Row, SETTINGS, TRACKER, inLang, normStatus, profileName, readEvents, readJson, readTable, readTracker, rowKeys, writeJson, writeTracker } from "./store";
+import { CONTACTS, DATA_DIR, EVENTS, FIRST_RUN, HttpError, PROFILE_MD, type Row, SETTINGS, TRACKER, inLang, mtime, normStatus, profileName, readEvents, readJson, readTable, readTracker, rowKeys, writeJson, writeTracker } from "./store";
 import { DOCS, PHOTO, REJECTED, SALARIES, contactLine, docFile, docKey, docKeys, docPdf, documentPath, estimateSalary, keepPosting, makeDoc, photoUri, rejectedFiles, savePdf, tidyDocuments, writeDoc } from "./application-docs";
-import { VIEW, currentProfile, features, saveProfile, saveSettings, tidyProfile, topics, viewOf } from "./settings";
+import { currentProfile, features, readCriteria, saveProfile, saveSettings, tidyProfile, topics, VIEW, viewOf } from "./settings";
 import { asking, checkClaude, claudeUsage, connect, connectClaude, quiet } from "./claude";
-import { SCRAPE_PORTALS, SEEN, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen, queryAudit, pauseSearches } from "./jobs";
+import { addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, updateJob, queryAudit, pauseSearches } from "./jobs";
+import { SCRAPE_PORTALS, SEEN, readScrapeCfg, readSeen, slugify, writeSeen } from "./seen";
 import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, readNotes, updateApp, upsertEvent, upsertNote, folderName } from "./apps";
 import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts";
 import { newLanguage, runTriage, triage } from "./triage";
-import { applyCriteria, readCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
+import { applyCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
 import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
 import { checkConfirmations, loginCode } from "./gmail";
@@ -42,7 +43,6 @@ import { clearPrepChat, deletePrep, prepChat, readPreps, startPrep, tickPrep } f
 /* ---------------- data snapshot ---------------- */
 /** The posting as it was when they applied, kept with the application's documents. */
 const keptPosting = (company: string, role: string) => { const f = `documents/applications/${folderName(company || "", role || "")}/job_posting.md`; return existsSync(join(ROOT, f)) ? f : null; };
-export const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
 /** What the window shows changed: everything but the postings, which have their own mark (a search or a triage rewrites
  *  them every few seconds, and the window then only needs the postings again, not all the rest). */
 const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "prep.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
@@ -298,7 +298,7 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/jobs/save": async ({ body }) => json({ key: saveJob(body) }),
   "POST /api/notes": async ({ body }) => json({ id: upsertNote(body) }),
   "POST /api/events": async ({ body }) => { const id = upsertEvent(body); syncReminders(); return json({ id }); },
-  "POST /api/settings": async ({ body }) => { const was = inLang("es", "en"); saveSettings(body); syncReminders(); if (inLang("es", "en") !== was) newLanguage(was); return json({ ok: true }); },
+  "POST /api/settings": async ({ body }) => { const was = inLang("es", "en"); saveSettings(body); syncReminders(); if (inLang("es", "en") !== was) { forgetWords(); newLanguage(was); } return json({ ok: true }); },
   "POST /api/practice/review": async ({ body }) => json(await review(body)),
   "POST /api/practice/profile": async ({ body }) => json(await profileAdvice(body)),
   "POST /api/practice/topic": async ({ body }) => { topic(body); return json({ ok: true }); },

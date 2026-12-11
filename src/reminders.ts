@@ -6,7 +6,6 @@ import { COMPILED, SELF } from "./root";
 import { DATA_DIR, inLang, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { readPractice } from "./practice";
 
-export const LEADS = [1440, 60, 15]; // minutes before
 export type Reminders = { on: boolean; leads: number[] };
 const SETTINGS = () => join(DATA_DIR, "settings.json"), STATE = () => join(DATA_DIR, "reminders.json");
 export const readReminders = (): Reminders => ({ on: true, leads: [1440, 60], ...readJson<any>(SETTINGS(), {}).reminders });

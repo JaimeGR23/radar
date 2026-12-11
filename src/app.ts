@@ -4,9 +4,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { browser } from "./pdf";
 import { busy, onQuit, onWindow, openPages, runningToken, sessionToken, startServer } from "./server";
-import { checkClaude } from "./claude";
+import { checkClaude, whenConnected } from "./claude";
 import { comparePostings, recheckOpen, locateMissing } from "./jobs";
-import { translateJobs } from "./triage";
+import { runTriage, translateJobs } from "./triage";
 import { keepSchedule, runAlerts } from "./job-alerts";
 import { tidyDocuments } from "./application-docs";
 import { runReminders, watchReminders } from "./reminders";
@@ -85,6 +85,7 @@ export async function launch(root: string) {
   // the window's first address carries the key to this Radar's API
   const here = `http://127.0.0.1:${server.port}/?t=${sessionToken()}`; onWindow(() => openWindow(here)); onQuit(end, restart);
   const signedIn = checkClaude();
+  whenConnected(() => { translateJobs().catch(() => {}); runTriage("fresh").catch(() => {}); }); // judge what was found before they connected
   if (check) signedIn.then(() => runAlerts()).catch(() => {});
   else { if (COMPILED) runReminders().finally(watchReminders); tidyDocuments(); keepSchedule().catch(() => {}); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 12 * 3600e3); }
   if (open) openWindow(here);

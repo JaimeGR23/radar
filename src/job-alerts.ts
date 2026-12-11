@@ -3,7 +3,8 @@ import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
 import { repeated } from "./repeats";
 import { COMPILED, SELF } from "./root";
 import { HttpError, SETTINGS, inLang, readJson, today, writeJson } from "./store";
-import { OPEN_JOB, readSeen, runScrape, scrape, writeSeen } from "./jobs";
+import { runScrape, scrape } from "./jobs";
+import { OPEN_JOB, readSeen, writeSeen } from "./seen";
 import { claudeReady } from "./claude";
 import { triage } from "./triage";
 

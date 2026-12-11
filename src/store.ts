@@ -1,5 +1,5 @@
 /** The data folder's plain files: paths, the tracker CSV, JSON stores, events, settings language and HttpError. Imports nothing else of Radar's. */
-import { rmSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { rmSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
 
@@ -11,6 +11,12 @@ export const SETTINGS = join(DATA_DIR, "settings.json");
 export const FIRST_RUN = !existsSync(SETTINGS); // a new install has no news to show
 export const PROFILE_MD = join(ROOT, "CLAUDE.md");
 export const HEADER = ["date", "company", "sector", "role", "role_type", "channel", "status", "contact_person", "fit_rating", "notes", "cv_file", "cover_letter_file", "source", "deadline"];
+/** When a file last changed (0: it is not there). */
+export const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+/** For Bun.spawn: no console windows popping up on Windows. */
+export const spawnQuiet = { windowsHide: true } as const;
+/** Interview reminders: how many minutes before it each one can come. */
+export const LEADS = [1440, 60, 15];
 export const STATUSES = ["drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn"];
 
 /* ---------------- CSV (RFC 4180) ---------------- */

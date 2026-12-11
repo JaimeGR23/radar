@@ -2,11 +2,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TOPICS, topicsFromRepo } from "./profile";
-import { LEADS } from "./reminders";
 import { ROOT } from "./root";
 import { askObject, claudeReady, connect } from "./claude";
-import { DATA_DIR, HttpError, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson } from "./store";
-import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./jobs";
+import { DATA_DIR, HttpError, LEADS, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson } from "./store";
+import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./seen";
 
 /** Claude Code and the /apply, /fill-form workflows are optional: the window hides what is not there. */
 export function features() {
@@ -73,6 +72,14 @@ export function topics() {
   const P = currentProfile(); let repo: Record<string, string> = {};
   if (!features().ownProfile) { const md = readFileSync(PROFILE_MD, "utf8"), v = readJson<any>(VIEW, {}); repo = v.of === viewOf(md) ? v.topics : topicsFromRepo(md); }
   return Object.keys(TOPICS).map(id => ({ id, text: (id === "about" ? P.about : P.facts[id]) || (repo as any)[id] || "" }));
+}
+/** Criteria they accepted after a rescue or from their results (criteria.ts): they travel with every triage. */
+export type Criterion = { at: string; text: string; from?: string };
+export const readCriteria = (): Criterion[] => readJson<any>(SETTINGS, {}).criteria ?? [];
+/** For the triage prompt: what they decided later, newest last. */
+export function criteriaText(): string {
+  const c = readCriteria(); if (!c.length) return "";
+  return `\n\n## Criteria they changed later (these win over everything above)\n${c.map(x => `- ${x.text}`).join("\n")}`;
 }
 /** What they changed in Radar after writing the original repo's profile. */
 export function latest(): string {

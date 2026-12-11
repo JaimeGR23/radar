@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { LINK_NOISE, canonUrl, classifyPosting, makeJobKey, matcher, storeFound } from "./jobs";
+import { storeFound } from "./jobs";
+import { LINK_NOISE, canonUrl, classifyPosting, makeJobKey, matcher } from "./seen";
 // @ts-ignore: read as text, not as a module
 import CORE from "./web/02-core.js" with { type: "text" };
 

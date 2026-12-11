@@ -4,7 +4,7 @@
 import { askObject as ask } from "./claude";
 import { costAs } from "./costs";
 import { CRITERIA_SCHEMA, criterionOk } from "./criteria";
-import { canonUrl, readScrapeCfg, readSeen } from "./jobs";
+import { canonUrl, readScrapeCfg, readSeen } from "./seen";
 import { HttpError, inLang, normStatus, readEvents, readTracker, rowKeys, today } from "./store";
 import { triageSystemPrompt } from "./triage";
 

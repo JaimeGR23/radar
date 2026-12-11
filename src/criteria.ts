@@ -5,19 +5,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askObject as ask } from "./claude";
 import { costAs } from "./costs";
-import { SCRAPE_CFG, matcher, readScrapeCfg, readSeen, writeSeen } from "./jobs";
+import { SCRAPE_CFG, matcher, readScrapeCfg, readSeen, writeSeen } from "./seen";
 import { DATA_DIR, HttpError, SETTINGS, inLang, readJson, today, writeJson } from "./store";
+import { readCriteria } from "./settings";
 import { texts } from "./textcache";
 import { triageSystemPrompt } from "./triage";
 
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
-export type Criterion = { at: string; text: string; from?: string };
-export const readCriteria = (): Criterion[] => readJson<any>(SETTINGS, {}).criteria ?? [];
-/** For the triage prompt: what they decided later, newest last. */
-export function criteriaText(): string {
-  const c = readCriteria(); if (!c.length) return "";
-  return `\n\n## Criteria they changed later (these win over everything above)\n${c.map(x => `- ${x.text}`).join("\n")}`;
-}
 
 /** Back on the list: as "maybe" if Claude had dropped it, kept as it was if Claude liked it. */
 export function rescue(key: string) {

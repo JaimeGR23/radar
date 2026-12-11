@@ -9,7 +9,8 @@ import { costAs } from "./costs";
 const askObject = (...a: Parameters<typeof ask>) => costAs("prep", () => ask(...a));
 import { docFile } from "./application-docs";
 import { folderName, upsertEvent, upsertNote } from "./apps";
-import { postingText, readSeen, slugify } from "./jobs";
+import { postingText } from "./jobs";
+import { readSeen, slugify } from "./seen";
 
 export type Topic = { id: string; title: string; why: string; tip: string; from: string; times: number; done: boolean; at: string };
 type Turn = { q: string; a?: string; score?: number; good?: string; better?: string; example?: string };
