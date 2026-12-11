@@ -34,7 +34,7 @@ import { newLanguage, runTriage, triage } from "./triage";
 import { applyCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
 import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
-import { checkConfirmations, loginCode } from "./gmail";
+import { checkConfirmations, formKeyOk, loginCode } from "./gmail";
 import { streamChat } from "./assistant";
 import { logError } from "./safety";
 import { writeFollowUps } from "./follow-ups";
@@ -342,7 +342,8 @@ export function startServer(port: number) {
           const next = url.searchParams.get("next") ?? "", to = /^\/api\/[^\\\s]*$/.test(next) ? next : "/"; // the Mac app opens a CV or a calendar in the normal browser this way
           return new Response(null, { status: 303, headers: { location: to, "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
         }
-        if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)) throw new HttpError(401, "Open Radar from its icon.");
+        if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)
+          && !(p === "/api/gmail/code" && formKeyOk(req.headers.get("x-radar-form")))) throw new HttpError(401, "Open Radar from its icon.");
         const key = `${m} ${p}`, go = ROUTES[key];
         if (go) {
           if (m !== "GET") checkWrite(req);

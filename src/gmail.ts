@@ -1,8 +1,9 @@
 /** Gmail through the original repo's read-only tools: confirmation emails and sign-in codes for forms. */
-import { existsSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
-import { HttpError, SETTINGS, normStatus, readJson, readTracker, rowKeys, spawnQuiet } from "./store";
+import { CODE_SCRIPT, DATA_DIR, HttpError, SETTINGS, normStatus, readJson, readTracker, rowKeys, spawnQuiet } from "./store";
 import { markApplied } from "./apps";
 
 /* ---------------- Gmail (read-only, through tools/radar/gmail.py and an existing local OAuth token) ---------------- */
@@ -44,11 +45,27 @@ export async function checkConfirmations(force = false): Promise<any> {
   return (gmailCheck.result = { marked });
 }
 /** The form a /fill-form run is working on: the only site whose login code it may ask for. */
-let activeForm: { host: string; company: string; at: number } | null = null;
-export function noteActiveForm(message: string) {
+let activeForm: { host: string; company: string; at: number; key: string } | null = null;
+/** The run asks for the code with a small script Radar writes for each form: it holds a key that opens only
+ *  /api/gmail/code, only for that form's site, for 3 hours (the run never sees Radar's own secret). */
+const SCRIPT = join(ROOT, CODE_SCRIPT);
+export { CODE_SCRIPT };
+export const gmailReady = () => !!gmailDir();
+export function noteActiveForm(message: string, port: number) {
   const m = /^\/fill-form\s+(https:\/\/\S+)/.exec(message); if (!m) return;
-  try { activeForm = { host: new URL(m[1]).hostname, company: (/--company\s+"([^"]*)"/.exec(message)?.[1] ?? ""), at: Date.now() }; } catch {}
+  try {
+    const key = randomBytes(18).toString("hex");
+    activeForm = { host: new URL(m[1]).hostname, company: (/--company\s+"([^"]*)"/.exec(message)?.[1] ?? ""), at: Date.now(), key };
+    mkdirSync(join(DATA_DIR, "cache", "fill"), { recursive: true });
+    writeFileSync(SCRIPT, `// Written by Radar for one form: prints the sign-in code or link the form's site emailed in the last 15 minutes.
+try {
+  const r = await fetch("http://127.0.0.1:${port}/api/gmail/code", { method: "POST", headers: { "content-type": "application/json", "x-radar": "1", "x-radar-form": "${key}" }, body: "{}" });
+  console.log(JSON.stringify(await r.json()));
+} catch (e) { console.log(JSON.stringify({ error: "Radar is not reachable: " + e })); }
+`);
+  } catch {}
 }
+export const formKeyOk = (k: string | null) => !!activeForm && !!k && k.length === activeForm.key.length && timingSafeEqual(Buffer.from(k), Buffer.from(activeForm.key));
 export async function loginCode(): Promise<any> {
   if (!activeForm || Date.now() - activeForm.at > 3 * 3600e3) throw new HttpError(409, "No form is being filled right now");
   return gmailPy(["code", "--host", activeForm.host, "--company", activeForm.company, "--minutes", "15"]);

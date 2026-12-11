@@ -22,7 +22,7 @@ export function latexKit(): boolean {
 /** Claude Code and the /apply, /fill-form workflows are optional: the window hides what is not there. */
 export function features() {
   const cmd = (n: string) => claudeReady() && existsSync(join(ROOT, ".claude", "commands", n));
-  return { claude: claudeReady(), connect, apply: cmd("apply.md") || (claudeReady() && latexKit()), fill: cmd("fill-form.md"),
+  return { claude: claudeReady(), connect, apply: cmd("apply.md") || (claudeReady() && latexKit()), fill: cmd("fill-form.md") || (claudeReady() && latexKit() && !!Bun.which("agent-browser")),
     setup: !existsSync(TRACKER) && !readScrapeCfg().sources.linkedin?.queries?.length && !Object.keys(readJson<any>(SETTINGS, {}).profile?.facts ?? {}).length, ownProfile: !existsSync(PROFILE_MD) || readFileSync(PROFILE_MD, "utf8").startsWith(PROFILE_MARK) };
 }
 const PROFILE_MARK = "<!-- written by Radar: edit it from the app -->";
