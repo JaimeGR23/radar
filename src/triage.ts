@@ -9,7 +9,7 @@ import { criteriaText } from "./criteria";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
 import { SETTINGS, inLang, readJson, readTracker, today } from "./store";
 import { currentProfile, features, latest } from "./settings";
-import { askObject as ask, claudeCmd, claudeJson, claudeReady } from "./claude";
+import { askObject as ask, claudeCmd, claudeEnv, claudeJson, claudeReady } from "./claude";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 import { addCost, costAs, logRun, type Kind } from "./costs";
 
@@ -50,7 +50,7 @@ export function triageSystemPrompt(): string {
 export async function claudeList(base: string[], file: string, prompt: string, items = 0, kind: Kind = "triage", model = ""): Promise<any[]> {
   const cmd = [...base, "-p", ...(model ? ["--model", model] : []), "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
     "--system-prompt-file", file, "--setting-sources", ""];
-  const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
+  const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv() }); // one question, no tools: no prompt cache (see claudeEnv)
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 8 * 60000);
   const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]); await proc.exited; clearTimeout(timer);
@@ -162,7 +162,8 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       copy(copies);
       // the cheap first look settles only "certainly not"; everything else goes on to the careful reading
       const careful = readScrapeCfg().firstLook !== false && scope !== "keys" ? await firstLook(read, of) : read;
-      // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
+      // Three batches at a time. (Until 1.27 the first went alone so that the others read its instructions from the prompt
+      // cache; without the cache, which costs more than it saves for one question, that only made the triage slower.)
       const batches: any[][] = []; for (let i = 0; i < careful.length; i += 10) batches.push(careful.slice(i, i + 10));
       const judge = async () => {
         const batch = batches.shift()!; let verdicts: any[] = [];
@@ -180,7 +181,6 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
         }
         writeSeen(doc); triage.judged += batch.length;
       };
-      if (batches.length) await judge();
       await Promise.all([0, 1, 2].map(async () => { while (batches.length) await judge(); }));
       copy(inBatch);
       logRun({ scope, read: items.length, closed: triage.closed, copied: triage.copied ?? 0, firstLookNo: triage.firstNo ?? 0, careful: careful.length, interesting: triage.interesting, maybe: triage.maybe, usd: triage.cost });

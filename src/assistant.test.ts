@@ -37,3 +37,9 @@ test("a part that is gone is said, and the whole data goes again every ten messa
   expect(again.told.since).toBe(0);
   expect(again.text).toContain("called Acme");
 });
+
+test("one question without tools goes without the prompt cache; a task with tools keeps it", () => {
+  const { claudeEnv } = require("./claude");
+  expect(claudeEnv().DISABLE_PROMPT_CACHING).toBe("1");
+  expect(claudeEnv(["WebSearch"]).DISABLE_PROMPT_CACHING).toBe(process.env.DISABLE_PROMPT_CACHING);
+});

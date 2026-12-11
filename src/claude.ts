@@ -7,6 +7,12 @@ import { HttpError } from "./store";
 import { addCost, type Kind } from "./costs";
 import { spawnQuiet } from "./jobs";
 
+/** The environment for one question to Claude Code. Claude Code keeps everything it sends in Anthropic's prompt cache
+ *  for an hour, and writing there costs twice the normal price: worth it when the next call reads it back (a chat, a
+ *  task with tools, which reads its own conversation again at every step), a waste for one question whose text never
+ *  comes back (a batch of postings or emails). Measured 2026-12-11, the same 14,000-token question: $0.0028 cached,
+ *  $0.0014 not, the same answer. So a question without tools goes without the cache. */
+export const claudeEnv = (tools: readonly string[] = []): Record<string, string | undefined> => ({ ...process.env, ...(tools.length ? {} : { DISABLE_PROMPT_CACHING: "1" }) });
 /** Instructions travel in a file: Windows allows 32,000 characters in a command, and a long profile does not fit. Whoever makes it deletes it. */
 export function promptFile(text: string): string { const f = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(f, text, { mode: 0o600 }); return f; }
 export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
@@ -113,7 +119,7 @@ export async function askObject(system: string, prompt: string, tools: string[] 
 async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
   const base = claudeCmd(), file = promptFile(system);
   const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(secret ? ["--no-session-persistence"] : []), ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
-    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
+    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
   try {
