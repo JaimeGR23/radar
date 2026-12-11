@@ -342,6 +342,13 @@ describe("audit fixes", () => {
       expect(hits).toEqual([true, true, true]);
     }
   }, 30000);
+  test("the list of postings with documents follows each file's changes", () => {
+    const r = inRadar({ "radar/documents/acme_dev.json": JSON.stringify({ title: "Dev", posting: "text" }) },
+      `const { writeFileSync, unlinkSync } = require("node:fs"), f = s.DOCS + "/acme_dev.json", seen = [JSON.stringify(s.docKeys())];
+       await Bun.sleep(20); writeFileSync(f, JSON.stringify({ title: "Dev", cv: { summary: "x" } })); seen.push(JSON.stringify(s.docKeys()));
+       unlinkSync(f); seen.push(JSON.stringify(s.docKeys())); console.log(seen.join(" "));`);
+    expect(r.ok).toBe(true); expect(r.out.trim()).toBe('{"acme_dev":false} {"acme_dev":true} {}');
+  });
   test("undoing a rescue leaves the posting exactly as it was", () => {
     const { readFileSync } = require("node:fs"), { join } = require("node:path");
     const seen = { seen: {

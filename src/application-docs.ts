@@ -39,8 +39,17 @@ export const docKey = (b: any) => {
   return own && own.startsWith(base + "-") ? own : base;
 };
 export const docFile = (b: any) => join(DOCS, docKey(b) + ".json");
-/** Which postings have a CV and a letter. */
-export const docKeys = () => { try { return Object.fromEntries(readdirSync(DOCS).filter(f => f.endsWith(".json")).map(f => [f.slice(0, -5), !!readJson<any>(join(DOCS, f), {}).cv])); } catch { return {}; } };
+/** Which postings have a CV and a letter. Asked for whenever the window reloads: a file is read again only when it changed. */
+const hasCv = new Map<string, { at: number; cv: boolean }>();
+export const docKeys = () => {
+  let files: string[]; try { files = readdirSync(DOCS).filter(f => f.endsWith(".json")); } catch { return {}; }
+  const here = new Set(files); for (const f of hasCv.keys()) if (!here.has(f)) hasCv.delete(f);
+  return Object.fromEntries(files.map(f => {
+    const at = (() => { try { return statSync(join(DOCS, f)).mtimeMs; } catch { return 0; } })(), known = hasCv.get(f);
+    if (known?.at !== at) hasCv.set(f, { at, cv: !!readJson<any>(join(DOCS, f), {}).cv });
+    return [f.slice(0, -5), hasCv.get(f)!.cv];
+  }));
+};
 export const photoUri = () => existsSync(PHOTO) ? `data:image/jpeg;base64,${readFileSync(PHOTO).toString("base64")}` : null;
 export function writeDoc(file: string, d: Doc) { mkdirSync(DOCS, { recursive: true }); writeJson(file, d); }
 export const contactLine = () => (topics().find(t => t.id === "contact")?.text ?? "").split("\n").map(l => l.replace(/^\s*-\s*/, "").replace(/\*\*[^*]+\*\*:?\s*/, "").replace(/^[^|:@]{1,20}\|\s*/, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s*\|\s*/g, " · ").replace(/https?:\/\/(www\.)?/g, "").replace(/\/(?=$| )/g, "").trim()).filter(Boolean).join(" · ");
