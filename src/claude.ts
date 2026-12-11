@@ -11,8 +11,10 @@ import { spawnQuiet } from "./jobs";
  *  for an hour, and writing there costs twice the normal price: worth it when the next call reads it back (a chat, a
  *  task with tools, which reads its own conversation again at every step), a waste for one question whose text never
  *  comes back (a batch of postings or emails). Measured 2026-12-11, the same 14,000-token question: $0.0028 cached,
- *  $0.0014 not, the same answer. So a question without tools goes without the cache. */
-export const claudeEnv = (tools: readonly string[] = []): Record<string, string | undefined> => ({ ...process.env, ...(tools.length ? {} : { DISABLE_PROMPT_CACHING: "1" }) });
+ *  $0.0014 not, the same answer. So a question without tools goes without the cache, unless the same long instructions
+ *  come back within the hour (`reuse`: a practice interview sends them again with every answer, where reading them back
+ *  costs a tenth). */
+export const claudeEnv = (tools: readonly string[] = [], reuse = false): Record<string, string | undefined> => ({ ...process.env, ...(tools.length || reuse ? {} : { DISABLE_PROMPT_CACHING: "1" }) });
 /** Instructions travel in a file: Windows allows 32,000 characters in a command, and a long profile does not fit. Whoever makes it deletes it. */
 export function promptFile(text: string): string { const f = join(tmpdir(), `radar-${crypto.randomUUID()}.txt`); writeFileSync(f, text, { mode: 0o600 }); return f; }
 export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
@@ -112,14 +114,14 @@ export async function claudeUsage() {
   return usage.list;
 }
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
-export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false, ms?: number): Promise<any> { // ms: how long it may take (research on the web takes minutes)
+export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false, ms?: number, reuse = false): Promise<any> { // ms: how long it may take (research on the web takes minutes); reuse: see claudeEnv
   const t = Date.now();
-  try { return await askOnce(system, prompt, tools, schema, ms, secret); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, ms ?? 140000, secret); }
+  try { return await askOnce(system, prompt, tools, schema, ms, secret, reuse); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, ms ?? 140000, secret, reuse); }
 }
-async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
+async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false, reuse = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
   const base = claudeCmd(), file = promptFile(system);
   const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(secret ? ["--no-session-persistence"] : []), ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
-    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools) });
+    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
   try {

@@ -42,4 +42,5 @@ test("one question without tools goes without the prompt cache; a task with tool
   const { claudeEnv } = require("./claude");
   expect(claudeEnv().DISABLE_PROMPT_CACHING).toBe("1");
   expect(claudeEnv(["WebSearch"]).DISABLE_PROMPT_CACHING).toBe(process.env.DISABLE_PROMPT_CACHING);
+  expect(claudeEnv([], true).DISABLE_PROMPT_CACHING).toBe(process.env.DISABLE_PROMPT_CACHING); // the same long instructions again soon
 });
