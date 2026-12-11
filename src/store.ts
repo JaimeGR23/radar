@@ -64,11 +64,12 @@ export function readTracker(): { header: string[]; rows: Row[] } {
 /** What Windows answers while another program holds a file. */
 const HELD = ["EPERM", "EBUSY", "EACCES"];
 /** Puts a finished temporary file in place of the real one. On Windows an antivirus or the search indexer may hold a file
- *  for a moment right after it changes, and the swap fails (EPERM, EBUSY): it is tried again for about a second. */
+ *  for a moment right after it changes, and the swap fails (EPERM, EBUSY): it is tried again for up to 2 seconds of
+ *  real time (a count of tries ran out in 1 s on a busy computer while the other program still held it). */
 export function replaceFile(tmp: string, file: string) {
-  for (let i = 0; ; i++) {
+  for (const end = Date.now() + 2000; ;) {
     try { renameSync(tmp, file); return; }
-    catch (e: any) { if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
+    catch (e: any) { if (Date.now() > end || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
   }
 }
 /** A whole text file at once: a save that breaks half way leaves the old one, never half of the new one. */
@@ -95,9 +96,9 @@ export const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, 
 export function readJson<T>(file: string, fallback: T): T {
   if (!existsSync(file)) return fallback;
   let text = "";
-  for (let i = 0; ; i++) {
+  for (const end = Date.now() + 2000; ;) { // held by another program: wait up to 2 s of real time, as replaceFile does
     try { text = readFileSync(file, "utf8"); break; }
-    catch (e: any) { if (e?.code === "ENOENT") return fallback; if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
+    catch (e: any) { if (e?.code === "ENOENT") return fallback; if (Date.now() > end || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
   }
   try { return JSON.parse(text); } catch { /* below */ }
   // another program may be writing it right now, without a temporary file: read it once more when it has finished
