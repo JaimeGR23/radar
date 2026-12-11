@@ -35,6 +35,7 @@ import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
 import { checkConfirmations, loginCode } from "./gmail";
 import { streamChat } from "./assistant";
+import { logError } from "./safety";
 import { writeFollowUps } from "./follow-ups";
 import { clearPrepChat, deletePrep, prepChat, readPreps, startPrep, tickPrep } from "./interview-prep";
 
@@ -326,6 +327,7 @@ export function startServer(port: number) {
         if (m === "DELETE" && p.startsWith("/api/prep/")) { deletePrep(decodeURIComponent(p.slice(10))); return json({ ok: true }); }
         return json({ error: "Not found" }, 404);
       } catch (e: any) {
+        if (!(e instanceof HttpError)) logError(`${req.method} ${new URL(req.url).pathname}`, e); // a bug, not a "no": kept for whoever looks into it
         return json({ error: inLang(SPANISH[e?.message] ?? e?.message, e?.message) ?? "Server error" }, e instanceof HttpError ? e.status : 500);
       }
   }

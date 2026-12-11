@@ -20,6 +20,7 @@ if (cli >= 0) {
   else if (name === "tecnoempleo") await import("../portals/tecnoempleo/src/cli.ts");
   else { console.error(`Unknown portal: ${name}`); process.exit(2); }
 } else {
+  (await import("./safety")).keepRunning(); // one failed piece of background work must not close Radar
   const { launch } = await import("./app");
   await launch(ROOT);
 }
