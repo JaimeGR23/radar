@@ -127,11 +127,11 @@ bash mac/build.sh  # on a Mac
 
 Where things are:
 
-- `src/main.ts` opens the window (`app.ts`) or runs one job site's search (`PORTALS`); each site is a command line under `portals/`.
+- `src/main.ts` opens the window (`app.ts`) or runs one job site's search (`portals.ts`); each site is a command line under `portals/`.
 - `src/server.ts` is the local API the window talks to: one line per address in `ROUTES`.
 - `src/web/` is the window: `web/page.ts` puts the numbered scripts, in order, and `style.css` into `page.html`.
 - The bottom modules import nothing above them: `store` (the data folder's files), `claude` (questions to Claude Code), `seen` (the stored postings and the search settings) and `settings`. `src/modules.test.ts` loads every module first, on its own, so a circle of imports that breaks loading fails there.
-- A new job site: its folder under `portals/`, a line in `PORTALS` (`main.ts`) and in `SCRAPE_PORTALS` (`seen.ts`), its searches in `scrapeTasks` (`jobs.ts`) and its name in the window (`PORTAL_NAMES`, `web/04-postings.js`).
+- A new job site: its folder under `portals/`, a line in `PORTAL_CLIS` (`portals.ts`) and in `SCRAPE_PORTALS` (`seen.ts`), its searches in `scrapeTasks` (`jobs.ts`) and its name in the window (`PORTAL_NAMES`, `web/04-postings.js`).
 - Errors nobody expected go to `radar/errors.log` in the data folder; Radar keeps running.
 
 Releases are signed: Radar installs an update only if its `release.json` carries the publisher's signature. Download the files the `build` workflow made, then `bun tools/sign-release.ts <version> Radar.exe Radar-Mac.zip` and upload `dist/release.json` with them. The key stays outside the repo (`~/.radar-release/release-key.pem`); its public half is in `src/update.ts`.
