@@ -405,6 +405,7 @@ async function readTalks(wanted: Item[][]) {
       } finally { if (!c.all && c.sent && c.alive()) await c.open(c.main); }
     });
   }
+  for (const [key, t] of talks) if (Date.now() - t.at >= KEEP) talks.delete(key); // read again when needed: not kept in memory for days
   for (const [key, msgs] of all) talks.set(key, { at: Date.now(), msgs: msgs.sort((a, b) => a.at.localeCompare(b.at)) });
   remember([...all.values()].flat());
 }
