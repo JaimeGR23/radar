@@ -21,9 +21,11 @@ function canonLink(raw){ const k=String(raw??""); let c=linkMemo.get(k); if(c===
 function canonLinkOf(raw){ let u; try{ u=new URL(String(raw).trim()); }catch{ return String(raw??"").split("#")[0]; }
   const q=new URLSearchParams([...u.searchParams].filter(([k])=>!LINK_NOISE.test(k)).sort(([a],[b])=>a.localeCompare(b))).toString();
   return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/,"")}${q?"?"+q:""}`; }
+/** A link may lead to a web page, an email or a page of Radar's own: never to a script (javascript:, data:), whatever the data says. */
+const LINK_OK=/^(https?:\/\/|mailto:|\/(?!\/)|#|\?)/i;
 function h(tag,attrs={},...kids){
   const el=document.createElement(tag);
-  for(const [k,v] of Object.entries(attrs||{})){ if(v==null||v===false) continue; if(k==="class") el.className=v; else if(k==="text") el.textContent=v; else if(k.startsWith("on")) el.addEventListener(k.slice(2),v); else el.setAttribute(k,v===true?"":v); }
+  for(const [k,v] of Object.entries(attrs||{})){ if(v==null||v===false) continue; if(k==="href"&&!LINK_OK.test(String(v))) continue; if(k==="class") el.className=v; else if(k==="text") el.textContent=v; else if(k.startsWith("on")) el.addEventListener(k.slice(2),v); else el.setAttribute(k,v===true?"":v); }
   for(const kid of kids.flat()){ if(kid==null||kid===false) continue; el.append(kid.nodeType?kid:document.createTextNode(String(kid))); }
   return el;
 }

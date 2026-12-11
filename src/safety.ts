@@ -1,7 +1,7 @@
 /** Radar keeps running when one piece of background work fails. Bun ends the whole program on an error nobody caught
  *  (a promise rejected with no handler, or an exception thrown in a timer): the window would lose its engine in the
- *  middle of a search. Such errors go to radar/errors.log instead (newest last, about 200 KB at most, then the older
- *  half moves to errors.log.old), so that the person can send it when something does not work. */
+ *  middle of a search. Such errors go to radar/errors.log instead (newest last; past 200 KB it becomes errors.log.old
+ *  and a new one starts), so that the person can send it when something does not work. */
 import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR } from "./store";

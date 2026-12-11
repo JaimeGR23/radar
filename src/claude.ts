@@ -58,10 +58,10 @@ export async function checkClaude(error?: string) {
   connect = r.code === 0 ? { state: "ready" } : { state: "out", error };
 }
 let loginProc: ReturnType<typeof Bun.spawn> | null = null;
-/** Install the official Claude Code if needed, then open its sign-in page in the browser. */
 /** What runs once the person has signed in to Claude from Radar (app.ts: judge what was found before they connected). */
 const connected: (() => void)[] = [];
 export const whenConnected = (f: () => void) => { connected.push(f); };
+/** Install the official Claude Code if needed, then open its sign-in page in the browser. */
 export function connectClaude(body: any) {
   if (connect.state === "installing") return;
   const how = body.console ? ["--console"] : [];
