@@ -59,12 +59,14 @@ export function readTracker(): { header: string[]; rows: Row[] } {
   if (!header) return { header: HEADER, rows: [] };
   return { header, rows: body.map(cells => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]))) };
 }
+/** What Windows answers while another program holds a file. */
+const HELD = ["EPERM", "EBUSY", "EACCES"];
 /** Puts a finished temporary file in place of the real one. On Windows an antivirus or the search indexer may hold a file
  *  for a moment right after it changes, and the swap fails (EPERM, EBUSY): it is tried again for about a second. */
 export function replaceFile(tmp: string, file: string) {
   for (let i = 0; ; i++) {
     try { renameSync(tmp, file); return; }
-    catch (e: any) { if (i >= 9 || !["EPERM", "EBUSY", "EACCES"].includes(e?.code)) throw e; Bun.sleepSync(100); }
+    catch (e: any) { if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
   }
 }
 export function writeTracker(header: string[], rows: Row[]) {
@@ -84,9 +86,16 @@ export function rowKeys(rows: Row[]): string[] {
 export const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 
 /* ---------------- JSON stores ---------------- */
+/** The fallback only when the file is not there (or is not JSON). A file another program holds is waited for, and if it
+ *  stays held this fails: taking it for missing would let the next save write the empty fallback over the real data. */
 export function readJson<T>(file: string, fallback: T): T {
   if (!existsSync(file)) return fallback;
-  let text = ""; try { text = readFileSync(file, "utf8"); return JSON.parse(text); }
+  let text = "";
+  for (let i = 0; ; i++) {
+    try { text = readFileSync(file, "utf8"); break; }
+    catch (e: any) { if (e?.code === "ENOENT") return fallback; if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
+  }
+  try { return JSON.parse(text); }
   catch { if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} return fallback; } // kept: the next save replaces the file
 }
 export function writeJson(file: string, value: unknown) {
