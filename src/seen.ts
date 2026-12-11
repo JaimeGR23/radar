@@ -1,10 +1,10 @@
 /** The stored postings (job_scraper/seen_jobs.json): their keys and links, reading and writing the file, and the search
  *  settings (radar/scrape.json) with their word filters. Imports nothing of Radar's but the data folder: every part of
  *  Radar can use it without pulling in the search itself. */
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
-import { DATA_DIR, mtime, readJson } from "./store";
+import { DATA_DIR, mtime, readJson, replaceFile } from "./store";
 
 export const SEEN = join(ROOT, "job_scraper", "seen_jobs.json");
 
@@ -72,7 +72,7 @@ export function readSeen(): any {
 }
 export function writeSeen(doc: any) {
   mkdirSync(join(ROOT, "job_scraper"), { recursive: true });
-  const tmp = SEEN + ".radar-tmp"; writeFileSync(tmp, JSON.stringify(doc, null, 2), "utf8"); renameSync(tmp, SEEN); seenCache = null;
+  const tmp = SEEN + ".radar-tmp"; writeFileSync(tmp, JSON.stringify(doc, null, 2), "utf8"); replaceFile(tmp, SEEN); seenCache = null;
 }
 export const OPEN_JOB = ["new", "ranked", "applied"];
 

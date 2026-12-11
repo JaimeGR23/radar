@@ -59,10 +59,18 @@ export function readTracker(): { header: string[]; rows: Row[] } {
   if (!header) return { header: HEADER, rows: [] };
   return { header, rows: body.map(cells => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]))) };
 }
+/** Puts a finished temporary file in place of the real one. On Windows an antivirus or the search indexer may hold a file
+ *  for a moment right after it changes, and the swap fails (EPERM, EBUSY): it is tried again for about a second. */
+export function replaceFile(tmp: string, file: string) {
+  for (let i = 0; ; i++) {
+    try { renameSync(tmp, file); return; }
+    catch (e: any) { if (i >= 9 || !["EPERM", "EBUSY", "EACCES"].includes(e?.code)) throw e; Bun.sleepSync(100); }
+  }
+}
 export function writeTracker(header: string[], rows: Row[]) {
   const tmp = TRACKER + ".radar-tmp";
   writeFileSync(tmp, toCsv([header, ...rows.map(r => header.map(h => r[h] ?? ""))]), "utf8");
-  try { renameSync(tmp, TRACKER); } catch { rmSync(tmp, { force: true }); throw new HttpError(409, "Your applications file is open in another program, such as Excel. Close it and try again."); }
+  try { replaceFile(tmp, TRACKER); } catch { rmSync(tmp, { force: true }); throw new HttpError(409, "Your applications file is open in another program, such as Excel. Close it and try again."); }
 }
 /** Stable id for a row: date|company|role, with a counter for exact duplicates. */
 export function rowKeys(rows: Row[]): string[] {
@@ -83,7 +91,7 @@ export function readJson<T>(file: string, fallback: T): T {
 }
 export function writeJson(file: string, value: unknown) {
   mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", "utf8"); renameSync(tmp, file);
+  const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", "utf8"); replaceFile(tmp, file);
 }
 export const readEvents = () => readJson<{ events: any[] }>(EVENTS, { events: [] }).events ?? [];
 export const writeEvents = (events: any[]) => writeJson(EVENTS, { version: 1, events });
