@@ -106,6 +106,34 @@ export function markApplied(key: string, how = "radar"): { key: string; archived
   return { key: rowKeys(rows)[i], archived };
 }
 function appendNote(notes: string, text: string) { const t = `${today()}: ${text.trim()}`; return notes?.trim() ? `${notes.trim()} ${t}` : t; }
+export const FINAL_STATUS = ["hired", "rejected", "no_response", "offer_declined", "withdrawn"];
+/** Records documents just prepared for a posting: an open application to the same posting (same link, or same company
+ *  and role) gets the new files and never moves backwards; otherwise a new "drafted" row. Closed ones keep their own row. */
+export function recordDraft(a: { company: string; role: string; fit?: any; cv: string; cover?: string; source?: string; deadline?: string; sector?: string; role_type?: string; contact?: string; channel?: string }): string {
+  const text = (v: any, n = 300) => String(v ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, n), low = (s: any) => text(s).toLowerCase();
+  const company = text(a.company), role = text(a.role); if (!company || !role) throw new HttpError(400, "company and role are required");
+  const file = (p: any) => { const f = text(p).replace(/\\/g, "/"); return /^(cv|cover_letters)\/[^/]+\.tex$/i.test(f) ? f : ""; };
+  const cv = file(a.cv), cover = file(a.cover); if (!cv) throw new HttpError(400, "No CV file");
+  const fit = a.fit === "" || a.fit == null || !Number.isFinite(Number(a.fit)) ? "" : String(Math.max(0, Math.min(100, Math.round(Number(a.fit)))));
+  const deadline = /^\d{4}-\d{2}-\d{2}$/.test(text(a.deadline)) ? text(a.deadline) : "", source = text(a.source, 600);
+  const t = readTracker(), header = existsSync(TRACKER) ? [...t.header] : [...HEADER], rows = t.rows, keys = rowKeys(rows);
+  if (!header.includes("deadline")) header.push("deadline");
+  const from = source ? canonUrl(source) : "";
+  const i = rows.findIndex(r => !FINAL_STATUS.includes(normStatus(r.status)) && ((from && r.source && canonUrl(r.source) === from) || (low(r.company) === low(company) && low(r.role) === low(role))));
+  if (i >= 0) {
+    const r = rows[i];
+    r.cv_file = cv; if (cover) r.cover_letter_file = cover; if (fit) r.fit_rating = fit; if (source) r.source = source; if (deadline) r.deadline = deadline;
+    r.notes = `${String(r.notes ?? "").trim()} redrafted`.trim();
+    if (normStatus(r.status) === "drafted") r.date = today();
+    writeTracker(header, rows); relink(keys, rowKeys(rows));
+    return rowKeys(rows)[i];
+  }
+  const r: Row = Object.fromEntries(header.map(h => [h, ""]));
+  Object.assign(r, { date: today(), company, sector: text(a.sector, 80), role, role_type: text(a.role_type, 80), channel: ["portal", "online"].includes(low(a.channel)) ? low(a.channel) : "", status: "drafted",
+    contact_person: text(a.contact, 120), fit_rating: fit, notes: "", cv_file: cv, cover_letter_file: cover, source, deadline });
+  rows.push(r); writeTracker(header, rows);
+  return rowKeys(rows)[rows.length - 1];
+}
 export function addApp(body: any) {
   const company = String(body.company || "").trim(), role = String(body.role || "").trim();
   if (!company || !role) throw new HttpError(400, "company and role are required");

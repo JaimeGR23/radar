@@ -118,3 +118,22 @@ test("every job site the search knows can run, and the window has a name for it 
   const [es, en] = line.match(/\{[^}]*\}/g) ?? [];
   for (const p of SCRAPE_PORTALS) for (const names of [es, en]) expect(names).toMatch(new RegExp(`[{,]"?${p}"?:"`));
 });
+
+test("the title filter: a two-level title is open at the lower level, and companies applied to before count as game companies", () => {
+  const { classifyPosting, lowerLevel } = require("./seen");
+  const cfg = { include: "\\b(graphics|rendering|engine)\\b", exclude: "\\b(senior|lead|backend)\\b", companyInclude: true };
+  expect(lowerLevel("Mid/Senior Rendering Engineer")).toBe("Mid Rendering Engineer");
+  expect(lowerLevel("Junior - Senior C++ Developer")).toBe("Junior C++ Developer");
+  expect(classifyPosting("Mid/Senior Rendering Engineer", null, cfg)).toBe(true);
+  expect(classifyPosting("Senior Rendering Engineer", null, cfg)).toBe(false);
+  expect(classifyPosting("Senior/Lead Rendering Engineer", null, cfg)).toBe(false);
+  // a programming title at a game company, named or applied to before
+  expect(classifyPosting("Core Software Engineer", null, cfg, "Electronic Arts")).toBe(true);
+  expect(classifyPosting("Software Eng II", null, cfg, "Sony Interactive Entertainment")).toBe(true);
+  expect(classifyPosting("Software Engineer", null, cfg, "Northwind Labs GmbH")).toBe(false);
+  expect(classifyPosting("Software Engineer", null, { ...cfg, gameCompanies: ["northwind labs"] }, "Northwind Labs GmbH")).toBe(true);
+  expect(classifyPosting("Ingeniera de Software", null, { ...cfg, gameCompanies: ["northwind labs"] }, "Northwind Labs")).toBe(true);
+  expect(classifyPosting("Accountant", null, { ...cfg, gameCompanies: ["northwind labs"] }, "Northwind Labs")).toBe(false);
+  expect(classifyPosting("Software Engineer", null, { ...cfg, companyInclude: false, gameCompanies: ["northwind labs"] }, "Northwind Labs")).toBe(false);
+  expect(classifyPosting("Software Engineer", null, cfg, "Valve Systems Inc")).toBe(false); // a valve maker is not Valve
+});

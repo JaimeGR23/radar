@@ -1,15 +1,19 @@
 /** The chat panel: its instructions, the data each message carries, and Claude Code's answer streamed as AG-UI events. */
 import { addCost, type Kind } from "./costs";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { texts } from "./textcache";
 import { TOPICS } from "./profile";
 import { ROOT } from "./root";
-import { DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
+import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
 import { currentProfile, latest, topics } from "./settings";
 import { readKnown } from "./jobs";
 import { readSeen, sha6 } from "./seen";
 import { noteActiveForm } from "./gmail";
+import { findingsText, screenPosting } from "./guard";
+import { type FillPlan, type Plan, archivePosting, cleanBuild, finishedBlock, latexKit, planApply, planFill } from "./apply-flow";
+import { recordDraft, updateApp } from "./apps";
+import { logError } from "./safety";
 import { checkClaude, claudeCmd, promptFile } from "./claude";
 import { serverPort } from "./server";
 
@@ -75,26 +79,20 @@ function withData(message: string, ctx: any, sessionId: string): { text: string;
 }
 const WORK_ALLOWED = ["Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "TodoWrite", "Agent", "Task", "Skill", "WebFetch", "WebSearch",
   "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(rm -f cv/*)", "Bash(rm -f cover_letters/*)",
-  "Bash(python tools/radar/fetch_posting.py:*)", "Bash(python3 tools/radar/fetch_posting.py:*)", "Bash(agent-browser:*)", "Bash(bun run tools/radar/:*)"];
+  "Bash(python tools/radar/fetch_posting.py:*)", "Bash(python3 tools/radar/fetch_posting.py:*)", "Bash(agent-browser:*)", "Bash(bun run tools/radar/:*)", `Bash(node ${CODE_SCRIPT})`];
 const WORK_DENIED = ["Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)", "Bash(rm -rf:*)", "Bash(shutdown:*)",
   // The repo's guard rails and Radar itself are never editable from the web page.
   ...["Edit", "Write", "MultiEdit"].flatMap(t => [".claude/**", ".github/**", ".agents/**", "tools/**", ".gitignore", "CLAUDE.md", "AGENTS.md"].map(pth => `${t}(${pth})`))];
-/** /apply and /fill-form start by fetching the posting with a sub-agent and running tools/posting_guard.py on it. When
- *  Radar has already read that posting (the triage keeps its text), the same guard runs here as a script and the
- *  workflow starts from its result: one sub-agent less per application, the same check. Nothing here when it cannot. */
-/** tools/posting_guard.py on a posting's text, as /apply's Step 0 runs it: the cleaned text in radar/cache/apply/, its
- *  verdict line and findings. Null when this folder has no guard or it fails. */
+/** The repo's /apply and /fill-form start by fetching the posting with a sub-agent and screening it. When Radar has
+ *  already read that posting (the triage keeps its text), Radar screens it here and the workflow starts from the result:
+ *  one sub-agent less per application, the same checks. */
+/** A posting's text screened by Radar (src/guard.ts, the checks of the repo's tools/posting_guard.py --text): the cleaned
+ *  text in radar/cache/apply/, its verdict line and findings. Null only when it cannot be saved. */
 function guarded(url: string, text: string): { clean: string; verdict: string; findings: string } | null {
-  const guard = join(ROOT, "tools", "posting_guard.py"); if (!existsSync(guard)) return null;
   try {
     const dir = join(DATA_DIR, "cache", "apply"); mkdirSync(dir, { recursive: true });
-    const id = sha6(url), raw = join(dir, `${id}-raw.txt`), clean = join(dir, `${id}.txt`); writeFileSync(raw, text);
-    const py = Bun.which("python") ?? Bun.which("python3") ?? "python";
-    const run = Bun.spawnSync([py, guard, "--in", raw, "--text", "--json", "--out", clean], { cwd: ROOT, ...spawnQuiet, timeout: 30000 });
-    const out = new TextDecoder().decode(run.stdout), verdict = out.split(/\r?\n/)[0]?.trim() ?? "";
-    rmSync(raw, { force: true });
-    if (run.exitCode !== 0 || !/^posting_guard:/.test(verdict) || !existsSync(clean)) return null;
-    return { clean, verdict, findings: /--- findings ---\s*([\s\S]*?)\s*(?:saved=|--- text ---|$)/.exec(out)?.[1]?.trim() ?? "" };
+    const s = screenPosting(text), clean = join(dir, `${sha6(url)}.txt`); writeFileSync(clean, s.text);
+    return { clean, verdict: s.verdict, findings: findingsText(s) };
   } catch { return null; }
 }
 export function readyPosting(message: string): string {
@@ -104,7 +102,7 @@ export function readyPosting(message: string): string {
     const g = guarded(url, r.text); if (!g) return "";
     const { clean, verdict, findings } = g;
     const seen = Object.values<any>(readSeen().seen).find(v => v.url === url);
-    return [`Radar has already fetched this posting (${r.source}) and ran tools/posting_guard.py --text on it. Use that as /apply Step 0's result instead of dispatching the posting-fetcher agent: read the cleaned text once from ${relative(ROOT, clean).replace(/\\/g, "/")}.`,
+    return [`Radar has already fetched this posting (${r.source}) and screened it with the checks of tools/posting_guard.py --text. Use that as /apply Step 0's result instead of dispatching the posting-fetcher agent or running the guard again: read the cleaned text once from ${relative(ROOT, clean).replace(/\\/g, "/")}.`,
       `Its verdict line: ${verdict}`,
       /⚠/.test(verdict) ? `Its findings: ${findings.replace(/\s+/g, " ").slice(0, 1500)}\nShow them and ask as Step 1 item 0 says.` : "",
       seen ? `Radar's metadata: company ${seen.company}; title ${seen.title}; place ${seen.location ?? r.location ?? "?"}; posted ${seen.posted_date ?? "?"}.` : "",
@@ -139,7 +137,7 @@ function workSystemPrompt(ctx: any) {
     "When a workflow says to ask the user something (\"Should I proceed?\", a missing fact, a choice), ask it plainly as your last message and stop. Do not guess the answer.",
     "Mention every file you create with its repo-relative path (for example cv/main_acme_graphics_programmer.pdf); the panel turns PDF and Markdown paths into links.",
     "Never commit or push with git, never send emails or messages, never submit an application form. For /fill-form use agent-browser with --headed so the user sees the window.",
-    "Login on a form: never type a password and never create an account. If the site offers to sign in with an emailed code or link, request it for the user's email, wait about 20 seconds, then run `bun run tools/radar/gmail-code.ts` (it returns {code, link} for THIS form's site only; retry it up to 3 times, 20 s apart). Type the code, or open the link in the same agent-browser session. If nothing arrives or a password/captcha is required, stop and ask the user to log in in the open window.",
+    `Login on a form: never type a password and never create an account. If the site offers to sign in with an emailed code or link, request it for the user's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\` (it returns {code, link} for THIS form's site only; retry it up to 3 times, 20 s apart). Type the code, or open the link in the same agent-browser session. If nothing arrives or a password/captcha is required, stop and ask the user to log in in the open window.`,
     "After filling, the user submits. When they say they submitted, or you see the confirmation page, do not ask for anything else: Radar marks it applied and archives the documents itself (button and email check).",
     ...(ctx?.autoProceed ? ["The user started this from Radar's \"Prepare application\" or \"Fill the form\" button, so they already want the documents: when /apply (run directly, or as the first part of /fill-form) asks \"Should I proceed with drafting the CV and cover letter?\", do not stop there. Proceed straight through drafting, review, compile and verification, UNLESS a gate fails (eligibility, language, location) or the overall fit is below 50, in which case show the evaluation and ask. At the end list the final CV and cover-letter PDF paths."] : []),
     ...(ctx?.autoProceed && !ctx?.redo ? ["Prepare each posting once: before drafting, check job_search_tracker.csv for this exact posting (same source URL, or the same company AND the same role title; another role at the same company does not count). If its CV PDF already exists, do not draft again: list the existing CV and cover-letter PDF paths, say they are already prepared, and (for /fill-form) go straight to filling the form with them."] : []),
@@ -152,8 +150,30 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   const message = String(body?.message ?? "").trim();
   if (!message) throw new HttpError(400, "Empty message");
   const work = body?.mode === "work";
-  if (work) noteActiveForm(message);
+  if (work) noteActiveForm(message, serverPort);
   const sid = typeof body?.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId) ? body.sessionId : "";
+  if (work) {
+    const url = !sid ? /^\/apply\s+(https:\/\/\S+)/.exec(message)?.[1] : undefined;
+    let plan = sid ? applying.get(sid) : undefined;
+    if (!plan && url && latexKit()) {
+      const p = await planApply(url, body?.context);
+      if ("done" in p) return textAnswer(body?.context?.lang === "es"
+        ? `Esta candidatura ya está preparada: ${p.done.join(" y ")}. Si quieres rehacerla, usa «Preparar de nuevo» en la candidatura.`
+        : `This application is already prepared: ${p.done.join(" and ")}. To redo it, use "Prepare again" on the application.`);
+      plan = p;
+    }
+    if (plan) return runApply(plan, sid ? message : plan.message, sid, signal);
+    const filling = sid ? forms.get(sid) : undefined;
+    if (filling) return runFill(filling, message, sid, signal);
+    const fill = !sid && latexKit() && Bun.which("agent-browser") ? planFill(message, body?.context) : null;
+    if (fill) {
+      if (!("prepareFirst" in fill)) return runFill(fill, fill.message, "", signal);
+      // no CV for this posting yet: Radar prepares it first, then the window starts the form in a session of its own
+      const p = await planApply(fill.prepareFirst, { ...body?.context, redo: false });
+      if (!("done" in p)) return runApply(p, p.message, "", signal, message);
+      return textAnswer(body?.context?.lang === "es" ? `Los documentos están preparados (${p.done.join(", ")}), pero no encuentro con qué candidatura van. Abre la candidatura y usa «Rellenar formulario» desde ella.` : `The documents are prepared (${p.done.join(", ")}), but I cannot tell which application they belong to. Open the application and use "Fill the form" from there.`);
+    }
+  }
   const base = claudeCmd(), data = work ? null : withData(message, body?.context, sid), file = promptFile(work ? workSystemPrompt({ ...body?.context, posting: sid ? "" : readyPosting(message) }) : chatSystemPrompt(body?.context));
   const cmd = work
     // Work mode runs the repo's own workflows (/apply, /fill-form, /outcome...) from the web page. The repo's
@@ -178,9 +198,62 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   return claudeStream(cmd, (data?.text ?? message) + read, signal, { file, sid, kind: work ? "docs" : "chat", onDone: r => { if (!r.error && data) told.set(r.sessionId, data.told); } });
 }
 
+/* ---------------- Radar's own application run (src/apply-flow.ts) ---------------- */
+const APPLY_TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep", "Agent", "WebSearch", "WebFetch"];
+const APPLY_ALLOWED = ["Read", "Edit", "Write", "Glob", "Grep", "Agent(radar-reviewer)", "WebSearch", "WebFetch", "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(cp:*)", "Bash(ls:*)", "Bash(tail:*)"];
+// The built-in sub-agents would run on the main model: the one review is radar-reviewer, on a cheaper one.
+const APPLY_DENIED = [...WORK_DENIED, "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Agent(statusline-setup)", "Agent(claude-code-guide)"];
+/** Session id -> its plan: the person's answers in the same run (continue after a warning, a change to the letter) go on with it. */
+const applying = new Map<string, Plan>();
+function runApply(plan: Plan, input: string, sid: string, signal: AbortSignal, next = ""): Response {
+  const file = promptFile(plan.system), agents = join(DATA_DIR, "cache", "apply", "agents.json");
+  mkdirSync(join(DATA_DIR, "cache", "apply"), { recursive: true }); writeFileSync(agents, plan.agents);
+  // Only the tools this work needs are even defined, and no command or skill catalogue: the repo's own /apply stays out.
+  const cmd = [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
+    "--tools", ...APPLY_TOOLS, "--allowedTools", ...APPLY_ALLOWED, "--disallowedTools", ...APPLY_DENIED,
+    "--agents", agents, "--append-system-prompt-file", file, "--setting-sources", "project,local"];
+  let recorded = false;
+  return claudeStream(cmd, input, signal, { file, sid, kind: "docs", finish: () => recorded && next ? { next } : {}, onDone: r => {
+    if (r.error) return;
+    applying.set(r.sessionId, plan);
+    const a = finishedBlock(r.text) ?? finishedBlock(r.all); if (!a) return;
+    recorded = true;
+    try {
+      recordDraft({ ...a, source: plan.url });
+      const folder = /^cv\/main_(.+)\.tex$/i.exec(String(a.cv ?? "").replace(/\\/g, "/"))?.[1];
+      if (folder) archivePosting(folder, plan);
+      cleanBuild(a.cv, a.cover);
+    } catch (e) { logError("recording an application", e); }
+  } });
+}
+/** Session id -> its form: the person's later messages (fix a field, they logged in) go on with the same browser. */
+const forms = new Map<string, FillPlan>();
+const FILL_ALLOWED = ["Read", "Glob", "Grep", "Bash(agent-browser:*)", `Bash(node ${CODE_SCRIPT})`];
+/** Filling a form is clicking and typing what was already written: a cheaper model does it (2026-11/12 on the repo's
+ *  /fill-form: 30 to 50 turns, $3 to $5 a form, with a full page snapshot at every turn). */
+function runFill(plan: FillPlan, input: string, sid: string, signal: AbortSignal): Response {
+  const file = promptFile(plan.system);
+  const cmd = [...claudeCmd(), "-p", "--model", "sonnet", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
+    "--tools", "Read", "Glob", "Grep", "Bash", "--allowedTools", ...FILL_ALLOWED, "--disallowedTools", ...WORK_DENIED,
+    "--append-system-prompt-file", file, "--setting-sources", "project,local"];
+  return claudeStream(cmd, input, signal, { file, sid, kind: "docs", onDone: r => {
+    if (r.error) return;
+    if (!sid) try { updateApp(plan.key, { addNote: "form filled by Radar, waiting for the person to review and send it." }); } catch {}
+    forms.set(r.sessionId, plan);
+  } });
+}
+/** An answer Radar gives itself, in the same events as Claude's. */
+function textAnswer(text: string): Response {
+  const runId = `run-${Date.now().toString(36)}`, id = `${runId}-m1`, t = Date.now();
+  const ev = [{ type: "RUN_STARTED", threadId: null, runId }, { type: "TEXT_MESSAGE_START", messageId: id, role: "assistant" }, { type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: text }, { type: "TEXT_MESSAGE_END", messageId: id }, { type: "RUN_FINISHED", threadId: null, runId, result: { text, costUsd: 0 } }];
+  return new Response(ev.map(e => `data: ${JSON.stringify({ ...e, timestamp: t })}\n\n`).join(""), { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
+}
+
 /** One answer of Claude Code, streamed as AG-UI events. `input` is the user's message as Claude Code reads it;
  *  `file` (the system prompt) is removed when it ends; `onDone` gets the whole answer once it is complete. */
-export function claudeStream(cmd: string[], input: string, signal: AbortSignal, o: { file: string; sid?: string; cwd?: string; kind?: Kind; onDone?: (r: { sessionId: string; text: string; all: string; cost: number | null; error?: string }) => void }): Response {
+export function claudeStream(cmd: string[], input: string, signal: AbortSignal, o: { file: string; sid?: string; cwd?: string; kind?: Kind; finish?: () => Record<string, unknown>; onDone?: (r: { sessionId: string; text: string; all: string; cost: number | null; error?: string }) => void }): Response {
   const file = o.file, sid = o.sid ?? "";
   if (sid) cmd = [...cmd, "--resume", sid];
   const enc = new TextEncoder();
@@ -230,7 +303,7 @@ export function claudeStream(cmd: string[], input: string, signal: AbortSignal, 
               if (m.is_error && /log ?in|authenticat|401/i.test(finalText)) checkClaude();
               if (m.is_error) send({ type: "RUN_ERROR", message: finalText || "Claude Code reported an error" });
               o.onDone?.({ sessionId: m.session_id ?? sessionId, text: finalText, all: said || finalText, cost, error: m.is_error ? finalText || "error" : undefined });
-              if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: cost } }); }
+              if (!m.is_error) send({ type: "RUN_FINISHED", threadId: m.session_id ?? sessionId, runId, result: { text: finalText, costUsd: cost, ...o.finish?.() } }); }
           }
         }
         const code = await proc.exited; rmSync(file, { force: true });

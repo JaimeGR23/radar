@@ -38,7 +38,7 @@ export async function writeFollowUps(b: any): Promise<{ drafts: { key: string; s
   const rows = readTracker().rows, all = rowKeys(rows), pick = keys.map(k => [k, rows[all.indexOf(k)]] as const).filter(([, r]) => r);
   if (!pick.length) throw new HttpError(404, inLang("No encuentro esas candidaturas.", "Those applications were not found."));
   const name = currentProfile().name || profileName();
-  const prompt = [`# The person${name ? ` (sign as ${name})` : ""}\n${aboutMe().slice(0, 8000)}`, `Today is ${today()}.`, "# The applications", ...pick.map(([k, r]) => context(k, r)),
+  const prompt = [`# The person${name ? ` (sign as ${name})` : ""}\n${aboutMe("brief").slice(0, 12000)}`, `Today is ${today()}.`, "# The applications", ...pick.map(([k, r]) => context(k, r)),
     `Write one email for each key above (${pick.length}), using exactly those keys.`].join("\n\n");
   const out = await askObject(RULES, prompt, [], SCHEMA);
   const threads = new Set(mailState().items.map((m: any) => m.appKey).filter(Boolean));

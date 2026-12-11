@@ -194,7 +194,7 @@ export async function think(b: any): Promise<Chat & { error?: string }> {
       `"note": whenever there is a draft, never empty: what you say to the person about it, in ${inLang("Spanish", "English")}, 1 to 3 short plain sentences, as "you": which times you offered, the ones you left out and why (an interview or event already in their calendar, outside their availability), what you changed when they asked for a change (or why you could not do exactly that), and anything to check before sending. No praise, no repeating the message.`,
       ...(ask ? ["The person asks you to change the draft. Do what they ask and keep the rest of the current draft. What they say about their days and times is true over the free times listed. The state stays \"reply\"."] : []),
     ].join("\n"),
-      [`# The person\n${aboutMe()}`, `# Applications\n${rows.map((r, i) => `${i}. ${r.company} | ${r.role} | ${r.status} | ${r.date}`).join("\n") || "(none)"}`, row ? `# This application\n${row.company} | ${row.role} | ${row.status}` : "",
+      [`# The person\n${aboutMe("brief")}`, `# Applications\n${rows.map((r, i) => `${i}. ${r.company} | ${r.role} | ${r.status} | ${r.date}`).join("\n") || "(none)"}`, row ? `# This application\n${row.company} | ${row.role} | ${row.status}` : "",
         `# Free times for a call (the only ones that may be offered)\n${String(b.slots ?? "").slice(0, 4000) || "(unknown: ask them for times instead)"}`,
         (u => u ? `# Already in their calendar\n${u}` : "")(upcoming()),
         `# The conversation with ${c.name}${c.headline ? ` (${c.headline})` : ""}, oldest first\n${talk}`,

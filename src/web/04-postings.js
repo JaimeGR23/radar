@@ -14,11 +14,16 @@ const normCo=s=>String(s||"").toLowerCase().replace(/\b(inc|ltd|llc|gmbh|s\.?l|s
 const normT=s=>String(s||"").toLowerCase().replace(/\(.*?\)|\[.*?\]/g,"").replace(/[^a-z0-9]/g,"");
 /* a posting leaves the list as soon as it has an application: from there it can be prepared, filled and sent */
 const pastApp=j=>!!preparedApp(j);
+// The applications' names are folded once per load (state.apps is a new Map each time), not once per posting and
+// application: with 1,300 postings and 80 applications that was 100,000 foldings, 0.2 s every time the list was drawn.
+let appNames={of:null,list:[],found:new Map()};
 function trackerAppFor(j){
-  const c=normCo(j.company), t=normT(j.title); if(!c||!t) return null;
-  for(const a of state.apps.values()){ const ac=normCo(a.company), at=normT(a.role); if(!ac||!at) continue;
-    if((ac===c||Math.min(ac.length,c.length)>=4&&(ac.includes(c)||c.includes(ac)))&&(at===t||at.includes(t)||t.includes(at))) return a; } // short names do not match by containment, as in the engine (trackedMatcher)
-  return null;
+  if(appNames.of!==state.apps) appNames={of:state.apps,list:[...state.apps.values()].map(a=>({a,ac:normCo(a.company),at:normT(a.role)})).filter(x=>x.ac&&x.at),found:new Map()};
+  const k=`${j.company}\u0000${j.title}`; if(appNames.found.has(k)) return appNames.found.get(k);
+  const c=normCo(j.company), t=normT(j.title); let hit=null;
+  if(c&&t) for(const {a,ac,at} of appNames.list)
+    if((ac===c||Math.min(ac.length,c.length)>=4&&(ac.includes(c)||c.includes(ac)))&&(at===t||at.includes(t)||t.includes(at))){ hit=a; break; } // short names do not match by containment, as in the engine (trackedMatcher)
+  appNames.found.set(k,hit); return hit;
 }
 function rankedJobs(filter){
   let list=state.jobs;
@@ -228,10 +233,11 @@ function niceNote(t){ const why=r=>r==="email"?L2(" (por un correo)"," (from an 
 
 /* ---- picks: only what Claude judged worth it ---- */
 /* ---- prepare once: a posting whose application already has its PDFs shows them instead of preparing again ---- */
+let appLinks={of:null,by:new Map()};
 function preparedApp(j){
+  if(appLinks.of!==state.apps){ appLinks={of:state.apps,by:new Map()}; for(const a of state.apps.values()) if(a.source){ const k=canonLink(a.source); if(!appLinks.by.has(k)) appLinks.by.set(k,a); } }
   const u=safeUrl(j.url)?canonLink(j.url):"";
-  if(u) for(const a of state.apps.values()) if(a.source&&canonLink(a.source)===u) return a;
-  return trackerAppFor(j);
+  return (u&&appLinks.by.get(u))||trackerAppFor(j);
 }
 function prepActions(j,cls="btn"){
   const url=safeUrl(j.url), a=preparedApp(j), made=state.docs?.[docKeyOf(j)]||a?.cvPdf;

@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
-import { DATA_DIR, mtime, readJson, replaceFile } from "./store";
+import { DATA_DIR, TRACKER, mtime, readJson, readTracker, replaceFile } from "./store";
 
 export const SEEN = join(ROOT, "job_scraper", "seen_jobs.json");
 
@@ -86,13 +86,29 @@ export function matcher(filter: string): (text: string) => boolean {
   if (!words.length) return () => false;
   const re = new RegExp(`(^|[^a-z0-9])(${words.join("|")})(?![a-z0-9])`); return t => re.test(foldText(t));
 }
-/** A game company: its programming roles count even when the title does not say "game" (opt-in: companyInclude). */
-const GAME_COMPANY = /\b(games?|gaming|game studios?|studios?|interactive|entertainment|videojuegos)\b/i;
-const PROGRAMMING_TITLE = /\b(programmers?|engineers?|developers?|desarrollador(a|es)?|programador(a|es)?|coders?)\b/i;
-export function classifyPosting(title: string, location: string | null, cfg: { include?: string; exclude?: string; excludePlaces?: string; companyInclude?: boolean } = {}, company = ""): boolean {
-  if (cfg.exclude && matcher(cfg.exclude)(title)) return false;
+/** A game company: its programming roles count even when the title does not say "game" (opt-in: companyInclude). Big
+ *  publishers and studios whose names say nothing of games are named. */
+const GAME_COMPANY = /\b(games?|gaming|game studios?|studios?|interactive|entertainment|videojuegos|electronic arts|ea|ubisoft|activision|blizzard|bungie|nintendo|playstation|xbox|bethesda|cd projekt|supercell|rovio|virtuos|techland|mojang|crytek|codemasters|bandai namco|square enix|sega|capcom|konami|take-two|2k|gameloft|ninja theory|guerrilla|housemarque|mercurysteam|rebellion|creative assembly|frontier developments|splash damage|sumo digital|wargaming|id software|valve corporation|tequila works|novarama|digital legends)\b/i;
+const PROGRAMMING_TITLE = /\b(programmers?|engineers?|eng|developers?|coders?|desarrollador(a|es)?|programador(a|es)?|ingenier[oa]s?|(software)?entwickler(in)?|programmierer(in)?|developpeur|developpeuse|ingenieur|sviluppatore|ontwikkelaar|utvecklare|udvikler|utvikler)\b/;
+/** A title that names two levels ("Mid/Senior", "Junior-Mid to Senior") is open at the lower one: a filter that leaves
+ *  out "senior" keeps it (2026-12-11: a Mid/Senior Rendering Engineer post they applied to was dropped by "senior"). */
+export const lowerLevel = (title: string) => title.replace(/\b(junior|jr|mid(?:dle)?|intermediate|medior|regular)(?:[\s-]*level)?\s*(?:\/|-|–|&|\+|to|or|a)\s*(senior|sr)\b\.?/gi, "$1");
+/** Comparable form of a company name: no legal suffix, no brackets. */
+export const companyName = (c: string) => foldText(c).replace(/\(.*?\)/g, " ").replace(/\b(s\.?l\.?u?|s\.?a\.?u?|gmbh|ltd|inc|llc|ab|oy|bv|srl|sas|plc|co|corp)\b\.?/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+let appliedTo = { at: -1, names: [] as string[] };
+const AGENCY = /recruit|talent|staffing|jobgether|careers|hays|mckinley|computer futures|randstad|adecco|michael page|robert half|harnham|hunter|headhunt|executive search|people|personal|consult|outsourc/;
+/** Companies the person has applied to: their programming roles count as a game company's do (companyInclude). */
+export function appliedCompanies(): string[] {
+  const at = mtime(TRACKER);
+  // a recruitment agency posts every kind of job under its own name: applying through one says nothing about its other posts
+  if (at !== appliedTo.at) appliedTo = { at, names: [...new Set(readTracker().rows.map(r => companyName(r.company)).filter(n => n.length >= 4 && !AGENCY.test(n)))] };
+  return appliedTo.names;
+}
+const knownCompany = (company: string, names: string[] = []) => { const c = ` ${companyName(company)} `; return names.some(n => c.includes(` ${n} `)); };
+export function classifyPosting(title: string, location: string | null, cfg: { include?: string; exclude?: string; excludePlaces?: string; companyInclude?: boolean; gameCompanies?: string[] } = {}, company = ""): boolean {
+  if (cfg.exclude && matcher(cfg.exclude)(lowerLevel(title))) return false;
   // With no filter of their own, everything the portals answer is shown (the list puts the closest titles first).
-  if (cfg.include && !matcher(cfg.include)(title) && !(cfg.companyInclude && GAME_COMPANY.test(company) && PROGRAMMING_TITLE.test(title))) return false;
+  if (cfg.include && !matcher(cfg.include)(title) && !(cfg.companyInclude && PROGRAMMING_TITLE.test(foldText(title)) && (GAME_COMPANY.test(company) || knownCompany(company, cfg.gameCompanies)))) return false;
   const loc = String(location ?? "");
   if (loc && cfg.excludePlaces && matcher(cfg.excludePlaces)(loc) && !/remote|remoto|anywhere|europe|eu\b/i.test(loc)) return false;
   return true;

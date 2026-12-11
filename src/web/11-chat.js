@@ -60,7 +60,8 @@ function md(text){
 }
 function splitActions(text){
   const actions=[]; const clean=String(text).replace(/```radar-action\s*\n([\s\S]*?)```/g,(_,body)=>{ try{ const a=JSON.parse(body.trim()); if(a&&typeof a==="object") actions.push(a); }catch{} return ""; });
-  return {clean:clean.replace(/\n{3,}/g,"\n\n").trim(),actions};
+  // the block a Radar application run ends with is for Radar, which records the application from it (also while it streams in)
+  return {clean:clean.replace(/<radar-application>[\s\S]*?(?:<\/radar-application>|$)/g,"").replace(/\n{3,}/g,"\n\n").trim(),actions};
 }
 /** Claude sometimes writes a key of its own ("acme_graphics_developer"): the application it means, by company and then role. */
 function appKeyOf(k){ if(!k||state.apps.has(k)) return k; const flat=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim(), t=" "+flat(k)+" ";
@@ -166,7 +167,7 @@ function saveChat(){ const n=chat.turns.length-60; if(n>0&&!chat.busy){ chat.tur
 /** Run one of the repo's workflows (/apply, /fill-form...) right here: a fresh Claude Code session in work mode. */
 function workTask(command,label,opts){
   if(chat.busy){ toast(T("workBusy")); return; }
-  chat.mode="work"; chat.sessionId=null; chat.proposals={}; chat.autoProceed=/^\/(apply|fill-form)\s/.test(command); chat.redo=!!(opts&&opts.redo);
+  chat.mode="work"; chat.sessionId=null; chat.proposals={}; chat.autoProceed=/^\/(apply|fill-form)\s/.test(command); chat.redo=!!(opts&&opts.redo); chat.label=label||command;
   chat.turns.push({role:"note",content:T("workStarted",label||command)}); saveChat();
   if(innerWidth<=1100) setView("chat");
   askClaude(command);
@@ -212,7 +213,7 @@ async function askClaude(text){
   chat.busy=true; chat.ctl=new AbortController(); setMood("think");
   const live=h("div",{style:"display:flex;flex-direction:column;gap:6px;align-self:stretch"}),bubble=h("div",{class:"msg bot"},h("span",{class:"thinking"},h("i"),h("i"),h("i"))); live.append(bubble); chat.live=live;
   $("#ch-send").hidden=true; $("#ch-stop").hidden=false; renderChat();
-  let acc="",final=null,cost=null,err=null;
+  let acc="",final=null,cost=null,err=null,next=null;
   try{
     const r=await fetch("/api/chat",{method:"POST",signal:chat.ctl.signal,headers:{"content-type":"application/json","x-radar":"1"},body:JSON.stringify({message:send,sessionId:chat.sessionId,mode:chat.mode,context:{lang:LANG,tz:TZ,now:`${ymd(new Date())} ${hm(new Date())}`,autoProceed:chat.mode==="work"&&!!chat.autoProceed&&!chat.sessionId,redo:chat.mode==="work"&&!!chat.redo&&!chat.sessionId,summary:chat.mode==="work"?"":chatSummary()}})});
     if(!r.ok||!r.body) throw new Error((await r.json().catch(()=>({}))).error||r.statusText);
@@ -224,7 +225,7 @@ async function askClaude(text){
         if(ev.type==="TEXT_MESSAGE_START"){ if(acc&&!acc.endsWith("\n")) acc+="\n\n"; }
         else if(ev.type==="TEXT_MESSAGE_CONTENT"){ if(mascotMood!=="talk") setMood("talk"); acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
         else if(ev.type==="TOOL_CALL_START"){ setMood("think"); const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
-        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; claudeUse(); if(ev.threadId){ if(chat.sessionId!==ev.threadId) chat.sessionVer=state.app?.version||null; chat.sessionId=ev.threadId; } }
+        else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; next=typeof ev.result?.next==="string"?ev.result.next:null; claudeUse(); if(ev.threadId){ if(chat.sessionId!==ev.threadId) chat.sessionVer=state.app?.version||null; chat.sessionId=ev.threadId; } }
         else if(ev.type==="RUN_ERROR") err=ev.message; }
     }
   }catch(e){ err=e.name==="AbortError"?"stopped":e.message; }
@@ -239,6 +240,8 @@ async function askClaude(text){
       if(chat.mode!=="work"){ const mine=splitActions(final??acc).actions.filter((a,ai)=>AUTO.includes(a.type)&&(chat.proposals[`${ti}.${ai}`]="applied")); (async()=>{ for(const a of mine) await applyAction(a); })(); } }
     saveChat(); renderChat();
     if(chat.mode==="work") load();
+    // the documents a form needed are ready: the form itself follows, in a session of its own
+    if(next&&!err&&/^\/fill-form\s/.test(next)) setTimeout(()=>workTask(next,chat.label),600);
   }
 }
 

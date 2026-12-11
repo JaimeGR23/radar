@@ -178,7 +178,7 @@ function tutorRules(p: Prep, row: Record<string, string>, ev: any, cvPdf: string
     "When you explained a concept they should keep studying, add at the very end this block, exactly (Radar turns it into a button to save it in their study list):",
     "```topic\n{\"title\":\"<the concept in at most 7 words>\",\"tip\":\"<the main idea in 2 to 3 sentences>\"}\n```",
     `Today is ${today()}.${ev?.start ? ` The interview is on ${ev.start} (UTC)${ev.with ? ` with ${ev.with}` : ""}.` : ""}`,
-    "", "# The person", aboutMe().slice(0, 12000),
+    "", "# The person", aboutMe("brief").slice(0, 12000),
     cvPdf ? `\n# The CV they sent\nRead it when you need it: ${cvPdf}` : "",
     sh ? `\n# The prep sheet Radar made for this interview (JSON)\n${JSON.stringify(sh).slice(0, 14000)}` : "",
     `\n# Their study list\n${readPractice().topics.filter(t => !t.done).map(t => t.title).join("; ") || "empty"}`,

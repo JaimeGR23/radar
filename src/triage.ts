@@ -230,8 +230,11 @@ export async function translateJobs() {
     }
   } finally { translating = false; }
 }
-/** Everything a CV may use: the profile, what they changed later and, in the original repo, its detailed profile. */
-export function aboutMe(): string {
-  const more = features().ownProfile ? "" : join(ROOT, ".claude/skills/job-application-assistant/01-candidate-profile.md");
+/** What Claude is told about the person. "full", for what writes from their whole history (a CV, an interview sheet, a
+ *  mock interview): the profile, what they changed later and, in the original repo, its detailed profile. "brief", for
+ *  answering a message, a follow-up or advice: the profile and deal-breakers only. On the original repo's data the
+ *  detailed profile is about 22,000 characters, 2/3 of the full text, sent again with every such question. */
+export function aboutMe(level: "full" | "brief" = "full"): string {
+  const more = level === "full" && !features().ownProfile ? join(ROOT, ".claude/skills/job-application-assistant/01-candidate-profile.md") : "";
   return triageSystemPrompt().split("\n\n").slice(1).join("\n\n") + (more && existsSync(more) ? "\n\n" + readFileSync(more, "utf8").slice(0, 40000) : "");
 }

@@ -14,7 +14,7 @@ import { currentProfile, features } from "./settings";
 import { askObject as ask, claudeReady } from "./claude";
 import { costAs } from "./costs";
 import { texts } from "./textcache";
-import { OPEN_JOB, SCRAPE_CFG, SCRAPE_PORTALS, SEEN, ScrapeCfg, canonUrl, classifyPosting, foldText, makeJobKey, matcher, newPostingKey, readScrapeCfg, readSeen, writeSeen } from "./seen";
+import { OPEN_JOB, SCRAPE_CFG, SCRAPE_PORTALS, SEEN, ScrapeCfg, appliedCompanies, canonUrl, classifyPosting, foldText, makeJobKey, matcher, newPostingKey, readScrapeCfg, readSeen, writeSeen } from "./seen";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 
 /* ---------------- job postings (seen_jobs.json + live portal search) ---------------- */
@@ -152,7 +152,7 @@ export function deeperPage(task: { portal: string; args: string[]; label: string
   if (task.portal !== "linkedin" || batch.length < 10 || task.args.includes("--remote")) return null;
   const at = task.args.indexOf("--page"), page = at >= 0 ? Number(task.args[at + 1]) || 1 : 1;
   if (page >= 3) return null;
-  const good = batch.filter(r => { const u = r.url ? canonUrl(String(r.url)) : ""; return (!u || !known.has(u)) && classifyPosting(String(r.title ?? ""), r.location ?? null, cfg as any, typeof r.company === "string" ? r.company : r.company?.name ?? ""); }).length;
+  const good = batch.filter(r => { const u = r.url ? canonUrl(String(r.url)) : ""; return (!u || !known.has(u)) && classifyPosting(String(r.title ?? ""), r.location ?? null, { ...cfg, gameCompanies: appliedCompanies() } as any, typeof r.company === "string" ? r.company : r.company?.name ?? ""); }).length;
   if (good < 2) return null;
   const args = at >= 0 ? task.args.map((a, i) => i === at + 1 ? String(page + 1) : a) : [...task.args.slice(0, -2), "--page", String(page + 1), ...task.args.slice(-2)];
   const id = pageId(args);
@@ -165,7 +165,7 @@ const pageId = (args: string[]) => { const v = (f: string) => { const i = args.i
  *  under its key) are left alone; a new one goes on the list when the person's word filter keeps it, else among the dropped
  *  ones (the title look and the rescue can still bring it back). Counted per search, for Insights. */
 export function storeFound(seen: Record<string, any>, results: { portal: string; label: string; r: any }[], labels: string[], cfg: ScrapeCfg, day = today()) {
-  const byUrl = new Set<string>();
+  const byUrl = new Set<string>(), filterCfg = { ...cfg, gameCompanies: appliedCompanies() } as any;
   for (const v of Object.values<any>(seen)) if (v.url) byUrl.add(canonUrl(v.url));
   let unique = 0, stored = 0; const freshKeys: string[] = [], dropped: string[] = [];
   const perQuery: Record<string, { raw: number; stored: number; relevant: number }> = {};
@@ -179,7 +179,7 @@ export function storeFound(seen: Record<string, any>, results: { portal: string;
     const key = u && byUrl.has(u) ? null : newPostingKey(seen, company, title, url, loc);
     if (!key) continue;
     unique++; byUrl.add(u);
-    const relevant = classifyPosting(title, loc, cfg as any, company);
+    const relevant = classifyPosting(title, loc, filterCfg, company);
     // freehire lists some postings without the employer's link: its own job page has the text and the apply link
     const freehireId = portal === "freehire" && /^[\w-]{6,200}$/.test(String(r.id ?? "")) ? String(r.id) : null;
     const link = url || (freehireId ? `https://freehire.me/jobs/${freehireId}` : "");

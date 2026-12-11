@@ -41,7 +41,7 @@ function renderOverview(){
     const a=appOf(nextTimed),s=new Date(nextTimed.start),e=evEnd(nextTimed);
     nc.append(h("div",{class:"label",text:`${T("nextUp")} · ${T("k_"+nextTimed.kind)}`}),
       h("div",{class:"when",text:`${fmtDay(s,{month:"short"})}, ${hm(s)}–${hm(e)}`}),
-      h("div",{class:"who",text:evLabel(nextTimed)+(a&&nextTimed.title&&!nextTimed.title.includes(a.company)?` · ${a.company}`:"")}),
+      h("div",{class:"who",text:evLabel(nextTimed)+(a&&!evLabel(nextTimed).toLowerCase().includes(String(a.company).toLowerCase())?` · ${a.company}`:"")}), // "OneArc · interview" already names onearc
       h("div",{class:"meta"},h("span",{class:"countdown",text:relTime(s)}),nextTimed.with?h("span",{text:nextTimed.with}):null,nextTimed.where?h("span",{text:nextTimed.where}):null,
         a&&MEET.includes(nextTimed.kind)?h("button",{class:"btn small primary",style:"margin-left:auto",onclick:ev=>{ ev.stopPropagation(); openPrep(a.key); }},prepOf(a.key)?.sheet?L2("Ver la preparación","See the preparation"):L2("Preparar","Prepare")):null));
     nc.style.cursor="pointer"; nc.onclick=()=>openEvent(nextTimed.id);
