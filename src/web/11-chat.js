@@ -60,7 +60,8 @@ function md(text){
 }
 function splitActions(text){
   const actions=[]; const clean=String(text).replace(/```radar-action\s*\n([\s\S]*?)```/g,(_,body)=>{ try{ const a=JSON.parse(body.trim()); if(a&&typeof a==="object") actions.push(a); }catch{} return ""; });
-  return {clean:clean.replace(/\n{3,}/g,"\n\n").trim(),actions};
+  // the block a Radar application run ends with is for Radar, which records the application from it (also while it streams in)
+  return {clean:clean.replace(/<radar-application>[\s\S]*?(?:<\/radar-application>|$)/g,"").replace(/\n{3,}/g,"\n\n").trim(),actions};
 }
 /** Claude sometimes writes a key of its own ("acme_graphics_developer"): the application it means, by company and then role. */
 function appKeyOf(k){ if(!k||state.apps.has(k)) return k; const flat=x=>norm(x).replace(/[^a-z0-9]+/g," ").trim(), t=" "+flat(k)+" ";
