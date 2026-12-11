@@ -26,7 +26,7 @@ import { CONTACTS, DATA_DIR, EVENTS, FIRST_RUN, HttpError, PROFILE_MD, type Row,
 import { DOCS, PHOTO, REJECTED, SALARIES, contactLine, docFile, docKey, docKeys, docPdf, documentPath, estimateSalary, keepPosting, makeDoc, photoUri, rejectedFiles, savePdf, tidyDocuments, writeDoc } from "./application-docs";
 import { VIEW, currentProfile, features, saveProfile, saveSettings, tidyProfile, topics, viewOf } from "./settings";
 import { asking, checkClaude, claudeUsage, connect, connectClaude, quiet } from "./claude";
-import { SCRAPE_PORTALS, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen, queryAudit, pauseSearches } from "./jobs";
+import { SCRAPE_PORTALS, SEEN, addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readScrapeCfg, readSeen, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, slugify, updateJob, writeSeen, queryAudit, pauseSearches } from "./jobs";
 import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, readNotes, updateApp, upsertEvent, upsertNote, folderName } from "./apps";
 import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts";
 import { newLanguage, runTriage, triage } from "./triage";
@@ -43,7 +43,11 @@ import { clearPrepChat, deletePrep, prepChat, readPreps, startPrep, tickPrep } f
 /** The posting as it was when they applied, kept with the application's documents. */
 const keptPosting = (company: string, role: string) => { const f = `documents/applications/${folderName(company || "", role || "")}/job_posting.md`; return existsSync(join(ROOT, f)) ? f : null; };
 export const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
-const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "prep.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(join(ROOT, "job_scraper", "seen_jobs.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
+/** What the window shows changed: everything but the postings, which have their own mark (a search or a triage rewrites
+ *  them every few seconds, and the window then only needs the postings again, not all the rest). */
+const version = () => `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "prep.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
+/** The postings list changed: the stored postings, or the applications (a posting with an application shows as tracked). */
+const jobsVersion = () => `${mtime(SEEN)}:${mtime(TRACKER)}`;
 /** A CV or similar document the person picked in the window. */
 async function saveDocument(req: Request, name: string): Promise<{ path: string }> {
   const ext = /\.(pdf|docx|odt|txt|md|png|jpe?g)$/i.exec(name)?.[0].toLowerCase();
@@ -82,7 +86,7 @@ function importOld(dir: string) {
 function snapshot() {
   const { rows } = readTracker(); const keys = rowKeys(rows);
   return {
-    version: version(),
+    version: version(), jobsVersion: jobsVersion(),
     trackerFound: existsSync(TRACKER),
     trackerUpdatedAt: mtime(TRACKER) || null,
     profile: { name: profileName() },
@@ -205,7 +209,7 @@ export function startServer(port: number) {
         if (m === "GET" && p === "/api/ping") return json({ app: "radar", dir: ROOT, version: VERSION });
         if (m === "GET" && p === "/api/alive") return alive(req.signal);
         if (m === "GET" && p === "/api/data") return json(snapshot());
-        if (m === "GET" && p === "/api/version") return json({ version: version() });
+        if (m === "GET" && p === "/api/version") return json({ version: version(), jobs: jobsVersion() });
         if (m === "GET" && p === "/api/file") {
           // Application documents only (CV / cover-letter PDFs, archived postings): never anything else in the repo.
           const full = documentPath(String(url.searchParams.get("path") ?? "")); if (!full) return json({ error: "Not found" }, 404);

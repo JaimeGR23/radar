@@ -461,3 +461,21 @@ test("the remote boards are searched once, with every job and where the person l
   expect(t[0].args).toEqual(["search", "-q", "graphics programmer|rendering engineer", "--from", "Valencia, Spain", "--jobage", "7", "--format", "json"]);
   expect(scrapeTasks({ sources: { ...cfg.sources, "remote-boards": { enabled: false } } } as any, 7).some(x => x.portal === "remote-boards")).toBe(false);
 });
+
+test("the window's change mark: postings changing alone do not make it load everything again", () => {
+  const { mkdtempSync } = require("node:fs"), { join } = require("node:path");
+  const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-version-"));
+  const code = `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}), j = await import(${JSON.stringify(import.meta.dir + "/jobs.ts")}), st = await import(${JSON.stringify(import.meta.dir + "/store.ts")});
+    const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, h = { "x-radar-token": s.sessionToken() };
+    const v = async () => (await fetch(u + "/api/version", { headers: h })).json();
+    const a = await v(); await Bun.sleep(30);
+    j.writeSeen({ seen: { k: { title: "T", company: "C", status: "new" } } }); const b = await v(); await Bun.sleep(30);
+    st.writeEvents([{ id: "e1", kind: "other" }]); const c = await v();
+    const data = await (await fetch(u + "/api/data", { headers: h })).json();
+    console.log(JSON.stringify({ jobsOnly: a.version === b.version && a.jobs !== b.jobs, dataToo: b.version !== c.version, same: data.version === c.version && data.jobsVersion === c.jobs }));
+    srv.stop(true);`;
+  const run = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+  const out = run.stdout.toString() + run.stderr.toString();
+  expect(run.exitCode).toBe(0);
+  expect(JSON.parse(out.trim().split("\n").pop()!)).toEqual({ jobsOnly: true, dataToo: true, same: true });
+}, 30000);

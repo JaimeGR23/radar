@@ -131,7 +131,7 @@ async function api(path,opts={}){
 async function load(){
   try{
     const d=await api("/api/data");
-    state.version=d.version; state.news=d.news||[]; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
+    state.version=d.version; state.jobsVersion=d.jobsVersion; state.news=d.news||[]; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
     state.apps=new Map(d.apps.map(a=>[a.key,{...a,followUp:followUpOf(a.notes)}]));
     const evs=new Map((d.events||[]).map(e=>[e.id,e]));
     // Follow-up dates written in tracker notes ("Follow-up ~YYYY-MM-DD") show on the calendar too.
@@ -148,7 +148,9 @@ async function load(){
     state.loaded=true; updateSync(); await loadJobs(); renderAll(); if(state.feat.setup&&!state.asked){ state.asked=true; setView("profile"); }
   }catch(e){ setSync("err",T("syncOff")); }
 }
-async function poll(){ if(document.hidden) return; try{ const r=await fetch("/api/version"); const {version}=await r.json(); setSync(state.loaded?"ok":"", null); if(version!==state.version) await load(); }catch{ setSync("err",T("syncOff")); } }
+/** Every 3 s: anything changed loads it all again; only the postings changed (a search or a triage at work) loads just them. */
+async function poll(){ if(document.hidden) return; try{ const r=await fetch("/api/version"); const {version,jobs}=await r.json(); setSync(state.loaded?"ok":"", null);
+  if(version!==state.version) await load(); else if(jobs&&jobs!==state.jobsVersion&&state.loaded){ state.jobsVersion=jobs; await loadJobs(); renderAll(); } }catch{ setSync("err",T("syncOff")); } }
 function setSync(kind,text){ $("#sync-dot").className="dot "+(kind||""); if(text!=null) $("#sync-text").textContent=text; }
 async function restartRadar(){ try{ await api("/api/restart",posts({})); toast(L2("Reiniciando Radar…","Restarting Radar…")); }catch(e){ toast(e.message); } }
 function updateSync(){

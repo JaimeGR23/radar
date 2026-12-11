@@ -437,11 +437,19 @@ export function jobHistory(q: string, status: string, limit: number) {
 }
 
 /** Fill `location` for open LinkedIn postings that lack it, from LinkedIn's own posting page (one
- * request every ~1.5 s, at most `max` per run, so it stays well under rate limits). */
+ * request every ~1.5 s, at most `max` per run, so it stays well under rate limits). What it learns is stored ten at a
+ * time: every store rewrites the whole postings file and makes an open window load the postings again. */
 let locating = false;
 export async function locateMissing(max = 80): Promise<{ checked: number; filled: number }> {
   if (locating) return { checked: 0, filled: 0 };
   locating = true; let checked = 0, filled = 0;
+  const learnt = new Map<string, string | null>(); // key -> place, or null: asked, LinkedIn did not say
+  const store = () => {
+    if (!learnt.size) return;
+    const doc = readSeen();
+    for (const [key, loc] of learnt) { const e = doc.seen[key]; if (e && !e.location) { if (loc) { e.location = loc; filled++; } else e.location_tried = today(); } } // asked once, not every time Radar opens
+    writeSeen(doc); learnt.clear();
+  };
   try {
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => ["new", "ranked", "applied"].includes(v.status) && !v.location && !v.location_tried && /linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(v.url ?? "")).slice(0, max);
     for (const [key, v] of todo) {
@@ -449,10 +457,10 @@ export async function locateMissing(max = 80): Promise<{ checked: number; filled
       const r = await runCli(["linkedin", "detail", String(v.url), "--format", "json"], 30000);
       let loc: string | null = null; try { loc = JSON.parse(r.out)?.location ?? null; } catch {}
       if (/429|rate/i.test(r.err)) break;
-      const doc = readSeen(), e = doc.seen[key]; if (e && !e.location) { if (loc) { e.location = String(loc).slice(0, 120); filled++; } else e.location_tried = today(); writeSeen(doc); } // asked once, not every time Radar opens
+      learnt.set(key, loc ? String(loc).slice(0, 120) : null); if (learnt.size >= 10) store();
       await Bun.sleep(1500);
     }
-  } finally { locating = false; }
+  } finally { store(); locating = false; }
   return { checked, filled };
 }
 /** The open postings worth reading to compare (at most `max`): only postings with the same title can be the same job, so each is compared within its title. */
@@ -475,15 +483,24 @@ export async function recheckOpen(max = 40, days = 3): Promise<number> {
     const old = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
       .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
-    for (const [key, v] of todo) {
-      let r = await fetchPosting(String(v.url)).catch(() => null);
-      if (r && !r.text && !r.closed && v.freehire_id) { const f = await fetchPosting("", v.freehire_id).catch(() => null); if (f?.text || f?.closed) r = { ...f, link: null }; }
-      if (r && (r.text || r.closed)) {
-        const doc = readSeen(), e = doc.seen[key];
-        if (e && e.status === "ranked") { e.checked = today(); if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r); if (r.link) { relinked(e, String(v.url), r); e.url = r.link; } writeSeen(doc); }
+    const read: [string, any, Awaited<ReturnType<typeof fetchPosting>>][] = [];
+    const store = () => { // ten at a time, as in locateMissing
+      if (!read.length) return;
+      const doc = readSeen();
+      for (const [key, v, r] of read) {
+        const e = doc.seen[key]; if (!e || e.status !== "ranked") continue;
+        e.checked = today(); if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r as any); if (r.link) { relinked(e, String(v.url), r); e.url = r.link; }
       }
-      await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
-    }
+      writeSeen(doc); read.length = 0;
+    };
+    try {
+      for (const [key, v] of todo) {
+        let r = await fetchPosting(String(v.url)).catch(() => null);
+        if (r && !r.text && !r.closed && v.freehire_id) { const f = await fetchPosting("", v.freehire_id).catch(() => null); if (f?.text || f?.closed) r = { ...f, link: null }; }
+        if (r && (r.text || r.closed)) { read.push([key, v, r]); if (read.length >= 10) store(); }
+        await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
+      }
+    } finally { store(); }
   } finally { rechecking = false; }
   return gone;
 }
