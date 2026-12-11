@@ -69,6 +69,8 @@ export function replaceFile(tmp: string, file: string) {
     catch (e: any) { if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
   }
 }
+/** A whole text file at once: a save that breaks half way leaves the old one, never half of the new one. */
+export function writeText(file: string, text: string) { const tmp = file + ".tmp"; writeFileSync(tmp, text, "utf8"); replaceFile(tmp, file); }
 export function writeTracker(header: string[], rows: Row[]) {
   const tmp = TRACKER + ".radar-tmp";
   writeFileSync(tmp, toCsv([header, ...rows.map(r => header.map(h => r[h] ?? ""))]), "utf8");
