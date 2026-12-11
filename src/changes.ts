@@ -4,6 +4,25 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.28.0", es: [
+    "Radar prepara el CV y la carta por su cuenta: parte de tu candidatura pasada más parecida, revisa la oferta en busca de trampas y una segunda revisión la hace un modelo más barato. Cuesta en torno a un tercio menos y anota la candidatura solo. Si prefieres el método anterior, pon \"applyWith\": \"repo\" en radar/settings.json.",
+    "La carta se escribe en el idioma de la oferta solo si lo hablas; si no, en inglés y diciendo tu nivel con claridad.",
+    "Rellenar un formulario cuesta unos céntimos en vez de 3 a 5 $: rellena cada página de una vez y nunca pulsa Enviar. Si la oferta aún no tiene CV, Radar lo prepara primero y luego abre el formulario.",
+    "El código de acceso que algunas webs envían por correo al rellenar un formulario vuelve a funcionar.",
+    "Responder un correo o un chat de LinkedIn, los seguimientos y los consejos usan solo tu perfil y lo que no quieres, no todo tu historial: más rápido y más barato.",
+    "La búsqueda deja pasar más ofertas buenas: un puesto «Mid/Senior» cuenta como Mid, los grandes estudios y editoras y las empresas a las que ya escribiste cuentan como videojuegos, y entiende puestos en alemán, francés, italiano y otros idiomas.",
+    "Con muchas ofertas la ventana va mucho más rápida: la lista de ofertas se dibuja en 20 ms en vez de 200.",
+    "En una ventana estrecha los botones de cada oferta van debajo del texto, y la próxima cita ya no repite el nombre de la empresa.",
+  ], en: [
+    "Radar prepares the CV and letter on its own: it starts from your most similar past application, screens the posting for traps and has a cheaper model do the second review. It costs about a third less and records the application by itself. To use the previous way, set \"applyWith\": \"repo\" in radar/settings.json.",
+    "The letter is written in the posting's language only if you speak it; otherwise in English, stating your level plainly.",
+    "Filling a form costs a few cents instead of $3 to $5: each page is filled in one go and Send is never pressed. If the posting has no CV yet, Radar prepares it first and then opens the form.",
+    "The sign-in code some sites email while you fill a form works again.",
+    "Answering an email or a LinkedIn chat, follow-ups and advice use only your profile and what you do not want, not your whole history: faster and cheaper.",
+    "The search lets more good postings through: a \"Mid/Senior\" role counts as Mid, big studios and publishers and companies you wrote to before count as games, and it understands job titles in German, French, Italian and other languages.",
+    "With many postings the window is much faster: the postings list draws in 20 ms instead of 200.",
+    "In a narrow window each posting's buttons go under its text, and the next appointment no longer repeats the company's name.",
+  ] },
   { version: "1.27.0", es: [
     "Claude cuesta menos: las preguntas sueltas (revisar ofertas, leer correos, escribir el CV y la carta) cuestan más o menos la mitad, y en el chat cada mensaje lleva solo lo que ha cambiado de tus datos, no todo otra vez.",
     "Si algo falla por dentro, Radar ya no se cierra: sigue funcionando y lo anota en radar/errors.log, por si quieres enviarlo.",
