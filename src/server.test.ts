@@ -349,6 +349,15 @@ describe("audit fixes", () => {
        unlinkSync(f); seen.push(JSON.stringify(s.docKeys())); console.log(seen.join(" "));`);
     expect(r.ok).toBe(true); expect(r.out.trim()).toBe('{"acme_dev":false} {"acme_dev":true} {}');
   });
+  test("removing a criterion takes that one, even after the list moved", () => {
+    const crit = ["one", "two", "three"].map(text => ({ at: "2026-12-01", text }));
+    const r = inRadar({ "radar/settings.json": JSON.stringify({ criteria: crit }) },
+      `s.removeCriterion(0, "one"); try { s.removeCriterion(0, "one"); } catch (e) { console.log(e.message, JSON.stringify(s.readCriteria().map(c => c.text))); }`);
+    expect(r.out.trim()).toBe('Not found ["two","three"]');
+    const kept = inRadar({ "radar/settings.json": JSON.stringify({ criteria: crit }) },
+      `s.removeCriterion(0, "two"); s.removeCriterion(0); console.log(JSON.stringify(s.readCriteria().map(c => c.text)));`);
+    expect(kept.ok).toBe(true); expect(kept.out.trim()).toBe('["three"]');
+  });
   test("undoing a rescue leaves the posting exactly as it was", () => {
     const { readFileSync } = require("node:fs"), { join } = require("node:path");
     const seen = { seen: {

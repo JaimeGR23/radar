@@ -41,7 +41,7 @@ function criteriaList(){
   const list=state.scrape?.criteria||[];
   return h("div",{class:"field crit-list"},h("span",{class:"label",text:L2("Tu criterio, aprendido de lo que rescatas y de tus resultados","Your criteria, learned from what you rescue and from your results")}),
     ...list.map((c,i)=>h("div",{class:"crit-row"},h("span",{text:c.text}),h("span",{class:"muted",style:"font-size:12px",text:fmtYmd(c.at,{day:"numeric",month:"short"})}),
-      h("button",{class:"icon-btn","aria-label":L2("Quitar","Remove"),onclick:async()=>{ try{ await api("/api/criteria/remove",posts({i})); await loadScrape(); const el=document.querySelector(".crit-list"); el?.replaceWith(criteriaList()); }catch(e){ toast(e.message); } }},"✕"))));
+      h("button",{class:"icon-btn","aria-label":L2("Quitar","Remove"),onclick:async()=>{ try{ await api("/api/criteria/remove",posts({i,text:c.text})); await loadScrape(); const el=document.querySelector(".crit-list"); el?.replaceWith(criteriaList()); }catch(e){ toast(e.message); } }},"✕"))));
 }
 /** Dropped by Claude or by the first look: each with its reason, to rescue what should not have gone. */
 function droppedSection(){

@@ -293,7 +293,7 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "GET /api/outcomes/learn": async () => json(enoughToLearn(outcomes())),
   "POST /api/outcomes/learn": async ({ body }) => json(await thinkOutcomes(String(body.note ?? ""))),
   "POST /api/criteria/apply": async ({ body }) => json(applyCriteria(body.changes, String(body.from ?? "").slice(0, 200))),
-  "POST /api/criteria/remove": async ({ body }) => { removeCriterion(Number(body.i)); return json({ ok: true }); },
+  "POST /api/criteria/remove": async ({ body }) => { removeCriterion(Number(body.i), body.text); return json({ ok: true }); },
   "POST /api/jobs/locate": async ({ body }) => json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80)))),
   "POST /api/jobs/save": async ({ body }) => json({ key: saveJob(body) }),
   "POST /api/notes": async ({ body }) => json({ id: upsertNote(body) }),

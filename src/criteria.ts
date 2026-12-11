@@ -104,7 +104,9 @@ export function applyCriteria(changes: any[], from = "") {
   if (applied.includes("rule")) writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), criteria: crit.slice(-40) });
   return { applied };
 }
-export function removeCriterion(i: number) {
-  const c = readCriteria(); if (!(i >= 0 && i < c.length)) throw new HttpError(404, "Not found");
+/** By its text when the window sends it: two quick clicks must not remove the one that moved into its place. */
+export function removeCriterion(i: number, text?: unknown) {
+  const c = readCriteria(); if (typeof text === "string") i = c.findIndex(x => x.text === text);
+  if (!(i >= 0 && i < c.length)) throw new HttpError(404, "Not found");
   c.splice(i, 1); writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), criteria: c });
 }
