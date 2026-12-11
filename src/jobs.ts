@@ -480,7 +480,7 @@ let rechecking = false;
 export async function recheckOpen(max = 40, days = 3): Promise<number> {
   if (rechecking) return 0; rechecking = true; let gone = 0;
   try {
-    const old = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    const old = daysAgoYmd(days);
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
       .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
     const read: [string, any, Awaited<ReturnType<typeof fetchPosting>>][] = [];

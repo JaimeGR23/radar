@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT } from "./root";
-import { DATA_DIR, HttpError, inLang, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
+import { DATA_DIR, HttpError, inLang, readEvents, readJson, readTracker, rowKeys, today, writeJson } from "./store";
 import { aboutMe } from "./triage";
 import { askObject as ask, checkClaude, claudeCmd, claudeReady, promptFile } from "./claude";
 import { costAs } from "./costs";
@@ -176,7 +176,7 @@ function tutorRules(p: Prep, row: Record<string, string>, ev: any, cvPdf: string
     "Be exact. If something is uncertain or depends on the company, say so. Never invent facts about the company or the interviewer: use the sheet below; you may use WebSearch and WebFetch to check a fact or look something up, and then give the link.",
     "When you explained a concept they should keep studying, add at the very end this block, exactly (Radar turns it into a button to save it in their study list):",
     "```topic\n{\"title\":\"<the concept in at most 7 words>\",\"tip\":\"<the main idea in 2 to 3 sentences>\"}\n```",
-    `Today is ${new Date().toISOString().slice(0, 10)}.${ev?.start ? ` The interview is on ${ev.start} (UTC)${ev.with ? ` with ${ev.with}` : ""}.` : ""}`,
+    `Today is ${today()}.${ev?.start ? ` The interview is on ${ev.start} (UTC)${ev.with ? ` with ${ev.with}` : ""}.` : ""}`,
     "", "# The person", aboutMe().slice(0, 12000),
     cvPdf ? `\n# The CV they sent\nRead it when you need it: ${cvPdf}` : "",
     sh ? `\n# The prep sheet Radar made for this interview (JSON)\n${JSON.stringify(sh).slice(0, 14000)}` : "",

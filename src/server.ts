@@ -102,7 +102,7 @@ function snapshot() {
     notes: readNotes(),
     settings: readJson<any>(SETTINGS, {}),
     search: currentProfile(),
-    topics: topics(), sites: readSites(), myCompanies: myCompanies(), contacts: readContacts().length, portals: Object.fromEntries(SCRAPE_PORTALS.map(k => { const s = readScrapeCfg().sources[k]; return [k, !!s && s.enabled !== false]; })), folder: ROOT,
+    topics: topics(), sites: readSites(), myCompanies: myCompanies(), contacts: readContacts().length, portals: (S => Object.fromEntries(SCRAPE_PORTALS.map(k => [k, !!S[k] && S[k].enabled !== false])))(readScrapeCfg().sources), folder: ROOT,
     photo: mtime(PHOTO) || null, untidy: !features().ownProfile && readJson<any>(VIEW, {}).of !== viewOf(readFileSync(PROFILE_MD, "utf8")),
     cvEmail: /[^\s·|<>()]+@[^\s·|<>()]+\.\w+/.exec(contactLine())?.[0]?.toLowerCase() ?? null, docs: docKeys(), salaries: readJson<any>(SALARIES, {}), alerts: readAlerts(), reminders: readReminders(), practice: readPractice(), preps: readPreps().preps, app: { version: VERSION, update, restarts: process.platform === "win32" }, news: news(), oldFiles: existsSync(REJECTED) ? rejectedFiles(true).flatMap(x => x.files).length : 0,
   };
@@ -261,7 +261,7 @@ export function startServer(port: number) {
         if (m === "POST" && p === "/api/claude/connect") { connectClaude(body); return json({ connect }); }
         if (m === "POST" && p === "/api/claude/check") { await checkClaude(); return json({ connect }); }
         if (m === "POST" && p === "/api/apps") { const key = addApp(body); keepPosting({ company: body.company, title: body.role, url: body.source }).catch(() => {}); return json({ key }); }
-        if (m === "POST" && p === "/api/apps/applied") { const r = readTracker().rows.find((_, i, all) => rowKeys(all)[i] === String(body.key)); if (r) keepPosting({ company: r.company, title: r.role, url: r.source }).catch(() => {}); return json(markApplied(String(body.key))); }
+        if (m === "POST" && p === "/api/apps/applied") { const { rows } = readTracker(), r = rows[rowKeys(rows).indexOf(String(body.key))]; if (r) keepPosting({ company: r.company, title: r.role, url: r.source }).catch(() => {}); return json(markApplied(String(body.key))); }
         if (m === "POST" && p === "/api/quit") { notBusy(); setTimeout(quit, 100); return json({ ok: true }); }
         if (m === "POST" && p === "/api/restart") { notBusy(); again(); return json({ ok: true }); } // the new version asks this one to quit
         if (m === "POST" && p === "/api/window") { showWindow(); return json({ ok: true }); }

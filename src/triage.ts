@@ -7,7 +7,7 @@ import { canonUrl, comparePostings, fetchPosting, findFreehireId, foldText, reli
 import { print } from "./repeats";
 import { criteriaText } from "./criteria";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
-import { SETTINGS, inLang, readJson, readTracker, today } from "./store";
+import { SETTINGS, inLang, readJson, readTracker, today, ymd } from "./store";
 import { currentProfile, features, latest } from "./settings";
 import { askObject as ask, claudeCmd, claudeEnv, claudeJson, claudeReady } from "./claude";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
@@ -117,7 +117,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
   const seen = readSeen().seen; const tracked = trackerMatcher();
   // "fresh" = every posting a Radar search stored as relevant that Claude has not judged yet (robust to a second
   // search overwriting the last-run summary); "pending" = also the older backlog from /scrape.
-  const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+  const since = ymd(new Date(Date.now() - 21 * 864e5));
   const unjudged = Object.entries<any>(seen).filter(([, v]) => v.status === "new" && !v.rank_date).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)));
   // "all" = what is on the list now plus what Claude itself had filed as noise: their taste may have changed
   const recent = Object.entries<any>(seen).filter(([, v]) => (v.first_seen ?? "") >= since && (v.status === "new" || v.status === "ranked" || (v.status === "skipped" && v.rank_verdict === "skip"))).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)) || (Number(b[1].rank_score) || 50) - (Number(a[1].rank_score) || 50));
