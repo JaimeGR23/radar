@@ -61,7 +61,7 @@ test("iCalendar export: timed + all-day events, skips pending/cancelled, escapes
 
 describe("posting keys match tools/job_key.py", () => {
   // Expected values produced by python tools/job_key.py make_key().
-  const { makeJobKey } = require("./jobs");
+  const { makeJobKey } = require("./seen");
   test.each([
     ["AMD", "Senior Rendering Development Engineer.", "", "amd_senior-rendering-development-engineer"],
     ["Deloitte", "Junior Cybersecurity Analyst (OT/IoT)", "", "deloitte_junior-cybersecurity-analyst-ot-iot"],
@@ -72,7 +72,7 @@ describe("posting keys match tools/job_key.py", () => {
 });
 
 describe("two postings with the same company and title", () => {
-  const { canonUrl, newPostingKey } = require("./jobs");
+  const { canonUrl, newPostingKey } = require("./seen");
   test("addresses keep what names the posting and drop what tracks the visit", () => {
     expect(canonUrl("https://Jobs.Acme.com/apply/?jobId=42&utm_source=x&refId=abc#top")).toBe("https://jobs.acme.com/apply?jobId=42");
     expect(canonUrl("https://acme.com/a?jobId=1")).not.toBe(canonUrl("https://acme.com/a?jobId=2"));
@@ -90,7 +90,7 @@ describe("two postings with the same company and title", () => {
 });
 
 describe("relevance filter", () => {
-  const { classifyPosting } = require("./jobs");
+  const { classifyPosting } = require("./seen");
   const cfg = { exclude: "senior, becario, c++" };
   test.each([
     ["Administrativo/a", true], ["Secretaria/o", true],
@@ -315,7 +315,7 @@ describe("audit fixes", () => {
   });
 
   // Every module of the engine as one object, as server.ts was before it was split.
-  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "settings", "apps", "jobs", "triage", "claude", "application-docs", "criteria", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
+  const LOAD = `const s = Object.assign({}, ...await Promise.all(${JSON.stringify(["store", "seen", "settings", "apps", "jobs", "triage", "claude", "application-docs", "criteria", "server"].map(m => import.meta.dir + "/" + m + ".ts"))}.map(f => import(f))));`;
   // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when server.ts loads).
   const inRadar = (files: Record<string, string>, code: string) => {
     const { mkdtempSync, mkdirSync, writeFileSync } = require("node:fs"), { join, dirname } = require("node:path");
@@ -342,6 +342,22 @@ describe("audit fixes", () => {
       expect(hits).toEqual([true, true, true]);
     }
   }, 30000);
+  test("the list of postings with documents follows each file's changes", () => {
+    const r = inRadar({ "radar/documents/acme_dev.json": JSON.stringify({ title: "Dev", posting: "text" }) },
+      `const { writeFileSync, unlinkSync } = require("node:fs"), f = s.DOCS + "/acme_dev.json", seen = [JSON.stringify(s.docKeys())];
+       await Bun.sleep(20); writeFileSync(f, JSON.stringify({ title: "Dev", cv: { summary: "x" } })); seen.push(JSON.stringify(s.docKeys()));
+       unlinkSync(f); seen.push(JSON.stringify(s.docKeys())); console.log(seen.join(" "));`);
+    expect(r.ok).toBe(true); expect(r.out.trim()).toBe('{"acme_dev":false} {"acme_dev":true} {}');
+  });
+  test("removing a criterion takes that one, even after the list moved", () => {
+    const crit = ["one", "two", "three"].map(text => ({ at: "2026-12-01", text }));
+    const r = inRadar({ "radar/settings.json": JSON.stringify({ criteria: crit }) },
+      `s.removeCriterion(0, "one"); try { s.removeCriterion(0, "one"); } catch (e) { console.log(e.message, JSON.stringify(s.readCriteria().map(c => c.text))); }`);
+    expect(r.out.trim()).toBe('Not found ["two","three"]');
+    const kept = inRadar({ "radar/settings.json": JSON.stringify({ criteria: crit }) },
+      `s.removeCriterion(0, "two"); s.removeCriterion(0); console.log(JSON.stringify(s.readCriteria().map(c => c.text)));`);
+    expect(kept.ok).toBe(true); expect(kept.out.trim()).toBe('["three"]');
+  });
   test("undoing a rescue leaves the posting exactly as it was", () => {
     const { readFileSync } = require("node:fs"), { join } = require("node:path");
     const seen = { seen: {
@@ -461,3 +477,21 @@ test("the remote boards are searched once, with every job and where the person l
   expect(t[0].args).toEqual(["search", "-q", "graphics programmer|rendering engineer", "--from", "Valencia, Spain", "--jobage", "7", "--format", "json"]);
   expect(scrapeTasks({ sources: { ...cfg.sources, "remote-boards": { enabled: false } } } as any, 7).some(x => x.portal === "remote-boards")).toBe(false);
 });
+
+test("the window's change mark: postings changing alone do not make it load everything again", () => {
+  const { mkdtempSync } = require("node:fs"), { join } = require("node:path");
+  const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-version-"));
+  const code = `const s = await import(${JSON.stringify(import.meta.dir + "/server.ts")}), j = await import(${JSON.stringify(import.meta.dir + "/seen.ts")}), st = await import(${JSON.stringify(import.meta.dir + "/store.ts")});
+    const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, h = { "x-radar-token": s.sessionToken() };
+    const v = async () => (await fetch(u + "/api/version", { headers: h })).json();
+    const a = await v(); await Bun.sleep(30);
+    j.writeSeen({ seen: { k: { title: "T", company: "C", status: "new" } } }); const b = await v(); await Bun.sleep(30);
+    st.writeEvents([{ id: "e1", kind: "other" }]); const c = await v();
+    const data = await (await fetch(u + "/api/data", { headers: h })).json();
+    console.log(JSON.stringify({ jobsOnly: a.version === b.version && a.jobs !== b.jobs, dataToo: b.version !== c.version, same: data.version === c.version && data.jobsVersion === c.jobs }));
+    srv.stop(true);`;
+  const run = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+  const out = run.stdout.toString() + run.stderr.toString();
+  expect(run.exitCode).toBe(0);
+  expect(JSON.parse(out.trim().split("\n").pop()!)).toEqual({ jobsOnly: true, dataToo: true, same: true });
+}, 30000);

@@ -6,7 +6,7 @@ import { relinkPreps } from "./interview-prep";
 import { ROOT } from "./root";
 import { DATA_DIR, HEADER, HttpError, type Row, STATUSES, TRACKER, normStatus, readEvents, readJson, readTracker, rowKeys, today, writeEvents, writeJson, writeTracker } from "./store";
 import { docFile } from "./application-docs";
-import { canonUrl, readSeen, writeSeen } from "./jobs";
+import { canonUrl, readSeen, writeSeen } from "./seen";
 
 /** Interviews and notes point at applications by key: they follow when a key changes (null: the application is gone). */
 function relink(before: string[], after: (string | null)[], name = "") {

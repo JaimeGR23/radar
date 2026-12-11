@@ -1,5 +1,5 @@
 /** The data folder's plain files: paths, the tracker CSV, JSON stores, events, settings language and HttpError. Imports nothing else of Radar's. */
-import { rmSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { rmSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./root";
 
@@ -11,6 +11,12 @@ export const SETTINGS = join(DATA_DIR, "settings.json");
 export const FIRST_RUN = !existsSync(SETTINGS); // a new install has no news to show
 export const PROFILE_MD = join(ROOT, "CLAUDE.md");
 export const HEADER = ["date", "company", "sector", "role", "role_type", "channel", "status", "contact_person", "fit_rating", "notes", "cv_file", "cover_letter_file", "source", "deadline"];
+/** When a file last changed (0: it is not there). */
+export const mtime = (f: string) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+/** For Bun.spawn: no console windows popping up on Windows. */
+export const spawnQuiet = { windowsHide: true } as const;
+/** Interview reminders: how many minutes before it each one can come. */
+export const LEADS = [1440, 60, 15];
 export const STATUSES = ["drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn"];
 
 /* ---------------- CSV (RFC 4180) ---------------- */
@@ -53,10 +59,22 @@ export function readTracker(): { header: string[]; rows: Row[] } {
   if (!header) return { header: HEADER, rows: [] };
   return { header, rows: body.map(cells => Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""]))) };
 }
+/** What Windows answers while another program holds a file. */
+const HELD = ["EPERM", "EBUSY", "EACCES"];
+/** Puts a finished temporary file in place of the real one. On Windows an antivirus or the search indexer may hold a file
+ *  for a moment right after it changes, and the swap fails (EPERM, EBUSY): it is tried again for about a second. */
+export function replaceFile(tmp: string, file: string) {
+  for (let i = 0; ; i++) {
+    try { renameSync(tmp, file); return; }
+    catch (e: any) { if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
+  }
+}
+/** A whole text file at once: a save that breaks half way leaves the old one, never half of the new one. */
+export function writeText(file: string, text: string) { const tmp = file + ".tmp"; writeFileSync(tmp, text, "utf8"); replaceFile(tmp, file); }
 export function writeTracker(header: string[], rows: Row[]) {
   const tmp = TRACKER + ".radar-tmp";
   writeFileSync(tmp, toCsv([header, ...rows.map(r => header.map(h => r[h] ?? ""))]), "utf8");
-  try { renameSync(tmp, TRACKER); } catch { rmSync(tmp, { force: true }); throw new HttpError(409, "Your applications file is open in another program, such as Excel. Close it and try again."); }
+  try { replaceFile(tmp, TRACKER); } catch { rmSync(tmp, { force: true }); throw new HttpError(409, "Your applications file is open in another program, such as Excel. Close it and try again."); }
 }
 /** Stable id for a row: date|company|role, with a counter for exact duplicates. */
 export function rowKeys(rows: Row[]): string[] {
@@ -70,14 +88,26 @@ export function rowKeys(rows: Row[]): string[] {
 export const normStatus = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 
 /* ---------------- JSON stores ---------------- */
+/** The fallback only when the file is not there (or is not JSON). A file another program holds is waited for, and if it
+ *  stays held this fails: taking it for missing would let the next save write the empty fallback over the real data. */
 export function readJson<T>(file: string, fallback: T): T {
   if (!existsSync(file)) return fallback;
-  let text = ""; try { text = readFileSync(file, "utf8"); return JSON.parse(text); }
-  catch { if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} return fallback; } // kept: the next save replaces the file
+  let text = "";
+  for (let i = 0; ; i++) {
+    try { text = readFileSync(file, "utf8"); break; }
+    catch (e: any) { if (e?.code === "ENOENT") return fallback; if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
+  }
+  try { return JSON.parse(text); } catch { /* below */ }
+  // another program may be writing it right now, without a temporary file: read it once more when it has finished
+  // (once per version of the file: one that is really damaged does not make every read wait)
+  if (damaged.get(file) !== mtime(file)) { Bun.sleepSync(200); try { text = readFileSync(file, "utf8"); return JSON.parse(text); } catch { damaged.set(file, mtime(file)); } }
+  if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} // kept: the next save replaces the file
+  return fallback;
 }
+const damaged = new Map<string, number>();
 export function writeJson(file: string, value: unknown) {
   mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", "utf8"); renameSync(tmp, file);
+  const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", "utf8"); replaceFile(tmp, file);
 }
 export const readEvents = () => readJson<{ events: any[] }>(EVENTS, { events: [] }).events ?? [];
 export const writeEvents = (events: any[]) => writeJson(EVENTS, { version: 1, events });

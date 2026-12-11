@@ -2,11 +2,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TOPICS, topicsFromRepo } from "./profile";
-import { LEADS } from "./reminders";
 import { ROOT } from "./root";
 import { askObject, claudeReady, connect } from "./claude";
-import { DATA_DIR, HttpError, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson } from "./store";
-import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./jobs";
+import { DATA_DIR, HttpError, LEADS, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson, writeText } from "./store";
+import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./seen";
 
 /** Claude Code and the /apply, /fill-form workflows are optional: the window hides what is not there. */
 export function features() {
@@ -40,9 +39,9 @@ export function saveProfile(b: any) {
   if (existsSync(SETTINGS)) { mkdirSync(join(DATA_DIR, "backups"), { recursive: true }); writeFileSync(join(DATA_DIR, "backups", "settings-previous.json"), readFileSync(SETTINGS)); }
   if (["jobs", "places", "remote", "tech", "avoid", "portals"].some(k => b[k] !== undefined)) saveSearch(b, cur, next, cfg, own);
   writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), profile: next });
-  if (own) writeFileSync(PROFILE_MD, [PROFILE_MARK, "# Candidate profile", "", `**Name:** ${next.name}`, "", "## Looking for", ...next.jobs.map(j => `- ${j}`),
+  if (own) writeText(PROFILE_MD, [PROFILE_MARK, "# Candidate profile", "", `**Name:** ${next.name}`, "", "## Looking for", ...next.jobs.map(j => `- ${j}`),
     "", "## Where", ...next.places.map(x => `- ${x}`), next.remote ? "- Remote also works" : "", "", "## Not interested in", next.avoid || "(nothing said)",
-    ...Object.entries(TOPICS).flatMap(([k, what]) => { const t = k === "about" ? next.about : next.facts[k]; return t ? ["", `## ${k[0].toUpperCase() + k.slice(1)} (${what})`, t] : []; }), ""].join("\n"), "utf8");
+    ...Object.entries(TOPICS).flatMap(([k, what]) => { const t = k === "about" ? next.about : next.facts[k]; return t ? ["", `## ${k[0].toUpperCase() + k.slice(1)} (${what})`, t] : []; }), ""].join("\n"));
 }
 function saveSearch(b: any, cur: Profile, next: Profile, cfg: ScrapeCfg, own: boolean) {
   const S = cfg.sources;
@@ -73,6 +72,14 @@ export function topics() {
   const P = currentProfile(); let repo: Record<string, string> = {};
   if (!features().ownProfile) { const md = readFileSync(PROFILE_MD, "utf8"), v = readJson<any>(VIEW, {}); repo = v.of === viewOf(md) ? v.topics : topicsFromRepo(md); }
   return Object.keys(TOPICS).map(id => ({ id, text: (id === "about" ? P.about : P.facts[id]) || (repo as any)[id] || "" }));
+}
+/** Criteria they accepted after a rescue or from their results (criteria.ts): they travel with every triage. */
+export type Criterion = { at: string; text: string; from?: string };
+export const readCriteria = (): Criterion[] => readJson<any>(SETTINGS, {}).criteria ?? [];
+/** For the triage prompt: what they decided later, newest last. */
+export function criteriaText(): string {
+  const c = readCriteria(); if (!c.length) return "";
+  return `\n\n## Criteria they changed later (these win over everything above)\n${c.map(x => `- ${x.text}`).join("\n")}`;
 }
 /** What they changed in Radar after writing the original repo's profile. */
 export function latest(): string {

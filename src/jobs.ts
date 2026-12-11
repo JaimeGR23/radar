@@ -1,5 +1,5 @@
 /** Job postings: what was seen, the search across portals and company boards, sites to look at, comparing and re-checking postings. */
-import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
@@ -8,87 +8,18 @@ import { listPostings } from "../portals/company-boards/src/boards";
 import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { ROOT, SELF } from "./root";
-import { mtime } from "./server";
-import { CONTACTS, DATA_DIR, HttpError, MY_COMPANIES, SETTINGS, inLang, parseCsv, readJson, today, writeJson, ymd } from "./store";
+import { CONTACTS, DATA_DIR, HttpError, MY_COMPANIES, SETTINGS, inLang, parseCsv, readJson, spawnQuiet, today, writeJson, ymd } from "./store";
 import { rescueTitles, runTriage, trackerMatcher } from "./triage";
 import { currentProfile, features } from "./settings";
 import { askObject as ask, claudeReady } from "./claude";
 import { costAs } from "./costs";
 import { texts } from "./textcache";
+import { OPEN_JOB, SCRAPE_CFG, SCRAPE_PORTALS, SEEN, ScrapeCfg, canonUrl, classifyPosting, foldText, makeJobKey, matcher, newPostingKey, readScrapeCfg, readSeen, writeSeen } from "./seen";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 
 /* ---------------- job postings (seen_jobs.json + live portal search) ---------------- */
-export const SEEN = join(ROOT, "job_scraper", "seen_jobs.json");
 const JOB_STATUSES = ["new", "skipped", "applied"];
 const JOB_FITS = ["low", "medium", "high"];
-
-/** Port of tools/job_key.py make_key(): the canonical seen_jobs.json key. Must stay byte-identical. */
-export const sha6 = (s: string) => new Bun.CryptoHasher("sha1").update(s).digest("hex").slice(0, 6);
-export function slugify(text: string): string {
-  if (!text) return "";
-  return String(text).normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-function lostLetters(text: string): boolean {
-  if (!text) return false;
-  for (const ch of String(text).normalize("NFKD")) {
-    if (ch.charCodeAt(0) < 128 || !/\p{L}/u.test(ch)) continue;
-    if (!/\p{Script=Latin}/u.test(ch)) return true;
-  }
-  return false;
-}
-const capSlug = (slug: string, limit: number) => slug.length <= limit ? slug : `${slug.slice(0, limit).replace(/-+$/, "")}-${sha6(slug)}`;
-/** Link parameters that only track the visit. The window has the same list (canonLink in web/02-core.js; a test keeps them equal). */
-export const LINK_NOISE = /^(utm_.*|ref|refid|referrer|trk.*|tracking.*|src|source|origin|position|pagenum|page|lang|locale|gclid|fbclid|msclkid|mc_[a-z]+|_ga|si|from|campaign.*|sort|start|geoid|f_[a-z]+|keywords|location)$/i;
-/** A posting's address without what only tracks the visit: parameters that say which posting it is (?jobId=, ?gh_jid=) are kept. */
-export function canonUrl(raw: string): string {
-  let u: URL; try { u = new URL(String(raw).trim()); } catch { return String(raw ?? "").split("#")[0]; }
-  const kept = [...u.searchParams].filter(([k]) => !LINK_NOISE.test(k)).sort(([a], [b]) => a.localeCompare(b));
-  const q = new URLSearchParams(kept).toString();
-  return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, "")}${q ? "?" + q : ""}`;
-}
-const town = (loc: any) => String(loc ?? "").split(/[,(]/)[0].trim().toLowerCase();
-/** The key for a posting found now: the usual company_title one, unless that key already holds the same job somewhere else
- *  (another town): then it gets its own key. Keys already stored never change. Null when it is already stored. */
-export function newPostingKey(seen: Record<string, any>, company: string, title: string, url: string, location: any): string | null {
-  const base = makeJobKey(company, title, url), had = seen[base];
-  if (!had) return base;
-  if (url && had.url && canonUrl(had.url) === canonUrl(url)) return null;
-  if (!town(location) || !town(had.location) || town(location) === town(had.location)) return null; // same job, maybe from another site
-  const key = `${base}-${sha6(canonUrl(url) || town(location))}`;
-  return seen[key] ? null : key;
-}
-export function makeJobKey(company: string, title: string, url = ""): string {
-  let companySlug = capSlug(slugify(company), 40);
-  if (!companySlug || lostLetters(company)) {
-    const name = String(company ?? "").trim().normalize("NFC").toLowerCase().replace(/ß/g, "ss");
-    const digest = sha6(name);
-    companySlug = !name ? "unknown-company" : companySlug ? `${companySlug}-${digest}` : `company-${digest}`;
-  }
-  let titleSlug = capSlug(slugify(title), 60);
-  if (!titleSlug || lostLetters(title)) {
-    const fragment = titleSlug; const m = /(\d{6,})/.exec(url || "");
-    if (m) titleSlug = fragment ? `${fragment}-${m[1]}` : m[1];
-    else {
-      const basis = slugify(String(title || url || "").normalize("NFKD"));
-      const digest = sha6(url ? String(url) : String(title));
-      titleSlug = fragment ? `${fragment}-${digest}` : (basis || `untitled-${digest}`);
-    }
-  }
-  return `${companySlug}_${titleSlug}`;
-}
-
-let seenCache: { mtime: number; doc: any } | null = null;
-export function readSeen(): any {
-  const mt = mtime(SEEN);
-  if (seenCache && seenCache.mtime === mt) return seenCache.doc;
-  const doc = readJson<any>(SEEN, { seen: {} }); if (!doc.seen) doc.seen = {};
-  seenCache = { mtime: mt, doc }; return doc;
-}
-export function writeSeen(doc: any) {
-  mkdirSync(join(ROOT, "job_scraper"), { recursive: true });
-  const tmp = SEEN + ".radar-tmp"; writeFileSync(tmp, JSON.stringify(doc, null, 2), "utf8"); renameSync(tmp, SEEN); seenCache = null;
-}
-export const OPEN_JOB = ["new", "ranked", "applied"];
 const daysAgoYmd = (n: number) => ymd(new Date(Date.now() - n * 864e5));
 /** Open postings (status new), everything applied to, and anything first seen in the last `days` days. */
 export function listJobs(days: number) {
@@ -128,7 +59,6 @@ export function saveJob(body: any) {
   else if (body.fit && JOB_FITS.includes(body.fit)) doc.seen[key].fit = body.fit;
   writeSeen(doc); return key;
 }
-export const spawnQuiet = { windowsHide: true } as const; // no console windows popping up
 async function runCli(args: string[], timeoutMs = 60000): Promise<{ code: number; out: string; err: string }> {
   const proc = Bun.spawn([...SELF, "--cli", ...args], { ...spawnQuiet, cwd: ROOT, stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, RADAR_DIR: ROOT } });
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, timeoutMs);
@@ -169,31 +99,6 @@ export async function searchJobs(body: any) {
   return { portal, query, results: outList, errors };
 }
 /* ---------------- one-click "search for new postings since last time" ---------------- */
-export const SCRAPE_CFG = join(DATA_DIR, "scrape.json");
-export const SCRAPE_PORTALS = ["linkedin", "freehire", "company-boards", "workwithindies", "tecnoempleo", "eures", "remote-boards", "gamesjobsindex"];
-export const foldText = (x: string) => String(x ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
-/** A filter typed in the app: either plain words ("senior, becario") or, with | ( ) or a backslash, a regular expression. */
-export function matcher(filter: string): (text: string) => boolean {
-  if (/[|()\\]/.test(filter)) { const re = new RegExp(filter, "i"); return t => re.test(t); }
-  const words = filter.split(/[,;\n]/).map(w => foldText(w).trim()).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!words.length) return () => false;
-  const re = new RegExp(`(^|[^a-z0-9])(${words.join("|")})(?![a-z0-9])`); return t => re.test(foldText(t));
-}
-/** A game company: its programming roles count even when the title does not say "game" (opt-in: companyInclude). */
-const GAME_COMPANY = /\b(games?|gaming|game studios?|studios?|interactive|entertainment|videojuegos)\b/i;
-const PROGRAMMING_TITLE = /\b(programmers?|engineers?|developers?|desarrollador(a|es)?|programador(a|es)?|coders?)\b/i;
-export function classifyPosting(title: string, location: string | null, cfg: { include?: string; exclude?: string; excludePlaces?: string; companyInclude?: boolean } = {}, company = ""): boolean {
-  if (cfg.exclude && matcher(cfg.exclude)(title)) return false;
-  // With no filter of their own, everything the portals answer is shown (the list puts the closest titles first).
-  if (cfg.include && !matcher(cfg.include)(title) && !(cfg.companyInclude && GAME_COMPANY.test(company) && PROGRAMMING_TITLE.test(title))) return false;
-  const loc = String(location ?? "");
-  if (loc && cfg.excludePlaces && matcher(cfg.excludePlaces)(loc) && !/remote|remoto|anywhere|europe|eu\b/i.test(loc)) return false;
-  return true;
-}
-export type ScrapeCfg = { paused?: string[]; wide?: boolean; autoTriage?: boolean; firstLook?: boolean; titleNet?: boolean; lastRunAt?: string | null; lastRun?: any; include?: string; exclude?: string; sources: Record<string, any> };
-export function readScrapeCfg(): ScrapeCfg {
-  const c = readJson<ScrapeCfg>(SCRAPE_CFG, { sources: {} }); if (!c.sources) c.sources = {}; return c;
-}
 export function saveScrapeCfg(body: any) {
   const cur = readScrapeCfg(); const next: ScrapeCfg = { ...cur, ...(body.queries !== undefined || body.locations !== undefined ? { wide: true } : {}) };
   const lines = (v: any) => (Array.isArray(v) ? v : String(v ?? "").split(/\r?\n/)).map((x: any) => String(x).trim()).filter(Boolean).slice(0, 60);
@@ -437,11 +342,19 @@ export function jobHistory(q: string, status: string, limit: number) {
 }
 
 /** Fill `location` for open LinkedIn postings that lack it, from LinkedIn's own posting page (one
- * request every ~1.5 s, at most `max` per run, so it stays well under rate limits). */
+ * request every ~1.5 s, at most `max` per run, so it stays well under rate limits). What it learns is stored ten at a
+ * time: every store rewrites the whole postings file and makes an open window load the postings again. */
 let locating = false;
 export async function locateMissing(max = 80): Promise<{ checked: number; filled: number }> {
   if (locating) return { checked: 0, filled: 0 };
   locating = true; let checked = 0, filled = 0;
+  const learnt = new Map<string, string | null>(); // key -> place, or null: asked, LinkedIn did not say
+  const store = () => {
+    if (!learnt.size) return;
+    const doc = readSeen();
+    for (const [key, loc] of learnt) { const e = doc.seen[key]; if (e && !e.location) { if (loc) { e.location = loc; filled++; } else e.location_tried = today(); } } // asked once, not every time Radar opens
+    writeSeen(doc); learnt.clear();
+  };
   try {
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => ["new", "ranked", "applied"].includes(v.status) && !v.location && !v.location_tried && /linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(v.url ?? "")).slice(0, max);
     for (const [key, v] of todo) {
@@ -449,10 +362,10 @@ export async function locateMissing(max = 80): Promise<{ checked: number; filled
       const r = await runCli(["linkedin", "detail", String(v.url), "--format", "json"], 30000);
       let loc: string | null = null; try { loc = JSON.parse(r.out)?.location ?? null; } catch {}
       if (/429|rate/i.test(r.err)) break;
-      const doc = readSeen(), e = doc.seen[key]; if (e && !e.location) { if (loc) { e.location = String(loc).slice(0, 120); filled++; } else e.location_tried = today(); writeSeen(doc); } // asked once, not every time Radar opens
+      learnt.set(key, loc ? String(loc).slice(0, 120) : null); if (learnt.size >= 10) store();
       await Bun.sleep(1500);
     }
-  } finally { locating = false; }
+  } finally { store(); locating = false; }
   return { checked, filled };
 }
 /** The open postings worth reading to compare (at most `max`): only postings with the same title can be the same job, so each is compared within its title. */
@@ -472,18 +385,27 @@ let rechecking = false;
 export async function recheckOpen(max = 40, days = 3): Promise<number> {
   if (rechecking) return 0; rechecking = true; let gone = 0;
   try {
-    const old = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    const old = daysAgoYmd(days);
     const todo = Object.entries<any>(readSeen().seen).filter(([, v]) => v.status === "ranked" && v.rank_verdict !== "skip" && v.url && (v.checked ?? v.rank_date ?? v.first_seen ?? "") < old)
       .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0)).slice(0, max);
-    for (const [key, v] of todo) {
-      let r = await fetchPosting(String(v.url)).catch(() => null);
-      if (r && !r.text && !r.closed && v.freehire_id) { const f = await fetchPosting("", v.freehire_id).catch(() => null); if (f?.text || f?.closed) r = { ...f, link: null }; }
-      if (r && (r.text || r.closed)) {
-        const doc = readSeen(), e = doc.seen[key];
-        if (e && e.status === "ranked") { e.checked = today(); if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r); if (r.link) { relinked(e, String(v.url), r); e.url = r.link; } writeSeen(doc); }
+    const read: [string, any, Awaited<ReturnType<typeof fetchPosting>>][] = [];
+    const store = () => { // ten at a time, as in locateMissing
+      if (!read.length) return;
+      const doc = readSeen();
+      for (const [key, v, r] of read) {
+        const e = doc.seen[key]; if (!e || e.status !== "ranked") continue;
+        e.checked = today(); if (r.closed) { e.status = "expired"; gone++; texts.drop(String(v.url)); } else texts.set(String(v.url), r as any); if (r.link) { relinked(e, String(v.url), r); e.url = r.link; }
       }
-      await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
-    }
+      writeSeen(doc); read.length = 0;
+    };
+    try {
+      for (const [key, v] of todo) {
+        let r = await fetchPosting(String(v.url)).catch(() => null);
+        if (r && !r.text && !r.closed && v.freehire_id) { const f = await fetchPosting("", v.freehire_id).catch(() => null); if (f?.text || f?.closed) r = { ...f, link: null }; }
+        if (r && (r.text || r.closed)) { read.push([key, v, r]); if (read.length >= 10) store(); }
+        await Bun.sleep(/linkedin\.com/.test(v.url) ? 1500 : 600);
+      }
+    } finally { store(); }
   } finally { rechecking = false; }
   return gone;
 }
@@ -541,7 +463,6 @@ export async function jobDetail(portal: string, idOrUrl: string) {
   const r = await fetchPosting(isUrl ? idOrUrl : "", portal === "freehire" && !isUrl ? idOrUrl : null);
   return { text: r.text, location: r.location, closed: r.closed, source: r.source, error: r.error ?? null };
 }
-export { texts } from "./textcache";
 export async function postingText(b: any): Promise<string | null> {
   if (!b?.url) return null;
   const r = await readKnown(String(b.url));

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { LINK_NOISE, canonUrl, classifyPosting, makeJobKey, matcher, storeFound } from "./jobs";
+import { storeFound } from "./jobs";
+import { LINK_NOISE, canonUrl, classifyPosting, makeJobKey, matcher } from "./seen";
 // @ts-ignore: read as text, not as a module
 import CORE from "./web/02-core.js" with { type: "text" };
 
@@ -109,3 +110,11 @@ test("the window compares links exactly as the engine does", () => {
   for (const u of ["https://stripe.com/jobs/search?gh_jid=8299649&utm_source=freehire.me", "https://Jobs.Example.com/a/?utm_source=x&gh_jid=42&ref=y", "https://x.com/p?b=2&a=1", "nonsense#x"]) expect(canonLink(u)).toBe(canonUrl(u));
 });
 
+
+test("every job site the search knows can run, and the window has a name for it in both languages", async () => {
+  const { SCRAPE_PORTALS } = await import("./seen"), { PORTAL_CLIS } = await import("./portals");
+  expect(Object.keys(PORTAL_CLIS).sort()).toEqual([...SCRAPE_PORTALS].sort());
+  const line = (await Bun.file(import.meta.dir + "/web/04-postings.js").text()).split("\n").find(l => l.startsWith("const PORTAL_NAMES="))!;
+  const [es, en] = line.match(/\{[^}]*\}/g) ?? [];
+  for (const p of SCRAPE_PORTALS) for (const names of [es, en]) expect(names).toMatch(new RegExp(`[{,]"?${p}"?:"`));
+});

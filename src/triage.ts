@@ -1,20 +1,23 @@
 /** Claude reads every new posting and keeps the interesting ones; and what it wrote follows the person's language. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { forgetWords } from "./mail";
 import { ROOT } from "./root";
-import { canonUrl, comparePostings, fetchPosting, findFreehireId, foldText, relinked, readScrapeCfg, readSeen, sha6, spawnQuiet, texts, writeSeen } from "./jobs";
+import { comparePostings, fetchPosting, findFreehireId, relinked } from "./jobs";
+import { SCRAPE_PORTALS, canonUrl, foldText, readScrapeCfg, readSeen, sha6, writeSeen } from "./seen";
 import { print } from "./repeats";
-import { criteriaText } from "./criteria";
+import { texts } from "./textcache";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
-import { SETTINGS, inLang, readJson, readTracker, today } from "./store";
-import { currentProfile, features, latest } from "./settings";
-import { askObject as ask, claudeCmd, claudeJson, claudeReady } from "./claude";
+import { SETTINGS, inLang, readJson, readTracker, spawnQuiet, today, ymd } from "./store";
+import { criteriaText, currentProfile, features, latest } from "./settings";
+import { askObject as ask, claudeCmd, claudeEnv, claudeReady, promptFile } from "./claude";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 import { addCost, costAs, logRun, type Kind } from "./costs";
 
 /* ---------------- AI triage: read every candidate posting and keep only the really interesting ones ---------------- */
 export let triage: any = { running: false }, sortAgain = false;
+/** Whether a Radar search found this posting (it is marked "linkedin-search" and so on): only those are judged right after a
+ *  search. Read when it runs, not when this file loads: jobs.ts and this file import each other. */
+const searched = (portal: string) => SCRAPE_PORTALS.some(k => portal === `${k}-search`);
 /** Whether a posting is already in the tracker: the same link, or the same title at a company whose name contains
  *  the other one ("Ubisoft" and "Ubisoft Sofia" are one employer for this). */
 export function trackedMatcher(rows: { company?: string; role?: string; source?: string }[]) {
@@ -47,10 +50,15 @@ export function triageSystemPrompt(): string {
   const cut = md.indexOf("## Repo Structure");
   return "You are a strict, honest job-search triage assistant. Answer only with the requested JSON.\n\n" + (cut > 0 ? md.slice(0, cut) : md) + latest() + criteriaText();
 }
+/** A question to Claude with the profile as the instructions and a JSON list as the answer. */
+export async function claudeJson(prompt: string, o: { items?: number; kind?: Kind; model?: string } = {}): Promise<any[]> {
+  const file = promptFile(triageSystemPrompt());
+  try { return await claudeList(claudeCmd(), file, prompt, o.items, o.kind, o.model); } finally { rmSync(file, { force: true }); }
+}
 export async function claudeList(base: string[], file: string, prompt: string, items = 0, kind: Kind = "triage", model = ""): Promise<any[]> {
   const cmd = [...base, "-p", ...(model ? ["--model", model] : []), "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
     "--system-prompt-file", file, "--setting-sources", ""];
-  const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: { ...process.env } });
+  const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv() }); // one question, no tools: no prompt cache (see claudeEnv)
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 8 * 60000);
   const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]); await proc.exited; clearTimeout(timer);
@@ -117,11 +125,11 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
   const seen = readSeen().seen; const tracked = trackerMatcher();
   // "fresh" = every posting a Radar search stored as relevant that Claude has not judged yet (robust to a second
   // search overwriting the last-run summary); "pending" = also the older backlog from /scrape.
-  const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+  const since = ymd(new Date(Date.now() - 21 * 864e5));
   const unjudged = Object.entries<any>(seen).filter(([, v]) => v.status === "new" && !v.rank_date).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)));
   // "all" = what is on the list now plus what Claude itself had filed as noise: their taste may have changed
   const recent = Object.entries<any>(seen).filter(([, v]) => (v.first_seen ?? "") >= since && (v.status === "new" || v.status === "ranked" || (v.status === "skipped" && v.rank_verdict === "skip"))).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)) || (Number(b[1].rank_score) || 50) - (Number(a[1].rank_score) || 50));
-  let pick: string[] = scope === "keys" ? keys : scope === "all" ? recent.map(([k]) => k) : scope === "fresh" ? unjudged.filter(([, v]) => v.source === "cli" && (v.first_seen ?? "") >= since && /^(linkedin|freehire|company-boards|workwithindies|tecnoempleo|eures|remote-boards|gamesjobsindex)-search$/.test(v.portal ?? "") && v.fit === "medium").map(([k]) => k) : unjudged.map(([k]) => k);
+  let pick: string[] = scope === "keys" ? keys : scope === "all" ? recent.map(([k]) => k) : scope === "fresh" ? unjudged.filter(([, v]) => v.source === "cli" && (v.first_seen ?? "") >= since && searched(v.portal ?? "") && v.fit === "medium").map(([k]) => k) : unjudged.map(([k]) => k);
   // closest titles first: at most 80 are read in one go
   const words = currentProfile().jobs.map(j => foldText(j).split(/[^a-z0-9+#]+/).filter(w => w.length > 2).map(w => w.length > 5 ? w.slice(0, -1) : w));
   const near = new Map(pick.map(k => { const t = foldText(seen[k]?.title ?? ""); return [k, Math.max(0, ...words.map(w => w.filter(x => t.includes(x)).length / (w.length || 1)))]; }));
@@ -162,7 +170,8 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       copy(copies);
       // the cheap first look settles only "certainly not"; everything else goes on to the careful reading
       const careful = readScrapeCfg().firstLook !== false && scope !== "keys" ? await firstLook(read, of) : read;
-      // The first batch goes alone: the next ones reuse its stored instructions, which then cost a tenth. After it, three at a time.
+      // Three batches at a time. (Until 1.27 the first went alone so that the others read its instructions from the prompt
+      // cache; without the cache, which costs more than it saves for one question, that only made the triage slower.)
       const batches: any[][] = []; for (let i = 0; i < careful.length; i += 10) batches.push(careful.slice(i, i + 10));
       const judge = async () => {
         const batch = batches.shift()!; let verdicts: any[] = [];
@@ -180,7 +189,6 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
         }
         writeSeen(doc); triage.judged += batch.length;
       };
-      if (batches.length) await judge();
       await Promise.all([0, 1, 2].map(async () => { while (batches.length) await judge(); }));
       copy(inBatch);
       logRun({ scope, read: items.length, closed: triage.closed, copied: triage.copied ?? 0, firstLookNo: triage.firstNo ?? 0, careful: careful.length, interesting: triage.interesting, maybe: triage.maybe, usd: triage.cost });
@@ -197,7 +205,6 @@ const WORDS = ["radar_lang", "radar_what", "radar_why", "strengths", "gaps"];
 /** Puts new words on a posting and keeps the old ones, so that going back costs nothing. */
 export function reword(v: any, words: any) { v.radar_other = Object.fromEntries(WORDS.map(k => [k, v[k]])); for (const k of WORDS) v[k] = words[k]; }
 export function newLanguage(was: string) {
-  forgetWords();
   const doc = readSeen(), judged = Object.values<any>(doc.seen).filter(v => v.status === "ranked"); if (!judged.length) return;
   for (const v of judged) v.radar_lang ??= was;
   writeSeen(doc); translateJobs().catch(e => console.error("Translation:", e?.message));

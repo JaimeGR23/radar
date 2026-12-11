@@ -4,6 +4,23 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.27.0", es: [
+    "Claude cuesta menos: las preguntas sueltas (revisar ofertas, leer correos, escribir el CV y la carta) cuestan más o menos la mitad, y en el chat cada mensaje lleva solo lo que ha cambiado de tus datos, no todo otra vez.",
+    "Si algo falla por dentro, Radar ya no se cierra: sigue funcionando y lo anota en radar/errors.log, por si quieres enviarlo.",
+    "Guardar es más seguro en Windows: si el antivirus u otro programa tiene un archivo ocupado un momento, Radar espera en vez de fallar, y ya no puede tomar un archivo ocupado por uno vacío y guardar encima de tus datos.",
+    "Mientras se buscan o revisan ofertas, la ventana recarga solo las ofertas, no todo, y va más fluida. Radar abierto durante días ya no ocupa cada vez más memoria.",
+    "Las fechas («hoy», los últimos días, los costes de cada día) se cuentan con tu hora: después de medianoche algunas iban un día atrasadas.",
+    "Quitar un criterio aprendido con dos clics rápidos ya no quita también el siguiente.",
+    "Por dentro: código más ordenado y fácil de ampliar, y más pruebas automáticas.",
+  ], en: [
+    "Claude costs less: one-off questions (reviewing postings, reading emails, writing the CV and letter) cost about half, and in the chat each message carries only what changed in your data, not all of it again.",
+    "If something fails inside, Radar no longer closes: it keeps working and notes it in radar/errors.log, in case you want to send it.",
+    "Saving is safer on Windows: if an antivirus or another program holds a file for a moment, Radar waits instead of failing, and it can no longer take a busy file for an empty one and save over your data.",
+    "While postings are searched or reviewed, the window reloads only the postings, not everything, and runs smoother. Radar left open for days no longer takes more and more memory.",
+    "Dates (\"today\", the last days, each day's costs) are counted in your own time: after midnight some were a day behind.",
+    "Removing a learned criterion with two quick clicks no longer removes the next one too.",
+    "Under the hood: tidier code that is easier to extend, and more automatic tests.",
+  ] },
   { version: "1.26.0", es: [
     "Nuevo en tu perfil: «Copia de seguridad». Radar copia tus datos una vez al día a la carpeta que elijas; si es de OneDrive o iCloud Drive, la copia queda también en la nube. Se guardan las 10 últimas.",
     "Pausar una búsqueda desde Estadísticas fallaba siempre en la versión anterior. Ya funciona.",

@@ -2,7 +2,7 @@
  *  work would cost through the API, a measure of how much of the plan it uses). Stored in radar/costs.json, 120 days. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
-import { DATA_DIR, readJson, today, writeJson } from "./store";
+import { DATA_DIR, readJson, today, writeJson, ymd } from "./store";
 
 export const COSTS = join(DATA_DIR, "costs.json");
 export type Kind = "search" | "triage" | "sift" | "chat" | "docs" | "mail" | "prep" | "other";
@@ -16,13 +16,13 @@ export function addCost(usd: any, items = 0, kind?: Kind) {
   const k = kind ?? kindNow.getStore() ?? "other", doc = readJson<{ days: Record<string, Day> }>(COSTS, { days: {} }), d = today();
   const e = ((doc.days ??= {})[d] ??= {})[k] ??= { usd: 0, calls: 0, items: 0 };
   e.usd = Math.round((e.usd + n) * 1e5) / 1e5; e.calls++; e.items += items;
-  const old = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const old = ymd(new Date(Date.now() - 120 * 864e5));
   for (const day of Object.keys(doc.days)) if (day < old) delete doc.days[day];
   writeJson(COSTS, doc);
 }
 /** The last `days` days: total, by kind, by day, and what one posting read by Claude cost. */
 export function costSummary(days = 30) {
-  const doc = readJson<{ days: Record<string, Day> }>(COSTS, { days: {} }), from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const doc = readJson<{ days: Record<string, Day> }>(COSTS, { days: {} }), from = ymd(new Date(Date.now() - (days - 1) * 864e5));
   const byKind: Record<string, { usd: number; calls: number; items: number }> = {}, byDay: { day: string; usd: number }[] = [];
   for (const [day, kinds] of Object.entries(doc.days ?? {}).sort()) {
     if (day < from) continue;

@@ -9,7 +9,8 @@ import { costAs } from "./costs";
 const askObject = (...a: Parameters<typeof ask>) => costAs("prep", () => ask(...a));
 import { docFile } from "./application-docs";
 import { folderName, upsertEvent, upsertNote } from "./apps";
-import { postingText, readSeen, slugify } from "./jobs";
+import { postingText } from "./jobs";
+import { readSeen, slugify } from "./seen";
 
 export type Topic = { id: string; title: string; why: string; tip: string; from: string; times: number; done: boolean; at: string };
 type Turn = { q: string; a?: string; score?: number; good?: string; better?: string; example?: string };
@@ -112,7 +113,7 @@ export async function startMock(b: any): Promise<{ id: string }> {
   const rows = readTracker().rows, row = rows[rowKeys(rows).indexOf(String(b.appKey ?? ""))], role = text(row?.role ?? b.role, 150);
   if (!role) throw new HttpError(400, inLang("Elige una candidatura o escribe un puesto.", "Choose an application or write a job."));
   const m: Mock = { id: uid("m"), appKey: row ? String(b.appKey) : null, company: text(row?.company ?? "", 150), role, kind: KINDS[b.kind] ? b.kind : "mixed", lang: ["es", "en"].includes(b.lang) ? b.lang : "", total: [4, 6, 10].includes(Number(b.total)) ? Number(b.total) : 6, at: new Date().toISOString(), turns: [] };
-  const sys = await rules(m), a = await askObject(sys, `Start the interview: a greeting of one short sentence and question 1 of ${m.total}.`, [], obj({ next: str }));
+  const sys = await rules(m), a = await askObject(sys, `Start the interview: a greeting of one short sentence and question 1 of ${m.total}.`, [], obj({ next: str }), false, undefined, true); // the same instructions come with every answer: kept in the prompt cache
   if (!text(a.next, 2000)) throw new HttpError(502, "Claude's answer was not complete. Try again.");
   m.turns.push({ q: text(a.next, 2000) }); running.set(m.id, sys);
   const s = readPractice(); s.mocks = [...s.mocks, m].slice(-40); save(s); return { id: m.id };
@@ -126,7 +127,7 @@ export async function answerMock(b: any): Promise<void> {
     if (!running.has(id)) running.set(id, await rules(m));
     const before = m.turns.slice(0, -1).map((t, i) => `Question ${i + 1}: ${t.q}\nAnswer: ${t.a || "(did not know)"}\nScore: ${t.score}`).join("\n\n");
     const a = await askObject(running.get(id)!, [before, `Question ${n} of ${m.total}: ${m.turns[n - 1].q}\nAnswer: ${said || "(they do not know: teach them how to answer it)"}`,
-      last ? "That was the last question. Judge this answer and, in \"end\", the whole interview: \"score\" from 0 to 100, \"summary\" in two sentences, and up to 3 \"strengths\" and 3 things to \"improve\", short and specific." : `Judge this answer and put question ${n + 1} in "next".`].filter(Boolean).join("\n\n"), [], last ? END : STEP);
+      last ? "That was the last question. Judge this answer and, in \"end\", the whole interview: \"score\" from 0 to 100, \"summary\" in two sentences, and up to 3 \"strengths\" and 3 things to \"improve\", short and specific." : `Judge this answer and put question ${n + 1} in "next".`].filter(Boolean).join("\n\n"), [], last ? END : STEP, false, undefined, true);
     if (last ? !a.end?.summary : !text(a.next, 2000)) throw new HttpError(502, "Claude's answer was not complete. Try again.");
     const s = readPractice(), k = s.mocks.find(x => x.id === id); if (!k) return; // deleted meanwhile
     Object.assign(k.turns[n - 1], { a: said, score: Math.max(1, Math.min(5, Math.round(Number(a.score)) || 1)), good: text(a.good, 600), better: text(a.better, 1200), example: text(a.example, 1500) });

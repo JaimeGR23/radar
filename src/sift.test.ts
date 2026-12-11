@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { droppedByWords, splitRepeats } from "./sift";
 import { withWord, withoutWord } from "./criteria";
-import { matcher } from "./jobs";
+import { matcher } from "./seen";
 
 const advert = (extra: string) => `We are a game studio making an open world action game. ${"You will write rendering code in C++ for our engine, work with artists and profile the GPU every frame. ".repeat(6)} ${extra}`;
 describe("a posting that repeats an advert already judged", () => {

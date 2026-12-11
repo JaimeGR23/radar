@@ -21,9 +21,11 @@ function canonLink(raw){ const k=String(raw??""); let c=linkMemo.get(k); if(c===
 function canonLinkOf(raw){ let u; try{ u=new URL(String(raw).trim()); }catch{ return String(raw??"").split("#")[0]; }
   const q=new URLSearchParams([...u.searchParams].filter(([k])=>!LINK_NOISE.test(k)).sort(([a],[b])=>a.localeCompare(b))).toString();
   return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/,"")}${q?"?"+q:""}`; }
+/** A link may lead to a web page, an email or a page of Radar's own: never to a script (javascript:, data:), whatever the data says. */
+const LINK_OK=/^(https?:\/\/|mailto:|\/(?!\/)|#|\?)/i;
 function h(tag,attrs={},...kids){
   const el=document.createElement(tag);
-  for(const [k,v] of Object.entries(attrs||{})){ if(v==null||v===false) continue; if(k==="class") el.className=v; else if(k==="text") el.textContent=v; else if(k.startsWith("on")) el.addEventListener(k.slice(2),v); else el.setAttribute(k,v===true?"":v); }
+  for(const [k,v] of Object.entries(attrs||{})){ if(v==null||v===false) continue; if(k==="href"&&!LINK_OK.test(String(v))) continue; if(k==="class") el.className=v; else if(k==="text") el.textContent=v; else if(k.startsWith("on")) el.addEventListener(k.slice(2),v); else el.setAttribute(k,v===true?"":v); }
   for(const kid of kids.flat()){ if(kid==null||kid===false) continue; el.append(kid.nodeType?kid:document.createTextNode(String(kid))); }
   return el;
 }
@@ -131,7 +133,7 @@ async function api(path,opts={}){
 async function load(){
   try{
     const d=await api("/api/data");
-    state.version=d.version; state.news=d.news||[]; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
+    state.version=d.version; state.jobsVersion=d.jobsVersion; state.news=d.news||[]; state.trackerFound=d.trackerFound; state.trackerUpdatedAt=d.trackerUpdatedAt; state.profile=d.profile||{}; state.feat=d.features||{}; for(const [c,on] of [["no-ai",state.feat.claude],["no-apply",state.feat.apply],["no-fill",state.feat.fill]]) document.body.classList.toggle(c,!on);
     state.apps=new Map(d.apps.map(a=>[a.key,{...a,followUp:followUpOf(a.notes)}]));
     const evs=new Map((d.events||[]).map(e=>[e.id,e]));
     // Follow-up dates written in tracker notes ("Follow-up ~YYYY-MM-DD") show on the calendar too.
@@ -148,7 +150,9 @@ async function load(){
     state.loaded=true; updateSync(); await loadJobs(); renderAll(); if(state.feat.setup&&!state.asked){ state.asked=true; setView("profile"); }
   }catch(e){ setSync("err",T("syncOff")); }
 }
-async function poll(){ if(document.hidden) return; try{ const r=await fetch("/api/version"); const {version}=await r.json(); setSync(state.loaded?"ok":"", null); if(version!==state.version) await load(); }catch{ setSync("err",T("syncOff")); } }
+/** Every 3 s: anything changed loads it all again; only the postings changed (a search or a triage at work) loads just them. */
+async function poll(){ if(document.hidden) return; try{ const r=await fetch("/api/version"); const {version,jobs}=await r.json(); setSync(state.loaded?"ok":"", null);
+  if(version!==state.version) await load(); else if(jobs&&jobs!==state.jobsVersion&&state.loaded){ state.jobsVersion=jobs; await loadJobs(); renderAll(); } }catch{ setSync("err",T("syncOff")); } }
 function setSync(kind,text){ $("#sync-dot").className="dot "+(kind||""); if(text!=null) $("#sync-text").textContent=text; }
 async function restartRadar(){ try{ await api("/api/restart",posts({})); toast(L2("Reiniciando Radar…","Restarting Radar…")); }catch(e){ toast(e.message); } }
 function updateSync(){
