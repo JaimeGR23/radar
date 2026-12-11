@@ -95,9 +95,14 @@ export function readJson<T>(file: string, fallback: T): T {
     try { text = readFileSync(file, "utf8"); break; }
     catch (e: any) { if (e?.code === "ENOENT") return fallback; if (i >= 9 || !HELD.includes(e?.code)) throw e; Bun.sleepSync(100); }
   }
-  try { return JSON.parse(text); }
-  catch { if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} return fallback; } // kept: the next save replaces the file
+  try { return JSON.parse(text); } catch { /* below */ }
+  // another program may be writing it right now, without a temporary file: read it once more when it has finished
+  // (once per version of the file: one that is really damaged does not make every read wait)
+  if (damaged.get(file) !== mtime(file)) { Bun.sleepSync(200); try { text = readFileSync(file, "utf8"); return JSON.parse(text); } catch { damaged.set(file, mtime(file)); } }
+  if (text.trim() && !existsSync(file + ".damaged")) try { writeFileSync(file + ".damaged", text); } catch {} // kept: the next save replaces the file
+  return fallback;
 }
+const damaged = new Map<string, number>();
 export function writeJson(file: string, value: unknown) {
   mkdirSync(DATA_DIR, { recursive: true });
   const tmp = file + ".tmp"; writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", "utf8"); replaceFile(tmp, file);
