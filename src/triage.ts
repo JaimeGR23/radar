@@ -15,8 +15,9 @@ import { addCost, costAs, logRun, type Kind } from "./costs";
 
 /* ---------------- AI triage: read every candidate posting and keep only the really interesting ones ---------------- */
 export let triage: any = { running: false }, sortAgain = false;
-/** How a posting a Radar search found is marked ("linkedin-search"): only those are judged right after a search. */
-const SEARCHED = new Set(SCRAPE_PORTALS.map(k => `${k}-search`));
+/** Whether a Radar search found this posting (it is marked "linkedin-search" and so on): only those are judged right after a
+ *  search. Read when it runs, not when this file loads: jobs.ts and this file import each other. */
+const searched = (portal: string) => SCRAPE_PORTALS.some(k => portal === `${k}-search`);
 /** Whether a posting is already in the tracker: the same link, or the same title at a company whose name contains
  *  the other one ("Ubisoft" and "Ubisoft Sofia" are one employer for this). */
 export function trackedMatcher(rows: { company?: string; role?: string; source?: string }[]) {
@@ -123,7 +124,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
   const unjudged = Object.entries<any>(seen).filter(([, v]) => v.status === "new" && !v.rank_date).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)));
   // "all" = what is on the list now plus what Claude itself had filed as noise: their taste may have changed
   const recent = Object.entries<any>(seen).filter(([, v]) => (v.first_seen ?? "") >= since && (v.status === "new" || v.status === "ranked" || (v.status === "skipped" && v.rank_verdict === "skip"))).sort((a, b) => String(b[1].first_seen).localeCompare(String(a[1].first_seen)) || (Number(b[1].rank_score) || 50) - (Number(a[1].rank_score) || 50));
-  let pick: string[] = scope === "keys" ? keys : scope === "all" ? recent.map(([k]) => k) : scope === "fresh" ? unjudged.filter(([, v]) => v.source === "cli" && (v.first_seen ?? "") >= since && SEARCHED.has(v.portal ?? "") && v.fit === "medium").map(([k]) => k) : unjudged.map(([k]) => k);
+  let pick: string[] = scope === "keys" ? keys : scope === "all" ? recent.map(([k]) => k) : scope === "fresh" ? unjudged.filter(([, v]) => v.source === "cli" && (v.first_seen ?? "") >= since && searched(v.portal ?? "") && v.fit === "medium").map(([k]) => k) : unjudged.map(([k]) => k);
   // closest titles first: at most 80 are read in one go
   const words = currentProfile().jobs.map(j => foldText(j).split(/[^a-z0-9+#]+/).filter(w => w.length > 2).map(w => w.length > 5 ? w.slice(0, -1) : w));
   const near = new Map(pick.map(k => { const t = foldText(seen[k]?.title ?? ""); return [k, Math.max(0, ...words.map(w => w.filter(x => t.includes(x)).length / (w.length || 1)))]; }));
