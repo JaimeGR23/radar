@@ -8,21 +8,20 @@ import { DATA_DIR, HttpError, LEADS, PROFILE_MD, SETTINGS, TRACKER, profileName,
 import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./seen";
 
 /** Whether this folder prepares applications Radar's own way (src/apply-flow.ts): LaTeX CVs and letters in cv/ and
- *  cover_letters/, and both compilers installed. A template of its own (an ACTIVE-TEMPLATE block written by the repo's
- *  /add-template) brings its own commands: that stays with the repo's workflow. So does a folder whose settings.json says
- *  "applyWith": "repo" (a way back, kept on purpose). Looked at once a minute at most. */
+ *  cover_letters/, and both compilers installed. A template of its own (an ACTIVE-TEMPLATE block written by the old repo's
+ *  /add-template) needs commands Radar does not know: such a folder makes its documents in the window ("Make CV and letter").
+ *  Looked at once a minute at most. */
 let kit = { at: 0, ok: false };
 export function latexKit(): boolean {
   if (Date.now() - kit.at < 60000) return kit.ok;
   const has = (dir: string, re: RegExp) => { try { return readdirSync(join(ROOT, dir)).some(f => re.test(f)); } catch { return false; } };
   const custom = () => ["05-cv-templates.md", "06-cover-letter-templates.md"].some(f => { try { return readFileSync(join(ROOT, ".claude/skills/job-application-assistant", f), "utf8").includes("ACTIVE-TEMPLATE"); } catch { return false; } });
-  kit = { at: Date.now(), ok: readJson<any>(SETTINGS, {}).applyWith !== "repo" && has("cv", /\.tex$/i) && has("cover_letters", /\.(tex|cls)$/i) && !!Bun.which("lualatex") && !!Bun.which("xelatex") && !custom() };
+  kit = { at: Date.now(), ok: has("cv", /\.tex$/i) && has("cover_letters", /\.(tex|cls)$/i) && !!Bun.which("lualatex") && !!Bun.which("xelatex") && !custom() };
   return kit.ok;
 }
-/** Claude Code and the /apply, /fill-form workflows are optional: the window hides what is not there. */
+/** Claude Code, LaTeX and agent-browser are optional: the window hides what this computer cannot do. */
 export function features() {
-  const cmd = (n: string) => claudeReady() && existsSync(join(ROOT, ".claude", "commands", n));
-  return { claude: claudeReady(), connect, apply: cmd("apply.md") || (claudeReady() && latexKit()), fill: cmd("fill-form.md") || (claudeReady() && latexKit() && !!Bun.which("agent-browser")),
+  return { claude: claudeReady(), connect, apply: claudeReady() && latexKit(), fill: claudeReady() && latexKit() && !!Bun.which("agent-browser"),
     setup: !existsSync(TRACKER) && !readScrapeCfg().sources.linkedin?.queries?.length && !Object.keys(readJson<any>(SETTINGS, {}).profile?.facts ?? {}).length, ownProfile: !existsSync(PROFILE_MD) || readFileSync(PROFILE_MD, "utf8").startsWith(PROFILE_MARK) };
 }
 const PROFILE_MARK = "<!-- written by Radar: edit it from the app -->";

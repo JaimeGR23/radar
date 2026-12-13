@@ -11,7 +11,8 @@ import FILL from "./workflows/fill.md" with { type: "text" };
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ROOT } from "./root";
-import { CODE_SCRIPT, DATA_DIR, type Row, normStatus, readJson, readTracker, rowKeys, today } from "./store";
+import { CODE_SCRIPT, DATA_DIR, PROFILE_MD, type Row, normStatus, readJson, readTracker, rowKeys, today } from "./store";
+import { latest } from "./settings";
 import { FINAL_STATUS as FINAL, folderName } from "./apps";
 import { canonUrl, readSeen, sha6 } from "./seen";
 import { readKnown } from "./jobs";
@@ -66,7 +67,15 @@ export function fileStem(company: string, role: string): string {
   const r = String(role).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\b[mwfdhx](\/[mwfdhx]|\/nb){1,3}\b/gi, " ").replace(/\s+/g, " ").trim();
   return folderName(c || company, r || role).slice(0, 70).replace(/_+$/, "");
 }
-/** Where the facts about the person live (CLAUDE.md is always in Claude Code's context). */
+/** The person's profile for a run: their CLAUDE.md (the old repo's, or the one Radar writes for its own profile), given
+ *  by Radar so that no settings, commands or skills of the folder are loaded (2026-12-13: ~2,700 tokens a turn), without
+ *  the folder map that only the old repo used, plus what they changed lately. */
+export function personBlock(): string {
+  let md = ""; try { md = readFileSync(PROFILE_MD, "utf8"); } catch {}
+  md = md.replace(/\n## Repo Structure\n[\s\S]*?(?=\n## |$)/, "\n").trim();
+  return md ? `\n\n# The person's profile (CLAUDE.md)\n\n${md.slice(0, 40000)}${latest()}` : "";
+}
+/** Where the facts about the person live (CLAUDE.md comes with the instructions, personBlock). */
 export const factSources = () => [".claude/skills/job-application-assistant/01-candidate-profile.md", "cv/main_example.tex"].filter(f => existsSync(join(ROOT, f)));
 /** The company research kept by earlier runs (the repo's format: company_research/<name>.json, fresh for 30 days). */
 export function research(company: string): { file: string; fresh: boolean } {
@@ -105,7 +114,7 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
     screened ? `- Screening: ${screened.verdict}${screened.orders.length || screened.mixed.length ? `\n  Findings:\n  ${findingsText(screened).replace(/\n/g, "\n  ")}` : ""}` : "",
     company ? `- Company: ${company}. Role: ${role}.${seen?.location ? ` Place: ${seen.location}.` : ""}${seen?.posted_date ? ` Posted: ${seen.posted_date}.` : ""}` : "- Company and role: take them from the posting.",
     seen?.rank_verdict ? `- Radar's first judgement (a quick read against the profile, not the final word): ${seen.rank_verdict}${seen.rank_score != null ? `, score ${seen.rank_score}` : ""}${seen.radar_why ? `. ${String(seen.radar_why).slice(0, 400)}` : ""}` : "",
-    `- Fact sources (read each once): ${[...facts, "CLAUDE.md (already in your context)"].join(", ")}.`,
+    `- Fact sources (read each once): ${[...facts, "CLAUDE.md (at the end of these instructions)"].join(", ")}.`,
     start.cv ? `- Start the CV from ${start.cv}${start.from ? ` (the past application closest to this role: ${start.from})` : ""}.` : "- No past CV: write the CV from the master CV's structure.",
     start.cover ? `- Start the letter from ${start.cover}.` : "- No past letter: look for the letter template in cover_letters/ and follow it.",
     out ? `- Write: cv/main_${out}.tex and cover_letters/cover_${out}.tex.` : "- Write: cv/main_<company>_<role>.tex and cover_letters/cover_<company>_<role>.tex, <company>_<role> in lowercase with _ for spaces and only letters, digits and _.",
@@ -119,7 +128,7 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
     "Never commit or push with git, never send emails or messages, never submit an application.",
     ...(ctx?.redo ? ["They chose \"Prepare again\": write the documents anew even though they exist."] : []),
     "", APPLY.replace("{{given}}", given),
-  ].join("\n");
+  ].join("\n") + personBlock();
   return { system, message: `Prepare the application for this posting: ${url}`, agents: JSON.stringify({ "radar-reviewer": { description: "Reviews one drafted job application: company research, factual grounding against the candidate's sources, targeting and style. Returns edits and research as text; cannot edit files.", prompt: REVIEWER, tools: ["Read", "Grep", "Glob", "WebSearch", "WebFetch"], model: "sonnet" } }), url, screened, postingFile, company, role };
 }
 
@@ -180,6 +189,6 @@ export function planFill(message: string, ctx: any): FillPlan | { prepareFirst: 
   const lang = ctx?.lang === "es" ? "Spanish" : "English";
   const system = ["You are running inside Radar, the person's local job-search app; they read your messages in its chat panel and answer there.",
     `Talk to them in ${lang}. Progress notes: one short line per page.`, "Never commit or push with git, never send emails or messages.", "",
-    FILL.replace("{{given}}", given).replace("{{code}}", codesReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n");
+    FILL.replace("{{given}}", given).replace("{{code}}", codesReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n") + personBlock();
   return { system, message: `Fill the application form: ${a.form}`, key: app.key };
 }
