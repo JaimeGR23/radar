@@ -24,7 +24,7 @@ import { VERSION, checkUpdate, update } from "./update";
 import { newsSince } from "./changes";
 import { CONTACTS, DATA_DIR, EVENTS, FIRST_RUN, HttpError, PROFILE_MD, type Row, SETTINGS, TRACKER, inLang, mtime, normStatus, profileName, readEvents, readJson, readTable, readTracker, rowKeys, writeJson, writeTracker } from "./store";
 import { DOCS, PHOTO, REJECTED, SALARIES, contactLine, docFile, docKey, docKeys, docPdf, documentPath, estimateSalary, keepPosting, makeDoc, photoUri, rejectedFiles, savePdf, tidyDocuments, writeDoc } from "./application-docs";
-import { currentProfile, features, readCriteria, saveProfile, saveSettings, tidyProfile, topics, VIEW, viewOf } from "./settings";
+import { chatRules, currentProfile, features, readCriteria, saveProfile, saveSettings, tidyProfile, topics, VIEW, viewOf } from "./settings";
 import { asking, checkClaude, claudeUsage, connect, connectClaude, quiet } from "./claude";
 import { addCompany, auditSites, importContacts, jobDetail, jobHistory, listJobs, locateMissing, myCompanies, readContacts, readSites, removeCompany, retrySites, runScrape, saveJob, saveScrapeCfg, scrape, scrapeTasks, scrapeWindowDays, searchJobs, updateJob, queryAudit, pauseSearches } from "./jobs";
 import { SCRAPE_PORTALS, SEEN, readScrapeCfg, readSeen, slugify, writeSeen } from "./seen";
@@ -32,6 +32,7 @@ import { addApp, deleteApp, deleteEvent, deleteNote, eventsIcs, markApplied, rea
 import { alerting, readAlerts, runAlerts, saveAlerts, tell } from "./job-alerts";
 import { newLanguage, runTriage, triage } from "./triage";
 import { applyCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
+import { answerQuestion, openQuestions } from "./questions";
 import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
 import { checkConfirmations, formKeyOk, loginCode } from "./mail-checks";
@@ -211,7 +212,7 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "GET /api/events.ics": async () => new Response(eventsIcs(), { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'attachment; filename="radar.ics"', "cache-control": "no-store" } }),
   "GET /api/jobs": async ({ url }) => json(listJobs(Math.max(1, Math.min(90, Number(url.searchParams.get("days")) || 21)))),
   "GET /api/jobs/history": async ({ url }) => json(jobHistory(String(url.searchParams.get("q") ?? "").slice(0, 200), String(url.searchParams.get("status") ?? ""), Math.max(1, Math.min(500, Number(url.searchParams.get("limit")) || 200)))),
-  "GET /api/scrape": async () => { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, criteria: readCriteria(), pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); },
+  "GET /api/scrape": async () => { const c = readScrapeCfg(); return json({ status: scrape, triage, config: c, windowDays: scrapeWindowDays(c), tasks: scrapeTasks(c, 1).length, criteria: readCriteria(), questions: openQuestions(), pending: Object.values<any>(readSeen().seen).filter(v => v.status === "new" && !v.rank_date).length }); },
   "GET /api/costs": async ({ url }) => json({ ...costSummary(Math.max(1, Math.min(120, Number(url.searchParams.get("days")) || 30))), runs: recentRuns(8) }),
   "GET /api/scrape/audit": async () => json(queryAudit()),
   "GET /api/jobs/detail": async ({ url }) => json(await jobDetail(String(url.searchParams.get("portal") ?? ""), String(url.searchParams.get("id") ?? "").slice(0, 400))),
@@ -294,6 +295,8 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/outcomes/learn": async ({ body }) => json(await thinkOutcomes(String(body.note ?? ""))),
   "POST /api/criteria/apply": async ({ body }) => json(applyCriteria(body.changes, String(body.from ?? "").slice(0, 200))),
   "POST /api/criteria/remove": async ({ body }) => { removeCriterion(Number(body.i), body.text); return json({ ok: true }); },
+  "POST /api/questions/answer": async ({ body }) => json(await answerQuestion(String(body.id ?? ""), String(body.answer ?? ""), String(body.note ?? ""))),
+  "POST /api/chat/rules": async ({ body }) => json(chatRules(body)),
   "POST /api/jobs/locate": async ({ body }) => json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80)))),
   "POST /api/jobs/save": async ({ body }) => json({ key: saveJob(body) }),
   "POST /api/notes": async ({ body }) => json({ id: upsertNote(body) }),

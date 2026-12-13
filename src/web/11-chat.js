@@ -89,6 +89,8 @@ function describeAction(a){
   if(a.type==="draft_email") return L2("Dejar en tus borradores","Put in your drafts")+(a.to?` (${a.to})`:who?` · ${who}`:"")+": "+String(a.subject||String(a.body||"").split("\n")[0]).slice(0,120);
   if(a.type==="set_availability") return L2("Cambiar tus horarios","Change your hours")+": "+availChanges(a).join("; ");
   if(a.type==="check_mail") return L2("Revisar el correo","Check email");
+  if(a.type==="remember") return L2("Lo recordaré siempre","I will always remember")+": "+String(a.text||"").slice(0,160);
+  if(a.type==="forget") return L2("Olvidado","Forgotten")+": "+String(a.text||"").slice(0,160);
   return JSON.stringify(a).slice(0,160);
 }
 /** What a set_availability action changes, in words; and the availability after it. */
@@ -110,7 +112,7 @@ function nextAvail(a){ const A=JSON.parse(JSON.stringify(state.avail||{})), ok=d
   if(Array.isArray(a.offWeek)) A.offWeek=a.offWeek.filter(d=>WORKDAYS.includes(d));
   for(const k of ["bufferMin","minNoticeHours"]) if(a[k]!=null&&Number.isFinite(Number(a[k]))) A[k]=Math.max(0,Math.min(k==="bufferMin"?240:168,Number(a[k])));
   return A; }
-const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents","check_mail"]; // the user just asked for these in the chat
+const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents","check_mail","remember","forget"]; // the user just asked for these in the chat
 async function sortJobs2(){ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"all"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }
 /** The posting a prepare_application action means: by its key, else by its link. */
 function prepTarget(a){ const j=state.jobs.find(x=>x.key===a.key)||(a.url?state.jobs.find(x=>x.url===a.url):null), p=state.apps.get(a.key)||(a.url?[...state.apps.values()].find(x=>x.source===a.url):null);
@@ -122,6 +124,7 @@ async function applyAction(a){
     if(a.type==="find_old_data"){ openImport(); return true; }
     if(a.type==="check_mail"){ setView("mail"); startMail(); return true; }
     if(a.type==="open_profile"){ setView("profile"); return true; }
+    if(a.type==="remember"||a.type==="forget"){ await api("/api/chat/rules",{method:"POST",body:JSON.stringify(a.type==="remember"?{add:a.text}:{remove:a.text})}); return true; }
     if(a.type==="open_documents"){ const j=state.jobs.find(x=>x.key===a.key), p=state.apps.get(a.key); if(!j&&!p) throw new Error(String(a.key)); openDocs(j||{...p,title:p.role,url:p.source},p); return true; }
     if(a.type==="set_profile"){ await api("/api/profile",{method:"POST",body:JSON.stringify({facts:a.facts||{},...(a.name?{name:a.name}:{})})}); await load(); return true; }
     if(a.type==="set_search"){ const b={}; for(const k of ["jobs","places","remote","tech","avoid","about","name","portals"]) if(a[k]!==undefined) b[k]=a[k]; await api("/api/profile",{method:"POST",body:JSON.stringify({...b,language:LANG})}); await load(); await loadScrape(); }

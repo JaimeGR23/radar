@@ -105,3 +105,29 @@ async function renderLearnCard(){
       :L2(`Con al menos 8 enviadas y 3 respuestas, Claude podrá decirte qué te está funcionando (ahora: ${n.sent} y ${n.answered}).`,`With at least 8 sent and 3 answers, Claude can tell you what is working (now: ${n.sent} and ${n.answered}).`)}),
     n.ok?h("button",{class:"btn primary",onclick:()=>learnFromResults(n)},L2("Ver qué me funciona","See what works for me")):null].filter(Boolean));
 }
+/** Claude's doubts about what they want, asked as questions: the answer becomes a criterion and the postings that raised
+ *  the doubt are judged again (src/questions.ts). */
+function questionsCard(){
+  const qs=state.scrape?.questions||[]; if(!qs.length||!state.feat?.claude) return null;
+  const many=(n,es1,esN,en1,enN)=>n===1?L2(es1,en1):L2(esN.replace("#",n),enN.replace("#",n));
+  return h("section",{class:"box q-card","aria-label":L2("Preguntas de Claude","Claude's questions")},
+    h("div",{class:"q-h"},h("b",{text:L2("Claude te pregunta","Claude asks you")}),h("span",{class:"muted",text:"· "+L2("tu respuesta queda como criterio y vuelve a mirar las ofertas que lo preguntaron","your answer becomes a criterion and the postings that raised it are judged again")})),
+    ...qs.map(q=>{
+      const note=h("input",{type:"text",class:"q-note",hidden:true,placeholder:L2("¿De qué depende?","What does it depend on?"),"aria-label":L2("De qué depende","What it depends on")});
+      const go=async(answer)=>{
+        if(answer==="depends"&&note.hidden){ note.hidden=false; note.focus(); return; }
+        try{ const r=await api("/api/questions/answer",{method:"POST",body:JSON.stringify({id:q.id,answer,note:note.value})});
+          toast(answer==="skip"?L2("No te lo vuelvo a preguntar en un mes","I will not ask again for a month"):L2("Anotado. ","Noted. ")+many(r.judging,"Vuelvo a mirar 1 oferta…","Vuelvo a mirar # ofertas…","Judging 1 posting again…","Judging # postings again…"));
+          await loadScrape(); renderPicks(); if(r.judging) pollScrape(); }catch(e){ toast(e.message); } };
+      note.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing) go("depends"); });
+      return h("div",{class:"q-row"},h("div",{class:"q-text",text:q.text}),
+        h("div",{class:"muted q-sub",text:many(q.keys.length,"Te lo pregunta 1 oferta","Te lo preguntan # ofertas","1 posting raised it","# postings raised it")}),
+        h("div",{class:"q-acts"},h("button",{class:"btn",onclick:()=>go("yes")},L2("Sí","Yes")),h("button",{class:"btn",onclick:()=>go("no")},"No"),h("button",{class:"btn",onclick:()=>go("depends")},L2("Depende","It depends")),h("button",{class:"btn q-skip",onclick:()=>go("skip")},L2("Ahora no","Not now"))),note); }));
+}
+/** What they asked the chat to always do ("pregúntame antes de cambiar la búsqueda"), with a way to remove each. */
+function chatRulesList(){
+  const box=h("div",{class:"field crit-list chat-rules",hidden:true},h("span",{class:"label",text:L2("Lo que le pediste al chat que haga siempre","What you asked the chat to always do")}));
+  api("/api/chat/rules",{method:"POST",body:"{}"}).then(r=>{ if(!r.rules?.length) return; box.hidden=false;
+    box.append(...r.rules.map(t=>h("div",{class:"crit-row"},h("span",{text:t}),h("button",{class:"icon-btn","aria-label":L2("Quitar","Remove"),onclick:async()=>{ try{ await api("/api/chat/rules",{method:"POST",body:JSON.stringify({remove:t})}); box.replaceWith(chatRulesList()); }catch(e){ toast(e.message); } }},"✕")))); }).catch(()=>{});
+  return box;
+}

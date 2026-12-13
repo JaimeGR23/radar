@@ -115,3 +115,15 @@ export async function tidyProfile(lang: string) {
   const a = await askObject(`Rewrite this profile for a profile page, in ${lang === "en" ? "English" : "Spanish"}. Short and easy to scan. Keep only facts that are there. Answer with ONLY a JSON object {"<topic>":["line",...]}. Topics and the exact format of their lines: ${Object.entries(TOPICS).map(([k, v]) => `${k} (${v})`).join("; ")}. At most 7 experience lines (what they did: 20 words at most), 16 skills, and 7 lines in the others. Put every fact in the topic where it belongs.`, JSON.stringify(raw));
   writeJson(VIEW, { of: viewOf(md), topics: Object.fromEntries(Object.keys(TOPICS).map(k => [k, (Array.isArray(a[k]) ? a[k] : []).map(String).join("\n")])) });
 }
+/** What they asked the chat to keep doing ("ask me before changing the search"): kept across sessions and updates,
+ *  read by the chat's instructions. Changed by the chat's remember/forget actions and the list in "Qué busco". */
+export const readChatRules = (): string[] => { const r = readJson<any>(SETTINGS, {}).chatRules; return Array.isArray(r) ? r.map(String) : []; };
+export function chatRules(b: any): { rules: string[] } {
+  let r = readChatRules();
+  const add = String(b?.add ?? "").replace(/\s+/g, " ").trim().slice(0, 240), del = String(b?.remove ?? "").replace(/\s+/g, " ").trim();
+  const low = (s: string) => s.toLowerCase();
+  if (add && !r.some(x => low(x) === low(add))) r = [...r, add].slice(-20);
+  if (del) r = r.filter(x => x !== del && !(del.length >= 8 && low(x).includes(low(del))));
+  if (add || del) writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), chatRules: r });
+  return { rules: r };
+}

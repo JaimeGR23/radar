@@ -127,7 +127,7 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
     `Talk to them in ${lang}. Progress notes: one short line per step.`,
     "Never commit or push with git, never send emails or messages, never submit an application.",
     ...(ctx?.redo ? ["They chose \"Prepare again\": write the documents anew even though they exist."] : []),
-    "", APPLY.replace("{{given}}", given),
+    "", APPLY.replace("{{given}}", given).replaceAll("{{root}}", ROOT.replace(/\\/g, "/")),
   ].join("\n") + personBlock();
   return { system, message: `Prepare the application for this posting: ${url}`, agents: JSON.stringify({ "radar-reviewer": { description: "Reviews one drafted job application: company research, factual grounding against the candidate's sources, targeting and style. Returns edits and research as text; cannot edit files.", prompt: REVIEWER, tools: ["Read", "Grep", "Glob", "WebSearch", "WebFetch"], model: "sonnet" } }), url, screened, postingFile, company, role };
 }

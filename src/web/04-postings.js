@@ -176,6 +176,7 @@ function openScrapeCfg(){
     h("div",{class:"field"},h("label",{class:"label",for:"cfg-exc"},T("cfgExclude")),exc),
     h("div",{class:"ag-sub",text:T("cfgHint")}),
     state.scrape?.criteria?.length?criteriaList():null,
+    chatRulesList(),
     h("div",{class:"row"},h("button",{class:"btn primary",onclick:save},T("save")),h("button",{class:"btn",onclick:closeLayer},T("cancel")),state.feat?.ownProfile?h("button",{class:"btn",style:"margin-left:auto",onclick:openProfile},LANG==="es"?"Mi perfil":"My profile"):null));
 }
 const PORTAL_NAMES=()=>LANG==="es"?{linkedin:"LinkedIn",freehire:"freehire (tecnología)",tecnoempleo:"tecnoempleo (informática)","company-boards":"webs de estudios de videojuegos",workwithindies:"Work With Indies (videojuegos)",gamesjobsindex:"Games Jobs Index (videojuegos)",eures:"EURES (empleo público, todos los oficios)","remote-boards":"webs de teletrabajo y empresas con contrato español en remoto"}:{linkedin:"LinkedIn",freehire:"freehire (tech)",tecnoempleo:"tecnoempleo (IT, Spain)","company-boards":"game studio career pages",workwithindies:"Work With Indies (games)",gamesjobsindex:"Games Jobs Index (games)",eures:"EURES (public employment, every trade)","remote-boards":"remote job boards and remote jobs on a Spanish contract"};
@@ -319,6 +320,7 @@ function renderPicks(){
   const info=state.jobsInfo; $("#jobs-sum").textContent=LANG==="es"?`${inter.length} interesantes · ${maybe.length} para mirar con calma · ${info?.total??"?"} vistas en total`:`${inter.length} really worth it · ${maybe.length} to look at calmly · ${info?.total??"?"} seen in total`;
   if(!state.feat?.claude){ const list=rankedJobs("new"); $("#jobs-sum").textContent=T("jobsSum",list.length,info?.total??0);
     el.append(h("div",{class:"box",style:"margin-top:16px"},...(list.length?list.slice(0,150).map(x=>jobRow(x)):[h("div",{class:"empty",style:"padding:16px",text:T("noJobs")})]))); return; }
+  const ask=questionsCard(); if(ask) el.append(ask);
   el.append(h("div",{class:"sec-h"},h("span",{text:T("pkInteresting")}),h("span",{class:"Counter",text:String(inter.length)}),h("span",{class:"muted",text:"· "+T("pkInterestingSub")})));
   if(inter.length) for(const j of inter) el.append(pickCard(j)); else el.append(h("div",{class:"empty-picks",text:(state.scrape?.status?.running||state.scrape?.triage?.running?L2("Buscando y leyendo ofertas para ti. Tarda unos minutos; puedes seguir hablando con Claude.","Finding and reading postings for you. It takes a few minutes; you can keep talking to Claude."):T("pkNone"))}));
   if(maybe.length){ el.append(h("div",{class:"sec-h"},h("span",{text:T("pkMaybe")}),h("span",{class:"Counter",text:String(maybe.length)})));

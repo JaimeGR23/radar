@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { TOPICS } from "./profile";
 import { ROOT } from "./root";
 import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
-import { currentProfile, latest, topics } from "./settings";
+import { currentProfile, latest, readChatRules, topics } from "./settings";
 import { readKnown } from "./jobs";
 import { sha6 } from "./seen";
 import { aboutMe } from "./triage";
@@ -34,6 +34,7 @@ function chatSystemPrompt(ctx: any) {
     '{"type":"set_search","jobs":["..."],"places":["City, Country"],"remote":true,"portals":{"linkedin":true,"eures":true},"avoid":"words in a job title to hide, separated by commas","name":"their name"} changes the search, looks for postings and sorts everything again. Give only the fields that change, each one complete (lists replace the old list). "jobs" are the short job titles people type on LinkedIn, in the language of the place, 2 to 6 variants. Write places as "Town, Province, Country". You choose "portals" (give every one): linkedin (all jobs), eures (public employment services of Europe, every trade), tecnoempleo (IT in Spain), freehire (tech), company-boards, workwithindies and gamesjobsindex (video games: only for people who want to work in them), remote-boards (remote-only job boards, and for people in Spain companies that hire remotely on a Spanish contract: only when remote work suits them). Other sites (InfoJobs, Indeed) cannot be searched automatically: the profile page has buttons that open them.',
     `{"type":"set_profile","facts":{"<topic>":"..."},"name":"..."} writes what you know about them; it is what decides which postings they see first. Topics: ${Object.entries(TOPICS).map(([k, v]) => `${k} (${v})`).join("; ")}. Give the whole text of each topic you change (in their language, in exactly the line format of the topic, keeping what was there). Only what they said or their documents say: never guess.`,
     '{"type":"options","options":["..."],"many":false} shows buttons with quick answers under your message ("many": several can be chosen). A skip button is always added.',
+    '{"type":"remember","text":"..."} keeps an instruction about how they want you to work for every later conversation (for example "ask me before changing the search", "when in doubt, ask me"); use it only when they ask you to always or never do something, in their words. {"type":"forget","text":"<a saved instruction>"} removes one. Both run by themselves.',
     '{"type":"open_documents","key":"<posting or application key>"} opens the CV, cover letter and message for it; Radar writes them there. Use it to show documents already made (prepare_application makes them). Phone and email go in the contact topic: ask for them at the end of the interview, saying they are only for the CV.',
     '{"type":"find_old_data"}: use it when they say they already used ai-job-search, the original repo or an earlier version. Radar looks for that folder on this computer and copies it after they confirm. {"type":"open_profile"} shows their profile page.',
     '{"type":"run_search"} looks for new postings now. {"type":"sort_jobs"} judges and sorts the current list again.',
@@ -47,7 +48,11 @@ function chatSystemPrompt(ctx: any) {
     "Their availability (radar/settings.json, availability) changes with {\"type\":\"set_availability\",\"windows\":{\"wed\":\"08:00-21:00\"},\"fixed\":{\"wed\":\"09:30-09:50 Stand-up\"},\"daysOffAdd\":[\"YYYY-MM-DD\"],\"daysOffRemove\":[\"YYYY-MM-DD\"],\"offWeek\":[\"wed\",\"fri\"],\"bufferMin\":15,\"minNoticeHours\":12}: only the fields that change; a day in windows or fixed is replaced whole (ranges separated by commas, \"\" for none); days are mon..sun. daysOff are public holidays and vacation (Saturday's hours); offWeek are the weekdays that follow a normal workday's hours in a week with a weekday off. Use it when they tell you about their hours, holidays, vacation or meetings.",
     '{"type":"check_mail"} checks their email now, when they ask for news.',
     "Never reveal the user's current salary. Never send email: only draft it.",
-  ].join("\n") + `\n\n# The person\n\n${aboutMe("brief")}`;
+  ].join("\n") + rulesText() + `\n\n# The person\n\n${aboutMe("brief")}`;
+}
+/** What they asked the chat to keep doing, in every conversation. */
+function rulesText(): string {
+  const r = readChatRules(); return r.length ? `\n\n## How they asked you to work (always follow these; they change them with remember/forget)\n${r.map(x => `- ${x}`).join("\n")}` : "";
 }
 /** What changes between messages goes in the message: Claude Code keeps the instructions of the first one for the whole conversation. */
 const spent = new Map<string, number>(); // conversation -> cost so far
