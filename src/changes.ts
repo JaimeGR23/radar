@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.28.1", es: [
+    "Con el chat abierto, los botones de cada oferta van debajo del texto y la nota de la oferta se lee en una o dos líneas.",
+    "En Candidaturas, las columnas del tablero ocupan todo el ancho y los títulos largos ya no se parten en tres líneas.",
+  ], en: [
+    "With the chat open, each posting's buttons go under its text and the posting's note reads on one or two lines.",
+    "In Applications, the board's columns fill the width and long titles no longer break over three lines.",
+  ] },
   { version: "1.28.0", es: [
     "Radar prepara el CV y la carta por su cuenta: parte de tu candidatura pasada más parecida, revisa la oferta en busca de trampas y una segunda revisión la hace un modelo más barato. Cuesta en torno a un tercio menos y anota la candidatura solo. Si prefieres el método anterior, pon \"applyWith\": \"repo\" en radar/settings.json.",
     "La carta se escribe en el idioma de la oferta solo si lo hablas; si no, en inglés y diciendo tu nivel con claridad.",
