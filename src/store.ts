@@ -5,7 +5,7 @@ import { ROOT } from "./root";
 
 export const TRACKER = join(ROOT, "job_search_tracker.csv");
 export const DATA_DIR = join(ROOT, "radar");
-/** The small script a form run asks for its emailed sign-in code with (gmail.ts writes it), as the run sees it. */
+/** The small script a form run asks for its emailed sign-in code with (mail-checks.ts writes it), as the run sees it. */
 export const CODE_SCRIPT = "radar/cache/fill/code.mjs";
 export const EVENTS = join(DATA_DIR, "events.json");
 export const MY_COMPANIES = join(DATA_DIR, "companies.json"), CONTACTS = join(DATA_DIR, "contacts.json");

@@ -55,7 +55,9 @@ export async function openMailbox(m: Login) {
 const bytes = (s: string) => Buffer.from(s, "latin1");
 const decode = (b: Buffer, charset = "utf-8") => { try { return new TextDecoder(charset as any).decode(b); } catch { return b.toString("utf8"); } };
 const qp = (s: string) => s.replace(/=\r?\n/g, "").replace(/=([0-9a-f]{2})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)));
-export const words = (s: string) => redact(decode(bytes(s)).replace(/(\?=)\s+(?==\?)/g, "$1").replace(/=\?([^?*]+)[^?]*\?([bq])\?([^?]*)\?=/gi, (_, c, e, t) => decode(/b/i.test(e) ? Buffer.from(t, "base64") : bytes(qp(t.replace(/_/g, " "))), c)).replace(/\s+/g, " ").trim());
+/** A header in plain letters, with codes and secrets hidden; `rawWords` keeps them (only for the sign-in code a form waits for). */
+export const words = (s: string) => redact(rawWords(s));
+const rawWords = (s: string) => (decode(bytes(s)).replace(/(\?=)\s+(?==\?)/g, "$1").replace(/=\?([^?*]+)[^?]*\?([bq])\?([^?]*)\?=/gi, (_, c, e, t) => decode(/b/i.test(e) ? Buffer.from(t, "base64") : bytes(qp(t.replace(/_/g, " "))), c)).replace(/\s+/g, " ").trim());
 export function headers(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const l of raw.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) { const i = l.indexOf(":"); if (i > 0) out[l.slice(0, i).toLowerCase()] ??= l.slice(i + 1).trim(); }
@@ -65,7 +67,7 @@ const ENT: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quo
 const plain = (h: string) => h.replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, " ").replace(/<a\b[^>]*?href="(https:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1) ").replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
   .replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, d, x, name) => { const c = d ? +d : x ? parseInt(x, 16) : 0; return c ? (c < 0x110000 ? String.fromCodePoint(c) : " ") : ENT[name?.toLowerCase()] ?? all; });
 /** The readable text of an email: plain text if there is any, and the calendar invitation if it carries one. */
-export function mailText(raw: string, max = 3000): string {
+export function mailText(raw: string, max = 3000, keepCodes = false): string {
   const got: Record<string, string> = {};
   const walk = (part: string, depth: number) => {
     const cut = /\r?\n\r?\n/.exec(part), h = headers(cut ? part.slice(0, cut.index) : part), body = cut ? part.slice(cut.index + cut[0].length) : "", type = h["content-type"] ?? "text/plain";
@@ -78,7 +80,7 @@ export function mailText(raw: string, max = 3000): string {
   walk(raw, 0);
   const text = (got.plain?.trim() ? got.plain : plain(got.html ?? "")).replace(/[ \t ​-‏͏]+/g, " ").replace(/[ \r]*\n[ \r]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const when = (got.calendar?.slice(got.calendar.indexOf("BEGIN:VEVENT")) ?? "").split(/\r?\n/).filter(l => /^(DTSTART|DTEND|LOCATION|STATUS)/.test(l)).join("\n");
-  return redact(text).slice(0, max) + (when ? `\nCalendar invitation:\n${when.slice(0, 500)}` : "");
+  return (keepCodes ? text : redact(text)).slice(0, max) + (when ? `\nCalendar invitation:\n${when.slice(0, 500)}` : "");
 }
 /** Only what this email adds, without the earlier ones quoted under it. */
 export function ownWords(text: string): string {
@@ -269,6 +271,29 @@ function using<T>(email: string, fn: (c: Awaited<ReturnType<typeof openMailbox>>
     }
   });
   p.turn = job; return job;
+}
+export const mailboxReady = () => boxes().length > 0;
+export type Recent = { from: string; subject: string; at: string; text: string };
+/** The newest emails of the last `minutes` in every connected mailbox, for checks done on this computer (an application
+ *  receipt, a form's sign-in code): nothing is stored nor shown to Claude. Only those `pick` chooses by sender and subject
+ *  are opened, at most `max`, newest first. `keepCodes` leaves codes and links readable: only for the code a form waits for. */
+export async function recentMail(o: { minutes: number; pick: (from: string, subject: string) => boolean; max?: number; keepCodes?: boolean }): Promise<Recent[]> {
+  const d = new Date(Date.now() - o.minutes * 60000 - 864e5), since = `SINCE ${d.getUTCDate()}-${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
+  const after = new Date(Date.now() - o.minutes * 60000).toISOString(), out: Recent[] = [], head = o.keepCodes ? rawWords : words;
+  for (const b of boxes()) await using(b.email, async c => {
+    await c.open(c.main);
+    const uids = found(await c.run(`UID SEARCH ${since}`)).sort((x, y) => y - x).slice(0, 2000), picked: (Omit<Recent, "text"> & { uid: number })[] = [];
+    for (let i = 0; i < uids.length && picked.length < (o.max ?? 50); i += 200) for (const r of (await c.run(`UID FETCH ${uids.slice(i, i + 200).join(",")} (UID FLAGS INTERNALDATE${/gmail/.test(b.host) ? " X-GM-LABELS" : ""} BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])`)).reverse()) {
+      const uid = Number(/\bUID (\d+)/i.exec(r.text)?.[1]); if (!uid || !r.data.length || OWN.test(r.text)) continue;
+      const h = headers(r.data[r.data.length - 1]), from = head(h.from ?? ""), subject = head(h.subject ?? ""), at = when(r.text);
+      if (at >= after && !from.toLowerCase().includes(b.email.toLowerCase()) && o.pick(from, subject) && picked.length < (o.max ?? 50)) picked.push({ uid, from, subject, at });
+    }
+    for (let i = 0; i < picked.length; i += 10) {
+      const part = picked.slice(i, i + 10);
+      for (const r of await c.run(`UID FETCH ${part.map(p => p.uid).join(",")} (UID BODY.PEEK[]<0.${BODY}>)`)) { const p = part.find(x => x.uid === Number(/\bUID (\d+)/i.exec(r.text)?.[1])); if (p && r.data.length) out.push({ from: p.from, subject: p.subject, at: p.at, text: mailText(r.data[0], 6000, o.keepCodes) }); }
+    }
+  }).catch(e => { if (boxes().length === 1) throw e; });
+  return out.sort((x, y) => y.at.localeCompare(x.at));
 }
 export function checkMailboxes() {
   if (!boxes().length) throw new HttpError(400, inLang("Primero conecta un correo.", "Connect a mailbox first."));

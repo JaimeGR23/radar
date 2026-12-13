@@ -168,7 +168,7 @@ async function claudeUse(){
   box.hidden=!U.length; box.replaceChildren(...U.map(u=>{ const left=100-u.used, at=u.resets?new Date(u.resets):null, day=at&&ymd(at)!==todayYmd()?fmtShort(at)+" ":"";
     return h("div",{title:L2("Cuenta todo lo que haces con Claude, también fuera de Radar","Everything you do with Claude counts, also outside Radar")},u.week?L2("Esta semana queda ","Left this week: "):L2("Ahora te queda ","Left now: "),h("b",{text:left+"%"}),h("div",{text:at?L2("Se renueva: ","Renews: ")+day+hm(at):""}),h("i",{style:`--left:${left}%;--c:var(${left<=10?"--bad":left<=25?"--amber":"--good"})`})); }));
 }
-async function checkMail(force){ try{ const r=await api("/api/gmail/confirmations",{method:"POST",body:JSON.stringify({force:!!force})}); if(r.marked?.length){ toast(T("mailApplied",r.marked.map(m=>m.company).join(", "))); await load(); if(state.lastMain==="jobs") loadJobs(); } }catch{} }
+async function checkMail(force){ try{ const r=await api("/api/mail/confirmations",{method:"POST",body:JSON.stringify({force:!!force})}); if(r.marked?.length){ toast(T("mailApplied",r.marked.map(m=>m.company).join(", "))); await load(); if(state.lastMain==="jobs") loadJobs(); } }catch{} }
 const markApplied=async(a)=>{ if(await write(()=>api("/api/apps/applied",{method:"POST",body:JSON.stringify({key:a.key})}),T("appliedDone",a.company))){ closeLayer(); if(state.lastMain==="jobs") loadJobs(); } };
 const updateApp=(key,patch,msg=T("saved"))=>write(()=>api("/api/apps/update",{method:"POST",body:JSON.stringify({key,patch})}),msg);
 const saveEvent=(ev)=>write(()=>api("/api/events",{method:"POST",body:JSON.stringify(ev)}),T("saved"));

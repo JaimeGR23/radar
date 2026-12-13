@@ -34,7 +34,7 @@ import { newLanguage, runTriage, triage } from "./triage";
 import { applyCriteria, removeCriterion, rescue, thinkCriteria, unrescue } from "./criteria";
 import { enoughToLearn, outcomes, thinkOutcomes } from "./outcomes";
 import { costSummary, recentRuns } from "./costs";
-import { checkConfirmations, formKeyOk, loginCode } from "./gmail";
+import { checkConfirmations, formKeyOk, loginCode } from "./mail-checks";
 import { streamChat } from "./assistant";
 import { logError } from "./safety";
 import { writeFollowUps } from "./follow-ups";
@@ -264,8 +264,8 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/mail/compose": async ({ body }) => { const d = await composeDraft(body); if (d.url && body.open !== false) openExternal(d.url); return json(d); },
   "POST /api/followups/write": async ({ body }) => json(await writeFollowUps(body)),
   "POST /api/mail/draft": async ({ body }) => { const d = await saveDraft(body); if (d.url) openExternal(d.url); return json(d); },
-  "POST /api/gmail/confirmations": async ({ body }) => json(await checkConfirmations(!!body.force)),
-  "POST /api/gmail/code": async () => json(await loginCode()),
+  "POST /api/mail/confirmations": async ({ body }) => json(await checkConfirmations(!!body.force)),
+  "POST /api/mail/code": async () => json(await loginCode()),
   "POST /api/apps/update": async ({ body }) => json({ key: updateApp(String(body.key), body.patch ?? {}) }),
   "POST /api/apps/delete": async ({ body }) => { deleteApp(String(body.key)); return json({ ok: true }); },
   "POST /api/apps/bulk": async ({ body }) => { const keys: string[] = Array.isArray(body.keys) ? body.keys.map(String).slice(0, 500) : []; for (const k of keys) updateApp(k, body.patch ?? {}); return json({ ok: true, count: keys.length }); },
@@ -343,7 +343,7 @@ export function startServer(port: number) {
           return new Response(null, { status: 303, headers: { location: to, "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
         }
         if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)
-          && !(p === "/api/gmail/code" && formKeyOk(req.headers.get("x-radar-form")))) throw new HttpError(401, "Open Radar from its icon.");
+          && !(p === "/api/mail/code" && formKeyOk(req.headers.get("x-radar-form")))) throw new HttpError(401, "Open Radar from its icon.");
         const key = `${m} ${p}`, go = ROUTES[key];
         if (go) {
           if (m !== "GET") checkWrite(req);

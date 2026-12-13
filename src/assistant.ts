@@ -9,7 +9,7 @@ import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store"
 import { currentProfile, latest, topics } from "./settings";
 import { readKnown } from "./jobs";
 import { readSeen, sha6 } from "./seen";
-import { noteActiveForm } from "./gmail";
+import { noteActiveForm } from "./mail-checks";
 import { findingsText, screenPosting } from "./guard";
 import { type FillPlan, type Plan, archivePosting, cleanBuild, finishedBlock, latexKit, planApply, planFill } from "./apply-flow";
 import { recordDraft, updateApp } from "./apps";

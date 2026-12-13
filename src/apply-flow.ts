@@ -18,7 +18,7 @@ import { readKnown } from "./jobs";
 export { latexKit } from "./settings";
 import { type Screened, findingsText, screenPosting } from "./guard";
 import { docPdf } from "./application-docs";
-import { gmailReady } from "./gmail";
+import { codesReady } from "./mail-checks";
 
 const rel = (p: string) => relative(ROOT, p).replace(/\\/g, "/");
 const texIn = (dir: string, re: RegExp) => { try { return readdirSync(join(ROOT, dir)).filter(f => re.test(f)).map(f => `${dir}/${f}`); } catch { return []; } };
@@ -180,6 +180,6 @@ export function planFill(message: string, ctx: any): FillPlan | { prepareFirst: 
   const lang = ctx?.lang === "es" ? "Spanish" : "English";
   const system = ["You are running inside Radar, the person's local job-search app; they read your messages in its chat panel and answer there.",
     `Talk to them in ${lang}. Progress notes: one short line per page.`, "Never commit or push with git, never send emails or messages.", "",
-    FILL.replace("{{given}}", given).replace("{{code}}", gmailReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n");
+    FILL.replace("{{given}}", given).replace("{{code}}", codesReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n");
   return { system, message: `Fill the application form: ${a.form}`, key: app.key };
 }
