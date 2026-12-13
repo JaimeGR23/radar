@@ -4,6 +4,19 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.29.0", es: [
+    "Cuando Claude duda de una oferta por algo de tus gustos que tu perfil no aclara, te lo pregunta en Ofertas: Sí, No o Depende. Tu respuesta queda como criterio y vuelve a mirar las ofertas que tenían esa duda.",
+    "Si le pides al chat que haga algo siempre («pregúntame antes de cambiar la búsqueda»), lo recuerda en todas las conversaciones, también después de actualizar. Lo ves y lo quitas en «Qué busco».",
+    "Los correos de «hemos recibido tu candidatura» vuelven a marcar la candidatura como enviada: el método antiguo había dejado de funcionar. Ahora se leen del correo que conectaste en Radar, igual que los códigos de acceso de los formularios.",
+    "Radar ya no depende del repositorio ai-job-search: no usa su /apply ni sus scripts, y cada mensaje a Claude es más ligero porque Radar le da tu perfil directamente.",
+    "Preparar el CV y la carta ya no repite la compilación varias veces.",
+  ], en: [
+    "When Claude has a doubt about a posting because of something about your taste that your profile does not settle, it asks you in Postings: Yes, No or It depends. Your answer becomes a criterion and the postings with that doubt are judged again.",
+    "If you ask the chat to always do something (\"ask me before changing the search\"), it remembers it in every conversation, also after an update. You see and remove it in \"What I search for\".",
+    "\"We received your application\" emails mark the application as sent again: the old way had stopped working. They are now read from the mailbox you connected in Radar, like the sign-in codes of forms.",
+    "Radar no longer depends on the ai-job-search repository: it does not use its /apply or its scripts, and each message to Claude is lighter because Radar gives it your profile directly.",
+    "Preparing the CV and letter no longer compiles them again and again.",
+  ] },
   { version: "1.28.1", es: [
     "Con el chat abierto, los botones de cada oferta van debajo del texto y la nota de la oferta se lee en una o dos líneas.",
     "En Candidaturas, las columnas del tablero ocupan todo el ancho y los títulos largos ya no se parten en tres líneas.",
