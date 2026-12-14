@@ -247,7 +247,20 @@ function elsewhere(g: Item[]): Sent[] {
 }
 const str = { type: "string" }, int = { type: "integer" }, yes = { type: "boolean" }, list = (of: object) => ({ type: "array", items: of });
 const obj = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
-const SCHEMA = obj({ news: list(obj({ mail: int, app: int, kind: { enum: ["received", "rejected", "interview", "test", "offer", "info"] }, reply: yes, company: str, role: str, say: str, start: str, minutes: int, link: str, event: int })) });
+const SCHEMA = obj({ news: list(obj({ mail: int, app: int, kind: { enum: ["received", "rejected", "interview", "test", "offer", "info"] }, reply: yes, company: str, role: str, say: str, start: str, minutes: int, link: str, event: int, with: str, where: str })) });
+/** An interview of this application noted without its time yet (waiting for the company to confirm one): the email that
+ *  fixes the time completes it instead of adding a second one next to it. */
+export const waitingSlot = (evs: any[], key: string | null, start: string) => !key ? undefined : evs.find(e => e.appKey === key && !e.start
+  && ["scheduled", "pending"].includes(e.status) && ["interview", "test", "call"].includes(e.kind) && (!e.date || Math.abs(Date.parse(e.date) - Date.parse(start)) < 1.5 * 864e5));
+const WAITING = /\s*\((?=[^)]*\b(await\w*|pending|pendiente|por confirmar|to be confirmed|tbc|tbd)\b)[^)]*\)/gi;
+export const settledTitle = (t: string) => t.replace(WAITING, "").replace(/\s{2,}/g, " ").trim();
+/** Who an email says will interview: only the people whose name is really written in it (Claude may not invent one). */
+export function interviewers(said: unknown, text: string): string {
+  const hay = fold(text).replace(/\s+/g, " ");
+  return String(said ?? "").split(/\s*;\s*/).map(p => p.replace(/\s+/g, " ").trim()).filter(p => {
+    const name = fold(p.split("(")[0]).trim(); return name.length >= 3 && hay.includes(name);
+  }).join("; ").slice(0, 200);
+}
 const CLOSED = ["rejected", "hired", "offer_declined", "withdrawn"], STATUS: Record<string, string> = { received: "applied", rejected: "rejected", interview: "interview", test: "interview", offer: "offer" };
 /** The status an email leads to; null when it changes nothing. An application never goes backwards. */
 export function changes(kind: Kind, status: string | null): string | null {
@@ -318,6 +331,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     "\"kind\": received (the company confirms it got the application), rejected, interview (they invite to or confirm an interview or call), test (a test or task), offer (an actual job offer), info (anything else). \"reply\" is true only when a person or company waits for an answer from them: a question, a choice of times, a document.",
     "\"mail\" is the number of the email. \"app\" is the number of the application it belongs to, or -1 if none clearly fits: never guess between two jobs at the same company. \"company\" and \"role\" as written in the email (empty if unknown).",
     `"say" tells the person the news in ${inLang("Spanish", "English")}, in 16 plain words at most. "start" is only for an interview or test with a fixed date and time: ISO 8601 with its time difference (2026-12-16T13:00:00+01:00), otherwise empty; proposals still to be chosen have no start. "minutes" is its length, 0 if unknown. "link" is the meeting or test link, copied exactly, or empty. "event" is the number of the meeting already in the calendar that this email confirms or moves, or -1.`,
+    `"with", for an interview or test: who will be in it, each person's full name as written in the email and their job title if given, separated by "; " (Ana Ruiz (Engineering Manager); Bo Li), else empty; never the sender who only arranges it unless they say they will be there. "where": how it happens in a few words (Google Meet, Microsoft Teams, phone call, or the office address), else empty.`,
     `Now: ${new Date().toISOString()}. The person's time zone: ${tz}.`].join("\n");
   const base = `# Applications\n${apps.map((x, i) => `${i}. ${x.company} | ${x.role} | ${x.status} | ${x.date}${x.sector ? ` | ${x.sector.slice(0, 120)}` : ""}`).join("\n") || "(none)"}\n\n# Calendar\n${events.map((e, i) => `${i}. ${e.title ?? e.kind} | ${e.appKey ?? ""} | ${e.start}`).join("\n") || "(empty)"}`;
   const batches = Array.from({ length: Math.ceil(mails.length / BATCH) }, (_, i) => mails.slice(i * BATCH, (i + 1) * BATCH)), news: { m: Found; x: any }[] = []; let read = 0, next = 0;
@@ -349,9 +363,14 @@ async function look(): Promise<{ found: number; changed: string[] }> {
         key = it.appKey = after; it.was = was; it.to = to; changed.push(`${row.company}: ${to}`);
       }
       const start = (kind === "interview" || kind === "test") && x.start && Date.parse(x.start) > Date.now() ? new Date(x.start).toISOString() : null, future = readEvents();
-      if (start && !future.some(e => e.status !== "cancelled" && e.start && Math.abs(Date.parse(e.start) - Date.parse(start)) < 60e3 && (e.appKey === key || !e.appKey && e.where === "LinkedIn"))) { // the same date, also one added from a LinkedIn chat
-        const old = events[x.event] && future.find(e => e.id === events[x.event].id), link = /^https:\/\//.test(x.link) && m.text.includes(x.link) ? x.link : old?.link, mins = Math.max(0, Math.min(600, Number(x.minutes) || 0)); // a link that is not in the email is not trusted
-        it.ev = { before: old ?? null, id: upsertEvent({ ...old, appKey: key, kind: kind === "test" ? "test" : "interview", status: "scheduled", start, end: mins ? new Date(Date.parse(start) + mins * 60000).toISOString() : null, link }) }; touched = true;
+      const who = interviewers(x.with, m.text), place = String(x.where ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+      const same = start ? future.find(e => e.status !== "cancelled" && e.start && Math.abs(Date.parse(e.start) - Date.parse(start)) < 60e3 && (e.appKey === key || !e.appKey && e.where === "LinkedIn")) : undefined; // the same date, also one added from a LinkedIn chat
+      if (start && !same) {
+        const old = events[x.event] && future.find(e => e.id === events[x.event].id) || waitingSlot(future, key, start), link = /^https:\/\//.test(x.link) && m.text.includes(x.link) ? x.link : old?.link, mins = Math.max(0, Math.min(600, Number(x.minutes) || 0)); // a link that is not in the email is not trusted
+        const title = old?.title && !old.start ? settledTitle(String(old.title)) : old?.title;
+        it.ev = { before: old ?? null, id: upsertEvent({ ...old, appKey: key, kind: kind === "test" ? "test" : "interview", status: "scheduled", title, start, date: null, end: mins ? new Date(Date.parse(start) + mins * 60000).toISOString() : null, link, with: old?.with || who, where: old?.where || place }) }; touched = true;
+      } else if (same && (!same.with && who || !same.where && place)) { // a confirmation of a date already there: only what the calendar lacks (who interviews is what the preparation researches)
+        it.ev = { before: same, id: upsertEvent({ ...same, with: same.with || who, where: same.where || place }) }; touched = true;
       }
     }
     fresh.push(it);

@@ -234,6 +234,25 @@ describe("mailbox", () => {
     expect(aboutJobs("x@y.com", "Tu candidatura", [])).toBe(true); expect(aboutJobs("Banco <a@banco.es>", "Tu extracto", ["King", "Games Studio"])).toBe(false);
     expect(aboutJobs("jobs@x.com", "Job alert: 5 new jobs", [])).toBe(false); expect(aboutJobs("a@b.com", "looking good", ["King"])).toBe(false);
   });
+  test("keeps only the interviewers whose name the email really says", () => {
+    const text = "Hi, you will meet Lenka Horáčková, our Senior Engineering Manager, on Google Meet.";
+    expect(mail.interviewers("Lenka Horáčková (Senior Engineering Manager); Petr Svoboda", text)).toBe("Lenka Horáčková (Senior Engineering Manager)");
+    expect(mail.interviewers("Lenka Horackova", text)).toBe("Lenka Horackova"); // accents written without them still match
+    expect(mail.interviewers("", text)).toBe(""); expect(mail.interviewers("Al", "Al is here")).toBe("");
+  });
+  test("the email that fixes the time completes the interview that waited for it", () => {
+    const evs = [
+      { id: "a", appKey: "k", kind: "interview", status: "cancelled", start: "2026-12-16T12:00:00.000Z" },
+      { id: "b", appKey: "k", kind: "interview", status: "scheduled", start: null, date: "2026-12-16" },
+      { id: "c", appKey: "other", kind: "interview", status: "scheduled", start: null, date: null },
+    ];
+    expect(mail.waitingSlot(evs, "k", "2026-12-16T16:00:00.000Z")?.id).toBe("b");
+    expect(mail.waitingSlot(evs, "k", "2026-12-20T16:00:00.000Z")).toBeUndefined(); // another day: a later round
+    expect(mail.waitingSlot(evs, null, "2026-12-16T16:00:00.000Z")).toBeUndefined();
+    expect(mail.settledTitle("Acme · first interview (rescheduled, awaiting confirmed time)")).toBe("Acme · first interview");
+    expect(mail.settledTitle("Acme · entrevista (hora por confirmar) final")).toBe("Acme · entrevista final");
+    expect(mail.settledTitle("Acme · call (with the CTO)")).toBe("Acme · call (with the CTO)");
+  });
   test("reads encoded subjects, parts and invitations", () => {
     expect(mail.words("=?utf-8?B?" + Buffer.from("Selección").toString("base64") + "?= =?iso-8859-1?Q?_ma=F1ana?=")).toBe("Selección mañana");
     const t = mail.mailText(["Content-Type: multipart/alternative; boundary=\"b\"", "", "--b", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: quoted-printable", "", "<p>Entrevista ma=C3=B1ana <a href=3D\"https://meet.x/1\">aqu=C3=AD</a></p>", "--b", "Content-Type: text/calendar", "", "BEGIN:VEVENT", "DTSTART:20261216T120000Z", "END:VEVENT", "--b--"].join("\r\n"));
