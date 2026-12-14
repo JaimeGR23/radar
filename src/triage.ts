@@ -9,6 +9,7 @@ import { texts } from "./textcache";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
 import { SETTINGS, inLang, readJson, readTracker, spawnQuiet, today, ymd } from "./store";
 import { criteriaText, currentProfile, features, latest } from "./settings";
+import { noteQuestions } from "./questions";
 import { askObject as ask, claudeCmd, claudeEnv, claudeReady, promptFile } from "./claude";
 const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(...a));
 import { addCost, costAs, logRun, type Kind } from "./costs";
@@ -37,6 +38,7 @@ function triagePrompt(batch: any[]): string {
     `Reply with ONLY a JSON array, one object per posting, in this exact shape (${lang} text, short):`,
     '[{"key":"<key>","verdict":"interesting|maybe|skip","score":0-100,"level":"junior|mid|senior|unknown","what":"1-2 sentences: what the company does and what this person would do there","why":"1 sentence: why it fits them (or why not)","strengths":["max 3"],"gaps":["max 3, include language or years if asked for"],"place":"city, country · remote/hybrid/on-site if known"}]',
     'For a "skip" posting write ONLY {"key","verdict":"skip","score","why"} (why: max 12 words); the other fields are only for "interesting" and "maybe".',
+    `When a "maybe" comes from a doubt about what THEY want (a kind of role, sector, place or condition their profile and criteria do not settle), add "ask": one short general yes/no question to them about that, in ${lang}, that would settle it for every posting like this one, never about this one company (for example "Would you take a tools programmer role if it is not about graphics?"). Leave "ask" out when the doubt is about the posting itself (unclear level, missing pay) or their profile already answers it.`,
     "If a posting has no text, judge from title/company/place, lower your confidence and say so in why. Never invent requirements that are not in the text.",
     "",
     ...batch.map((j, i) => `### Posting ${i + 1}\nkey: ${j.key}\ntitle: ${j.title}\ncompany: ${j.company}\nplace: ${j.location ?? "?"}\nposted: ${j.posted_date ?? "?"}\nurl: ${j.url}\ntext:\n${j.text ? String(j.text).slice(0, 7000) : "(no text available)"}\n`),
@@ -173,6 +175,7 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       // Three batches at a time. (Until 1.27 the first went alone so that the others read its instructions from the prompt
       // cache; without the cache, which costs more than it saves for one question, that only made the triage slower.)
       const batches: any[][] = []; for (let i = 0; i < careful.length; i += 10) batches.push(careful.slice(i, i + 10));
+      const asks: { key: string; ask: string }[] = []; // doubts about what they want: questions for them (questions.ts)
       const judge = async () => {
         const batch = batches.shift()!; let verdicts: any[] = [];
         try { verdicts = await claudeJson(triagePrompt(batch), { items: batch.length }).catch(e => { if (e instanceof SyntaxError) return claudeJson(triagePrompt(batch), { items: batch.length }); throw e; }); } // a misplaced bracket: ask again
@@ -185,11 +188,13 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
             radar_what: v.what ? String(v.what).slice(0, 400) : undefined, radar_why: v.why ? String(v.why).slice(0, 300) : undefined, radar_level: v.level ?? undefined, radar_lang: lang, radar_other: undefined,
             rank_first: undefined, rank_copied: undefined, print: prints.get(v.key)?.length ? prints.get(v.key) : e.print });
           if (!e.location && v.place && v.place !== "?") e.location = String(v.place).slice(0, 120);
+          if (verdict === "maybe" && typeof v.ask === "string" && v.ask.trim()) asks.push({ key: String(v.key), ask: v.ask });
           place(e, verdict);
         }
         writeSeen(doc); triage.judged += batch.length;
       };
       await Promise.all([0, 1, 2].map(async () => { while (batches.length) await judge(); }));
+      if (asks.length) try { triage.questions = noteQuestions(asks); } catch (e) { console.error("questions:", e); }
       copy(inBatch);
       logRun({ scope, read: items.length, closed: triage.closed, copied: triage.copied ?? 0, firstLookNo: triage.firstNo ?? 0, careful: careful.length, interesting: triage.interesting, maybe: triage.maybe, usd: triage.cost });
       await comparePostings().catch(() => {});

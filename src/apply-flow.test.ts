@@ -150,12 +150,12 @@ test("a form is filled for its own application only, with that application's fil
 });
 
 test("a form run gets a key that opens only its sign-in code, written into its own small script", () => {
-  const r = inRadar({}, `const g = await import(${JSON.stringify(import.meta.dir + "/gmail.ts")});
+  const r = inRadar({}, `const g = await import(${JSON.stringify(import.meta.dir + "/mail-checks.ts")});
     const before = g.formKeyOk("x".repeat(36));
     g.noteActiveForm('/fill-form https://apply.example/f/9 --company "Theta Interactive"', 4321);
     const text = require("node:fs").readFileSync(require("node:path").join(process.env.RADAR_DIR, "radar", "cache", "fill", "code.mjs"), "utf8");
     const key = /"x-radar-form": "([0-9a-f]+)"/.exec(text)[1];
-    console.log(JSON.stringify([before, g.formKeyOk(key), g.formKeyOk(key.replace(/.$/, c => c === "0" ? "1" : "0")), g.formKeyOk(null), text.includes("127.0.0.1:4321/api/gmail/code"), g.CODE_SCRIPT]));`);
+    console.log(JSON.stringify([before, g.formKeyOk(key), g.formKeyOk(key.replace(/.$/, c => c === "0" ? "1" : "0")), g.formKeyOk(null), text.includes("127.0.0.1:4321/api/mail/code"), g.CODE_SCRIPT]));`);
   expect(r.ok).toBe(true);
   expect(r.last()).toEqual([false, true, false, false, true, "radar/cache/fill/code.mjs"]);
 });
