@@ -3,6 +3,7 @@ import { rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HttpError, spawnQuiet } from "./store";
+import { ROOT } from "./root";
 import { addCost } from "./costs";
 
 /** The environment for one question to Claude Code. Claude Code keeps everything it sends in Anthropic's prompt cache
@@ -110,14 +111,23 @@ export async function claudeUsage() {
   try { const a = JSON.parse(await new Response(proc.stdout).text()); if (a.local_command === "usage" || !a.total_cost_usd) usage.list = readUsage(String(a.result)); } catch { /* an older Claude Code does not say it */ } finally { clearTimeout(timer); }
   return usage.list;
 }
+type Ask = { ms?: number; reuse?: boolean }; // ms: how long it may take (research on the web takes minutes); reuse: see claudeEnv
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
-export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, secret = false, ms?: number, reuse = false): Promise<any> { // ms: how long it may take (research on the web takes minutes); reuse: see claudeEnv
+export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, o: Ask = {}): Promise<any> {
   const t = Date.now();
-  try { return await askOnce(system, prompt, tools, schema, ms, secret, reuse); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, ms ?? 140000, secret, reuse); }
+  try { return await askOnce(system, prompt, tools, schema, o); } catch (e: any) { console.error("Claude:", e?.message); if (Date.now() - t > 90000) throw e; return askOnce(system, prompt, tools, schema, { ...o, ms: o.ms ?? 140000 }); }
 }
-async function askOnce(system: string, prompt: string, tools: string[], schema?: object, ms = 235000, secret = false, reuse = false): Promise<any> { // secret: Claude Code keeps no copy of the conversation on disk
+/** Tools that open files: they may read only the data folder (granting them by name would open every file of the computer, 2026-12-14). */
+const FILE_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write"];
+/** Flags for a question that runs once: Claude Code keeps no copy of it on disk (until 1.30 every one was kept in
+ *  ~/.claude/projects, 46 MB of postings and profile in two weeks) and its file tools see only the data folder. */
+export function onceFlags(tools: readonly string[], dir: string): string[] {
+  const web = tools.filter(t => !FILE_TOOLS.includes(t));
+  return ["--tools", tools.join(","), ...(web.length ? ["--allowedTools", web.join(",")] : []), ...(web.length < tools.length ? ["--add-dir", dir] : []), "--no-session-persistence"];
+}
+async function askOnce(system: string, prompt: string, tools: string[], schema: object | undefined, { ms = 235000, reuse = false }: Ask): Promise<any> {
   const base = claudeCmd(), file = promptFile(system);
-  const proc = Bun.spawn([...base, "-p", "--output-format", "json", "--tools", tools.join(","), ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(secret ? ["--no-session-persistence"] : []), ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
+  const proc = Bun.spawn([...base, "-p", "--output-format", "json", ...onceFlags(tools, ROOT), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
     { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);

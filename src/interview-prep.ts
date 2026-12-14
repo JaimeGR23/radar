@@ -133,7 +133,7 @@ export async function startPrep(b: any): Promise<{ ok: true }> {
         background(appKey, row, ev),
         "Prepare the sheet now.",
       ].join("\n\n");
-      const sheet = await askObject(sheetRules(lang === "es" ? "Spanish" : "English"), prompt, ["WebSearch", "WebFetch", "Read"], SHEET, false, 600000) as Sheet;
+      const sheet = await askObject(sheetRules(lang === "es" ? "Spanish" : "English"), prompt, ["WebSearch", "WebFetch", "Read"], SHEET, { ms: 600000 }) as Sheet;
       if (!sheet?.summary) throw new Error(inLang("La respuesta de Claude llegó incompleta.", "Claude's answer was not complete."));
       sheet.sources = (sheet.sources ?? []).filter(x => /^https:\/\//.test(x.url));
       change(appKey, p => { p.status = "ready"; p.sheet = sheet; p.at = new Date().toISOString(); delete p.error; p.checked = []; p.chat.sid = null; }); // a new sheet: the study chat starts over with it, keeping what was said
@@ -192,7 +192,7 @@ export function prepChat(b: any, signal: AbortSignal): Response {
   const row = application(appKey), ev = interviewOf(appKey, p.eventId), cv = cvOf(row);
   const file = promptFile(tutorRules(p, row, ev, cv.pdf));
   const cmd = [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--tools", "Read", "WebSearch", "WebFetch", "--allowedTools", "Read", "WebSearch", "WebFetch",
+    "--tools", "Read", "WebSearch", "WebFetch", "--allowedTools", "WebSearch", "WebFetch", "--add-dir", ROOT, // Read: the data folder only (the CV), never the whole computer
     "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--append-system-prompt-file", file];
   // After a new sheet the conversation starts over (Claude Code keeps the first instructions), told what was said.
   const said = p.chat.turns.slice(-8).map(t => `${t.role === "user" ? "Them" : "You"}: ${t.text.slice(0, 1500)}`).join("\n\n");

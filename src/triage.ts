@@ -15,7 +15,24 @@ const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(.
 import { addCost, costAs, logRun, type Kind } from "./costs";
 
 /* ---------------- AI triage: read every candidate posting and keep only the really interesting ones ---------------- */
-export let triage: any = { running: false }, sortAgain = false;
+export let triage: any = { running: false };
+/** What was asked for while a triage was running: done when it ends (until 1.30 it was dropped, so the postings of a
+ *  second search, or the ones a question's answer sends back, waited for the next search). The widest scope wins. */
+type Scope = "fresh" | "pending" | "all" | "keys";
+type Waiting = { scope: Exclude<Scope, "keys"> | null; keys: string[] };
+const WIDTH = { fresh: 1, pending: 2, all: 3 } as const;
+export const NOTHING_WAITS: Waiting = { scope: null, keys: [] };
+/** One more request on what waits: postings by key add up, of the other scopes the widest stays. */
+export function waitAlso(w: Waiting, scope: Scope, keys: string[] = []): Waiting {
+  return scope === "keys" ? { ...w, keys: [...new Set([...w.keys, ...keys])] } : { ...w, scope: !w.scope || WIDTH[scope] > WIDTH[w.scope] ? scope : w.scope };
+}
+let again = NOTHING_WAITS;
+/** Starts what waited (the run for keys then waits again, behind the wider one). */
+function runWaiting() {
+  const { scope, keys } = again; again = NOTHING_WAITS;
+  if (scope) runTriage(scope).catch(() => {});
+  if (keys.length) runTriage("keys", keys).catch(() => {});
+}
 /** Whether a Radar search found this posting (it is marked "linkedin-search" and so on): only those are judged right after a
  *  search. Read when it runs, not when this file loads: jobs.ts and this file import each other. */
 const searched = (portal: string) => SCRAPE_PORTALS.some(k => portal === `${k}-search`);
@@ -59,7 +76,7 @@ export async function claudeJson(prompt: string, o: { items?: number; kind?: Kin
 }
 export async function claudeList(base: string[], file: string, prompt: string, items = 0, kind: Kind = "triage", model = ""): Promise<any[]> {
   const cmd = [...base, "-p", ...(model ? ["--model", model] : []), "--output-format", "json", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
-    "--system-prompt-file", file, "--setting-sources", ""];
+    "--system-prompt-file", file, "--setting-sources", "", "--no-session-persistence"];
   const proc = Bun.spawn(cmd, { ...spawnQuiet, cwd: require("node:os").tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv() }); // one question, no tools: no prompt cache (see claudeEnv)
   (proc.stdin as any).write(prompt); (proc.stdin as any).end();
   const timer = setTimeout(() => { try { proc.kill(); } catch {} }, 8 * 60000);
@@ -121,8 +138,8 @@ export async function rescueTitles(keys: string[]): Promise<number> {
   for (const k of back) { const e = doc.seen[k]; if (droppedByWords(e)) { Object.assign(e, { status: "new", fit: "medium", rescued: "titles" }); n++; } }
   writeSeen(doc); return n;
 }
-export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", keys: string[] = []): Promise<any> {
-  if (triage.running) { sortAgain ||= scope === "all"; return triage; }
+export async function runTriage(scope: Scope, keys: string[] = []): Promise<any> {
+  if (triage.running) { again = waitAlso(again, scope, keys); return triage; }
   claudeCmd();
   const seen = readSeen().seen; const tracked = trackerMatcher();
   // "fresh" = every posting a Radar search stored as relevant that Claude has not judged yet (robust to a second
@@ -199,8 +216,8 @@ export async function runTriage(scope: "fresh" | "pending" | "all" | "keys", key
       logRun({ scope, read: items.length, closed: triage.closed, copied: triage.copied ?? 0, firstLookNo: triage.firstNo ?? 0, careful: careful.length, interesting: triage.interesting, maybe: triage.maybe, usd: triage.cost });
       await comparePostings().catch(() => {});
       triage = { ...triage, running: false, phase: "done", finishedAt: new Date().toISOString() };
-      if (sortAgain) { sortAgain = false; runTriage("all").catch(() => {}); }
     } catch (e: any) { triage = { ...triage, running: false, phase: "failed", failed: String(e?.message ?? e) }; }
+    runWaiting();
   })();
   return triage;
 }
