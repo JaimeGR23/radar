@@ -152,7 +152,7 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   // command catalogue and no settings of the folder or of the user (a user plugin added ~1,300 tokens to every message,
   // 2026-12-08; the old repo's commands, skills and permissions ~2,700, 2026-12-13). CLAUDE.md in the folder still loads.
   const cmd = [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--tools", "Read", "Grep", "Glob", "--allowedTools", "Read", "Grep", "Glob", "--disallowedTools", ...RADAR_DENIED,
+    "--tools", "Read", "Grep", "Glob", "--disallowedTools", ...RADAR_DENIED, // the read tools need no grant inside the data folder (the working one), and outside it they get none
     "--strict-mcp-config", "--disable-slash-commands", "--append-system-prompt-file", file, "--setting-sources", ""];
   const read = await postingNotes(message).catch(() => "");
   return claudeStream(cmd, data.text + read, signal, { file, sid, kind: "chat", onDone: r => { if (!r.error) told.set(r.sessionId, data.told); } });
@@ -160,7 +160,10 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
 
 /* ---------------- Radar's own application run (src/apply-flow.ts) ---------------- */
 const APPLY_TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep", "Agent", "WebSearch", "WebFetch"];
-const APPLY_ALLOWED = ["Read", "Edit", "Write", "Glob", "Grep", "Agent(radar-reviewer)", "WebSearch", "WebFetch", "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(cp:*)", "Bash(ls:*)", "Bash(tail:*)"];
+// No file tool is granted by name: that would open every file of the computer to a run that reads text from the web
+// (2026-12-14, a bare "Write" wrote outside the folder). Inside the data folder, the working one, reading needs no
+// grant and acceptEdits lets it write; outside it every file tool is refused.
+const APPLY_ALLOWED = ["Agent(radar-reviewer)", "WebSearch", "WebFetch", "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(cp:*)", "Bash(ls:*)", "Bash(tail:*)"];
 // The built-in sub-agents would run on the main model: the one review is radar-reviewer, on a cheaper one.
 const APPLY_DENIED = [...RADAR_DENIED, "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Agent(statusline-setup)", "Agent(claude-code-guide)"];
 /** Session id -> its plan: the person's answers in the same run (continue after a warning, a change to the letter) go on with it. */
@@ -189,7 +192,7 @@ function runApply(plan: Plan, input: string, sid: string, signal: AbortSignal, n
 }
 /** Session id -> its form: the person's later messages (fix a field, they logged in) go on with the same browser. */
 const forms = new Map<string, FillPlan>();
-const FILL_ALLOWED = ["Read", "Glob", "Grep", "Bash(agent-browser:*)", `Bash(node ${CODE_SCRIPT})`];
+const FILL_ALLOWED = ["Bash(agent-browser:*)", `Bash(node ${CODE_SCRIPT})`];
 /** Filling a form is clicking and typing what was already written: a cheaper model does it (2026-11/12 on the repo's
  *  /fill-form: 30 to 50 turns, $3 to $5 a form, with a full page snapshot at every turn). */
 function runFill(plan: FillPlan, input: string, sid: string, signal: AbortSignal): Response {

@@ -127,7 +127,7 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
     `Talk to them in ${lang}. Progress notes: one short line per step.`,
     "Never commit or push with git, never send emails or messages, never submit an application.",
     ...(ctx?.redo ? ["They chose \"Prepare again\": write the documents anew even though they exist."] : []),
-    "", APPLY.replace("{{given}}", given).replaceAll("{{root}}", ROOT.replace(/\\/g, "/")),
+    "", APPLY.replace("{{given}}", () => given).replaceAll("{{root}}", () => ROOT.replace(/\\/g, "/")), // a function: a "$$" or "$&" in the text stays as it is
   ].join("\n") + personBlock();
   return { system, message: `Prepare the application for this posting: ${url}`, agents: JSON.stringify({ "radar-reviewer": { description: "Reviews one drafted job application: company research, factual grounding against the candidate's sources, targeting and style. Returns edits and research as text; cannot edit files.", prompt: REVIEWER, tools: ["Read", "Grep", "Glob", "WebSearch", "WebFetch"], model: "sonnet" } }), url, screened, postingFile, company, role };
 }
@@ -189,6 +189,6 @@ export function planFill(message: string, ctx: any): FillPlan | { prepareFirst: 
   const lang = ctx?.lang === "es" ? "Spanish" : "English";
   const system = ["You are running inside Radar, the person's local job-search app; they read your messages in its chat panel and answer there.",
     `Talk to them in ${lang}. Progress notes: one short line per page.`, "Never commit or push with git, never send emails or messages.", "",
-    FILL.replace("{{given}}", given).replace("{{code}}", codesReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n") + personBlock();
+    FILL.replace("{{given}}", () => given).replace("{{code}}", () => codesReady() ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.` : "")].join("\n") + personBlock();
   return { system, message: `Fill the application form: ${a.form}`, key: app.key };
 }

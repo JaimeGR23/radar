@@ -4,6 +4,15 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.30.0", es: [
+    "Más seguridad: cuando Claude prepara una candidatura, rellena un formulario o te contesta en el chat, solo puede abrir y guardar archivos dentro de tu carpeta de Radar. Antes podía hacerlo en cualquier carpeta del ordenador.",
+    "Las preguntas sueltas a Claude (valorar ofertas, leer correos, escribir respuestas) ya no dejan una copia guardada en tu ordenador.",
+    "Si respondes a una pregunta o haces otra búsqueda mientras Claude aún está valorando ofertas, ahora las valora en cuanto termina. Antes se quedaban sin valorar hasta la búsqueda siguiente.",
+  ], en: [
+    "Safer: when Claude prepares an application, fills a form or answers you in the chat, it can only open and save files inside your Radar folder. Before, it could do so in any folder of the computer.",
+    "One-off questions to Claude (judging postings, reading emails, writing answers) no longer leave a copy saved on your computer.",
+    "If you answer a question or search again while Claude is still judging postings, it now judges them as soon as it finishes. Before, they waited unjudged until the next search.",
+  ] },
   { version: "1.29.0", es: [
     "Cuando Claude duda de una oferta por algo de tus gustos que tu perfil no aclara, te lo pregunta en Ofertas: Sí, No o Depende. Tu respuesta queda como criterio y vuelve a mirar las ofertas que tenían esa duda.",
     "Si le pides al chat que haga algo siempre («pregúntame antes de cambiar la búsqueda»), lo recuerda en todas las conversaciones, también después de actualizar. Lo ves y lo quitas en «Qué busco».",
