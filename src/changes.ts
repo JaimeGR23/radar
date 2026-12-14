@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.31.0", es: [
+    "Cuando un correo te cita a una entrevista, Radar apunta también quién te entrevista y por dónde (Meet, Teams, teléfono...). Así la preparación de la entrevista puede buscar información sobre esa persona.",
+    "Si tenías una entrevista apuntada sin hora y llega el correo que la confirma, Radar completa esa misma entrevista en vez de añadir otra al lado.",
+  ], en: [
+    "When an email invites you to an interview, Radar also notes who will interview you and where (Meet, Teams, phone...). The interview preparation can then look up that person.",
+    "If you had an interview noted without a time and the email confirming it arrives, Radar completes that same interview instead of adding a second one next to it.",
+  ] },
   { version: "1.30.0", es: [
     "Más seguridad: cuando Claude prepara una candidatura, rellena un formulario o te contesta en el chat, solo puede abrir y guardar archivos dentro de tu carpeta de Radar. Antes podía hacerlo en cualquier carpeta del ordenador.",
     "Las preguntas sueltas a Claude (valorar ofertas, leer correos, escribir respuestas) ya no dejan una copia guardada en tu ordenador.",
