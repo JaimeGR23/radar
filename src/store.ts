@@ -31,16 +31,21 @@ export function parseCsv(text: string, sep = ","): string[][] {
       if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
       else f += c;
     } else if (c === '"') q = true;
-    else if (c === sep) { row.push(f); f = ""; }
+    else if (c === sep) { row.push(unsafeCell(f)); f = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(f); f = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = [];
+      row.push(unsafeCell(f)); f = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = [];
     } else f += c;
   }
-  if (f !== "" || row.length) { row.push(f); if (row.length > 1 || row[0] !== "") rows.push(row); }
+  if (f !== "" || row.length) { row.push(unsafeCell(f)); if (row.length > 1 || row[0] !== "") rows.push(row); }
   return rows;
 }
-const quote = (v: string) => /[",\n\r]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+/** A cell Excel would run as a formula (=, +, -, @, tab or CR first: a posting's title is written by strangers) gets an
+ *  apostrophe in front, which Excel shows as text; parseCsv takes it off again. Plain numbers stay as they are (2026 audit). */
+const FORMULA = /^[=+\-@\t\r]/, NUMBER = /^[+-]?\d+([.,]\d+)*%?$/;
+export const safeCell = (v: string) => FORMULA.test(v) && !NUMBER.test(v) ? "'" + v : v;
+const unsafeCell = (v: string) => /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v;
+const quote = (raw: string) => { const v = safeCell(raw); return /[",\n\r]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 export const toCsv = (rows: string[][]) => rows.map(r => r.map(v => quote(v ?? "")).join(",")).join("\n") + "\n";
 
 export type Row = Record<string, string>;
