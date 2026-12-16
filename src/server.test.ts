@@ -439,6 +439,10 @@ describe("audit fixes", () => {
     const { privateAddress, publicUrl } = require("./posting");
     for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.0.1"]) expect(privateAddress(ip)).toBe(true);
     for (const ip of ["8.8.8.8", "172.32.0.1", "2a00:1450::1"]) expect(privateAddress(ip)).toBe(false);
+    // IPv6 that carries a private IPv4 inside, tunnels and reserved ranges (2026 audit)
+    for (const ip of ["::127.0.0.1", "::7f00:1", "64:ff9b::7f00:1", "64:ff9b::192.168.0.1", "64:ff9b:1::1", "2002:7f00:1::", "2002:c0a8:101::1", "2001:0:4136:e378::1", "2001:db8::1", "ff02::1",
+      "::ffff:7f00:1", "198.18.0.1", "192.0.0.1", "203.0.113.5", "999.1.1.1", "not-an-ip"]) expect(privateAddress(ip)).toBe(true);
+    for (const ip of ["64:ff9b::8.8.8.8", "2002:808:808::1", "::ffff:8.8.8.8", "2606:4700::1111"]) expect(privateAddress(ip)).toBe(false);
     for (const url of ["https://127.0.0.1/", "https://localhost:8080/", "https://radar.localhost/", "https://[::1]/", "http://8.8.8.8/", "nonsense"]) expect(await publicUrl(url)).toBe(false);
     expect(await publicUrl("https://8.8.8.8/jobs")).toBe(true);
   });

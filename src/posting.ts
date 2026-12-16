@@ -4,15 +4,36 @@ import { isIP } from "node:net";
 export type PostingText = { text: string | null; location: string | null; closed: boolean; source: string; error?: string | null };
 const MAX = 12000;
 const UA = { "user-agent": "Mozilla/5.0 (compatible; Radar job search; personal use)", "accept-language": "en,es;q=0.8" };
-/** Addresses of this computer or its local network: a posting's link must never lead Radar there. */
+/** Addresses of this computer or its local network, or reserved ones: a posting's link must never lead Radar there.
+ *  IPv6 forms that carry an IPv4 address inside (mapped, compatible, NAT64, 6to4) are judged by that address, and
+ *  Teredo, which tunnels to an address the guard cannot see, is refused (2026 audit). */
+function private4(a: number, b: number, c: number): boolean {
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168)
+    || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224;
+}
+/** The eight 16-bit groups of an IPv6 address (with an IPv4 tail turned into two groups), or null if it is not one. */
+function groups6(ip: string): number[] | null {
+  let s = ip.toLowerCase().replace(/%.*$/, "");
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (v4) { const n = v4.slice(1).map(Number); if (n.some(x => x > 255)) return null; s = s.slice(0, v4.index) + ((n[0] << 8) | n[1]).toString(16) + ":" + ((n[2] << 8) | n[3]).toString(16); }
+  const halves = s.split("::"); if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [], tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0; if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+  const all = [...head, ...Array(fill).fill("0"), ...tail]; if (all.length !== 8 || all.some(g => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return all.map(g => parseInt(g, 16));
+}
 export function privateAddress(ip: string): boolean {
-  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/i.exec(ip);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || a >= 224;
-  }
-  const v6 = ip.toLowerCase();
-  return v6 === "::" || v6 === "::1" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith("::ffff:");
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
+  if (v4) { const n = v4.slice(1).map(Number); return n.some(x => x > 255) || private4(n[0], n[1], n[2]); }
+  const g = groups6(ip); if (!g) return true; // not an address Radar understands: never go there
+  const inner = (hi: number, lo: number) => private4(hi >> 8, hi & 255, lo >> 8);
+  if (g.slice(0, 6).every(x => x === 0)) return true; // ::, ::1 and IPv4-compatible ::a.b.c.d
+  if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return inner(g[6], g[7]); // ::ffff:a.b.c.d
+  if (g[0] === 0x64 && g[1] === 0xff9b) return g[2] === 1 || inner(g[6], g[7]); // NAT64 (64:ff9b::/96), local NAT64 (64:ff9b:1::/48)
+  if (g[0] === 0x2002) return inner(g[1], g[2]); // 6to4
+  if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo
+  if (g[0] === 0x2001 && g[1] === 0xdb8) return true; // documentation
+  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00; // unique local, link local, multicast
 }
 /** Only public https addresses: no localhost, no private networks, checked on every redirect. */
 export async function publicUrl(url: string): Promise<boolean> {
