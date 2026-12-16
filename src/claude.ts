@@ -1,5 +1,5 @@
 /** Claude Code on this computer: finding it, installing and signing in, and one-shot questions with a JSON answer. */
-import { rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HttpError, spawnQuiet } from "./store";
@@ -125,10 +125,13 @@ export function onceFlags(tools: readonly string[], dir: string): string[] {
   const web = tools.filter(t => !FILE_TOOLS.includes(t));
   return ["--tools", tools.join(","), ...(web.length ? ["--allowedTools", web.join(",")] : []), ...(web.length < tools.length ? ["--add-dir", dir] : []), "--no-session-persistence"];
 }
+/** The folder a one-off question runs in: an empty one of its own. Claude Code's file tools may read the folder they
+ *  run in without asking, and the system's temporary folder holds other programs' files (2026 audit). */
+export const askFolder = () => mkdtempSync(join(tmpdir(), "radar-ask-"));
 async function askOnce(system: string, prompt: string, tools: string[], schema: object | undefined, { ms = 235000, reuse = false }: Ask): Promise<any> {
-  const base = claudeCmd(), file = promptFile(system);
+  const base = claudeCmd(), file = promptFile(system), cwd = askFolder();
   const proc = Bun.spawn([...base, "-p", "--output-format", "json", ...onceFlags(tools, ROOT), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
-    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
+    { ...spawnQuiet, cwd, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
   try {
@@ -138,6 +141,6 @@ async function askOnce(system: string, prompt: string, tools: string[], schema: 
     if (res.is_error) throw new HttpError(502, String(res.result ?? "Claude could not answer").slice(0, 300));
     if (res.structured_output) return res.structured_output;
     const text = String(res.result ?? ""); try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw new HttpError(502, "Claude's answer was not complete. Try again."); }
-  } finally { clearTimeout(timer); rmSync(file, { force: true }); asking--; }
+  } finally { clearTimeout(timer); rmSync(file, { force: true }); rmSync(cwd, { recursive: true, force: true }); asking--; }
 }
 export let asking = 0;
