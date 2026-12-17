@@ -1795,6 +1795,7 @@ const TIPS = () => ({
   "#f-copy": L2("Copia los huecos para pegarlos en un correo", "Copies the free times to paste in an email"),
   "#f-avail": L2("Las horas en las que puedes hacer entrevistas", "The hours when you can do interviews"),
   "#ch-new": L2("Empieza otra conversación con Claude", "Starts another conversation with Claude"),
+  "#ch-mem": L2("Lo que el chat recuerda de un día para otro", "What the chat remembers from one day to the next"),
   [L2("CV y carta", "CV and letter")]: L2(
     "Claude prepara un CV, una carta y un mensaje para esta oferta",
     "Claude prepares a CV, a letter and a message for this posting",

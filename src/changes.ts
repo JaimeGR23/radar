@@ -8,9 +8,13 @@ export const CHANGES: Change[] = [
     version: "1.34.0",
     es: [
       "Los correos y mensajes que Radar te prepara (respuestas, seguimientos, LinkedIn y los del chat) suenan más a ti y menos a texto de IA: van al grano, sin frases de plantilla, sin guiones largos y con tu forma de saludar y despedirte.",
+      "El chat recuerda lo que le cuentas de un día para otro (un día libre, un viaje, una decisión) y apunta los días libres en tus horarios sin que pulses nada. Lo ves y lo borras en «Memoria», arriba del chat.",
+      "La búsqueda de ofertas enseña sus tres pasos (buscar, leer y valorar), en qué web y qué está buscando en cada momento y cuánto le queda, con una sola barra que solo avanza.",
     ],
     en: [
       "The emails and messages Radar drafts for you (answers, follow-ups, LinkedIn and the chat's) sound more like you and less like AI text: straight to the point, no stock phrases, no long dashes, and your own way of greeting and signing off.",
+      "The chat remembers what you tell it from one day to the next (a day off, a trip, a decision) and puts days off in your hours without a click. See and remove it in “Memory”, at the top of the chat.",
+      "The postings search shows its three steps (search, read and judge), which site and what it is searching right now and how long is left, with one bar that only moves forward.",
     ],
   },
   {

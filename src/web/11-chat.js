@@ -332,6 +332,14 @@ function describeAction(a) {
   if (a.type === "check_mail") return L2("Revisar el correo", "Check email");
   if (a.type === "remember") return L2("Lo recordaré siempre", "I will always remember") + ": " + String(a.text || "").slice(0, 160);
   if (a.type === "forget") return L2("Olvidado", "Forgotten") + ": " + String(a.text || "").slice(0, 160);
+  if (a.type === "keep_fact")
+    return (
+      L2("Lo recordaré", "I will remember") +
+      (a.until ? ` (${L2("hasta el", "until")} ${fmtYmd(a.until, { day: "numeric", month: "short" })})` : "") +
+      ": " +
+      String(a.text || "").slice(0, 160)
+    );
+  if (a.type === "forget_fact") return L2("Ya no lo recuerdo", "No longer kept") + ": " + String(a.text || "").slice(0, 160);
   return JSON.stringify(a).slice(0, 160);
 }
 /** What a set_availability action changes, in words; and the availability after it. */
@@ -383,11 +391,14 @@ const AUTO = [
   "check_mail",
   "remember",
   "forget",
+  "keep_fact",
+  "forget_fact",
+  "set_availability",
 ]; // the user just asked for these in the chat
 /** Changes to what Radar keeps (the profile the CVs are written from, the search, the rules every chat follows): applied
  *  at once only when the answer read nothing written by others. After a posting or a page was read in that turn, they
  *  wait for a click, so text hidden in a posting cannot rewrite the profile or leave a standing rule (2026 audit). */
-const KEEPS = ["set_profile", "set_search", "remember"];
+const KEEPS = ["set_profile", "set_search", "remember", "keep_fact", "set_availability"];
 const autoApply = (a, readOthers) => AUTO.includes(a.type) && !(readOthers && KEEPS.includes(a.type));
 /** Did this turn read anything written by others: a tool call (a posting file, a page) or a link in the message? */
 const readOthers = (sent, tools) => tools > 0 || /https?:\/\//i.test(String(sent || ""));
@@ -420,6 +431,19 @@ async function applyAction(a) {
       }
       if (a.type === "open_profile") {
         setView("profile");
+        return true;
+      }
+      if (a.type === "keep_fact" || a.type === "forget_fact") {
+        await api("/api/chat/facts", {
+          method: "POST",
+          body: JSON.stringify(a.type === "keep_fact" ? { add: a.text, until: a.until } : { remove: a.text }),
+        });
+        return true;
+      }
+      if (a.type === "set_availability") {
+        await api("/api/settings", { method: "POST", body: JSON.stringify({ availability: nextAvail(a) }) });
+        state.finder = null;
+        await load();
         return true;
       }
       if (a.type === "remember" || a.type === "forget") {
@@ -476,14 +500,6 @@ async function applyAction(a) {
     }
     toast(L2("No encuentro esa oferta", "I cannot find that posting"));
     return false;
-  }
-  if (a.type === "set_availability") {
-    const ok = await write(
-      () => api("/api/settings", { method: "POST", body: JSON.stringify({ availability: nextAvail(a) }) }),
-      L2("Horarios cambiados", "Hours changed"),
-    );
-    if (ok) state.finder = null;
-    return ok;
   }
   if (a.type === "draft_email") {
     try {
@@ -582,7 +598,7 @@ function withEarlier(text) {
           .slice(0, 1500)}`,
     );
   return said.length
-    ? `Earlier in this conversation, before Radar was updated (for context only: what you said then about what you cannot do may be out of date, today's instructions apply):\n${said.join("\n\n")}\n\nNow the user says:\n${text}`
+    ? `Earlier in this conversation, before Radar had to start it again (an update, a task in work mode, an expired session). For context only: what you said then about what you cannot do may be out of date, today's instructions apply:\n${said.join("\n\n")}\n\nNow the user says:\n${text}`
     : text;
 }
 function saveChat() {
@@ -782,10 +798,9 @@ async function askClaude(text) {
   if (innerWidth <= 1100 && state.view !== "chat") setView("chat");
   // Claude Code keeps the first message's instructions for a whole conversation: after an update, a new one, told what was said
   let send = text;
-  if (chat.mode === "chat" && chat.sessionId && chat.sessionVer !== (state.app?.version || null)) {
-    chat.sessionId = null;
-    send = withEarlier(text);
-  }
+  if (chat.mode === "chat" && chat.sessionId && chat.sessionVer !== (state.app?.version || null)) chat.sessionId = null;
+  // a new Claude Code conversation for the same chat (after an update, a task, an expired one): told what was said
+  if (chat.mode === "chat" && !chat.sessionId) send = withEarlier(text);
   chat.turns.push({ role: "user", content: text });
   saveChat();
   chat.busy = true;

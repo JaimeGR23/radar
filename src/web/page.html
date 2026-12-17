@@ -79,9 +79,9 @@
         <div class="seg" role="group" style="margin-left:auto"><button id="jm-top" aria-pressed="true" data-i18n="jmTop"></button><button id="jm-search" aria-pressed="false" data-i18n="jmSearch"></button></div></div>
       <div id="jobs-top">
         <div class="scrape-card" id="scrape-card">
-          <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div>
-            <div class="sc-prog" id="sc-prog" hidden><div class="sc-bar"><span id="sc-bar"></span></div><div class="sc-msg" id="sc-msg"></div></div></div>
+          <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div></div>
           <div class="sc-acts"><button class="btn primary" id="sc-btn" data-i18n="scGo"></button><button class="btn" id="sc-cfg" data-i18n="scCfg"></button><button class="btn" id="sc-al"></button></div>
+          <div class="sc-prog" id="sc-prog" hidden><ol class="sc-steps" id="sc-steps"></ol><div class="sc-track" id="sc-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="sc-bar"></span></div><div class="sc-now" id="sc-now"></div><div class="sc-msg" id="sc-msg"></div><div class="sc-sites" id="sc-sites"></div></div>
         </div>
         <div id="picks"></div>
         <div hidden><div class="chips" id="jobs-chips"></div><select id="jsort"></select><input type="search" id="jq"><b id="jobs-head"></b><span id="jobs-head-sub"></span><div id="jobs-list"></div></div>
@@ -221,6 +221,7 @@
     <div class="ch-h">
       <svg class="ch-star" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l1.9 5.2 5.6.2-4.4 3.4 1.6 5.4L10 12.5l-4.7 3.2 1.6-5.4L2.5 6.9l5.6-.2z" fill="var(--amber)"/></svg>
       <h2 data-i18n="askClaude"></h2>
+      <button class="btn small" id="ch-mem" data-i18n="chatMem"></button>
       <button class="btn small" id="ch-new" data-i18n="newChat"></button>
     </div>
     <div class="ch-use" id="ch-use" hidden></div>

@@ -179,6 +179,9 @@ async function firstLook(items: any[], of: string): Promise<any[]> {
     batches: any[][] = [];
   for (let i = 0; i < items.length; i += 15) batches.push(items.slice(i, i + 15));
   triage.phase = "first-look";
+  triage.toLook = items.length; // for the window's progress: looked at of toLook, then judged of toJudge
+  triage.looked = 0;
+  triage.lookFrom = new Date().toISOString();
   await Promise.all(
     [0, 1, 2].map(async () => {
       while (batches.length) {
@@ -218,6 +221,7 @@ async function firstLook(items: any[], of: string): Promise<any[]> {
           triage.firstNo = (triage.firstNo ?? 0) + 1;
         }
         writeSeen(doc);
+        triage.looked += batch.length;
       }
     }),
   );
@@ -407,6 +411,8 @@ export async function runTriage(scope: Scope, keys: string[] = []): Promise<any>
       // cache; without the cache, which costs more than it saves for one question, that only made the triage slower.)
       const batches: any[][] = [];
       for (let i = 0; i < careful.length; i += 10) batches.push(careful.slice(i, i + 10));
+      triage.toJudge = careful.length;
+      triage.judgeFrom = new Date().toISOString();
       const asks: { key: string; ask: string }[] = []; // doubts about what they want: questions for them (questions.ts)
       const judge = async () => {
         const batch = batches.shift()!;

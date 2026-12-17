@@ -689,7 +689,8 @@ export function auditSites(): Promise<SitesDoc | null> {
   }));
 }
 
-export async function runScrape(rejudge = false): Promise<any> {
+/** `began`: when this search started, if it first chose its job sites (one clock for the whole search). */
+export async function runScrape(rejudge = false, began?: string): Promise<any> {
   if (scrape.running) {
     searchAgain ||= rejudge;
     return scrape;
@@ -710,11 +711,12 @@ export async function runScrape(rejudge = false): Promise<any> {
       current: "",
       errors: [],
     };
+    const began = scrape.startedAt;
     auditSites()
       .catch(e => console.error("Sites:", e?.message))
       .finally(() => {
         scrape = { running: false };
-        runScrape(rejudge).catch(e => {
+        runScrape(rejudge, began).catch(e => {
           scrape = { running: false, failed: String(e?.message ?? e) };
         });
       });
@@ -726,7 +728,8 @@ export async function runScrape(rejudge = false): Promise<any> {
   if (!tasks.length) throw new HttpError(400, "Nothing to search yet: set what you are looking for in “What I search for”.");
   scrape = {
     running: true,
-    startedAt: new Date().toISOString(),
+    startedAt: began ?? new Date().toISOString(),
+    searchFrom: new Date().toISOString(),
     days,
     total: tasks.length,
     done: 0,
@@ -734,7 +737,11 @@ export async function runScrape(rejudge = false): Promise<any> {
     bad: 0,
     current: "",
     errors: [] as string[],
+    portals: {} as Record<string, { total: number; done: number; found: number; bad: number }>,
   };
+  /** Each job site's share of the run, for the window's progress: searches done of planned, postings found, failures. */
+  const portalOf = (task: { label: string }) => (scrape.portals[task.label.split(" · ")[0]] ??= { total: 0, done: 0, found: 0, bad: 0 });
+  for (const t of tasks) portalOf(t).total++;
   const results: { portal: string; label: string; r: any }[] = [];
   const known = new Set<string>();
   for (const v of Object.values<any>(readSeen().seen)) if (v.url) known.add(canonUrl(v.url));
@@ -749,24 +756,29 @@ export async function runScrape(rejudge = false): Promise<any> {
     } catch {}
     const failed = parsed && boardsFailed(parsed);
     if (failed && scrape.errors.length < 20) scrape.errors.push(`${task.label}: ${failed}`);
+    const site = portalOf(task);
     if (!parsed || failed?.startsWith("all")) {
       scrape.bad++;
+      site.bad++;
       if (!parsed && scrape.errors.length < 20)
         scrape.errors.push(`${task.label}: ${(r.err || r.out).trim().split("\n").pop()?.slice(0, 160) ?? "error"}`);
     } else {
       for (const x of parsed.results ?? []) {
         results.push({ portal: task.portal, label: task.label, r: x });
         scrape.raw++;
+        site.found++;
       }
       const next = deeperPage(task, parsed.results ?? [], cfg, known, planned);
       if (next) {
         tasks.push(next);
         serialQ.push(next);
         scrape.total++;
+        portalOf(next).total++;
         scrape.deeper = (scrape.deeper ?? 0) + 1;
       }
     }
     scrape.done++;
+    site.done++;
   };
   (async () => {
     try {

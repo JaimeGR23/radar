@@ -85,6 +85,7 @@ import {
   writeDoc,
 } from "./application-docs";
 import {
+  chatFacts,
   chatRules,
   currentProfile,
   features,
@@ -786,6 +787,7 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/questions/answer": async ({ body }) =>
     json(await answerQuestion(String(body.id ?? ""), String(body.answer ?? ""), String(body.note ?? ""))),
   "POST /api/chat/rules": async ({ body }) => json(chatRules(body)),
+  "POST /api/chat/facts": async ({ body }) => json(chatFacts(body)),
   "POST /api/jobs/locate": async ({ body }) => json(await locateMissing(Math.max(1, Math.min(200, Number(body.max) || 80)))),
   "POST /api/jobs/save": async ({ body }) => json({ key: saveJob(body) }),
   "POST /api/notes": async ({ body }) => json({ id: upsertNote(body) }),
