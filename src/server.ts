@@ -151,6 +151,21 @@ export const sessionToken = () => SESSION;
 export const runningToken = () => { try { return readFileSync(SESSION_FILE, "utf8").trim(); } catch { return ""; } };
 const sameSecret = (a: string | null | undefined, b: string) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const cookieName = (port: number) => `radar${port}`;
+/** A page of Radar opened in the person's normal browser (the Mac app does it for a CV or a calendar): it goes there with a
+ *  code that works once, for a minute, never with the secret itself, which would stay in that browser's history (#77). */
+const handoffs = new Map<string, { next: string; until: number }>();
+const apiPath = (next: unknown) => { const n = String(next ?? ""); return /^\/api\/[^\\\s]*$/.test(n) ? n : null; };
+export function handoff(next: unknown): string {
+  const to = apiPath(next); if (!to) throw new HttpError(400, "Not a page of Radar");
+  const now = Date.now(); for (const [k, v] of handoffs) if (v.until < now) handoffs.delete(k);
+  if (handoffs.size > 50) throw new HttpError(429, "Too many pages at once");
+  const code = randomBytes(18).toString("hex"); handoffs.set(code, { next: to, until: now + 60_000 }); return code;
+}
+/** The page a code opens, once; null when it was used, is too old or never existed. */
+function handedOff(code: string | null): string | null {
+  const h = code ? handoffs.get(code) : undefined; if (code) handoffs.delete(code);
+  return h && h.until >= Date.now() ? h.next : null;
+}
 export function authorized(req: Request, port: number, token = SESSION): boolean {
   if (sameSecret(req.headers.get("x-radar-token"), token)) return true;
   const cookie = (req.headers.get("cookie") ?? "").split(/;\s*/).find(c => c.startsWith(cookieName(port) + "="));
@@ -250,6 +265,7 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/quit": async () => { notBusy(); setTimeout(quit, 100); return json({ ok: true }); },
   "POST /api/restart": async () => { notBusy(); again(); return json({ ok: true }); }, // the new version asks this one to quit
   "POST /api/window": async () => { showWindow(); return json({ ok: true }); },
+  "POST /api/handoff": async ({ body }) => json({ code: handoff(body.next) }),
   "POST /api/mail/add": async ({ body }) => { await addMailbox(body); return json({ ok: true }); },
   "POST /api/mail/remove": async ({ body }) => { await removeMailbox(String(body.email)); return json({ ok: true }); },
   "POST /api/mail/check": async () => { checkMailboxes(); return json({ progress }); },
@@ -339,10 +355,11 @@ export function startServer(port: number) {
       try {
         checkHost(req);
         const url = new URL(req.url); const p = url.pathname; const m = req.method;
-        // the window's first address carries the secret: keep it in a cookie and show the page without it
-        if (m === "GET" && p === "/" && url.searchParams.has("t")) {
-          if (!sameSecret(url.searchParams.get("t"), SESSION)) throw new HttpError(403, "This window belongs to an older Radar: open Radar again.");
-          const next = url.searchParams.get("next") ?? "", to = /^\/api\/[^\\\s]*$/.test(next) ? next : "/"; // the Mac app opens a CV or a calendar in the normal browser this way
+        // the window's first address carries the secret, and a page handed to the normal browser a code (handoff):
+        // keep the secret in a cookie and show the page without it
+        if (m === "GET" && p === "/" && (url.searchParams.has("t") || url.searchParams.has("c"))) {
+          const key = url.searchParams.has("t"), to = key ? (sameSecret(url.searchParams.get("t"), SESSION) ? "/" : null) : handedOff(url.searchParams.get("c"));
+          if (!to) throw new HttpError(403, key ? "This window belongs to an older Radar: open Radar again." : "This link is old or was already used: open it again from Radar.");
           return new Response(null, { status: 303, headers: { location: to, "cache-control": "no-store", "set-cookie": `${cookieName(srv.port)}=${SESSION}; Path=/; HttpOnly; SameSite=Strict` } });
         }
         if (p.startsWith("/api/") && p !== "/api/ping" && !authorized(req, srv.port)

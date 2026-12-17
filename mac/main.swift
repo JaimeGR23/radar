@@ -54,19 +54,31 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate
 
     // Anything that asks for a new window (a CV, a letter) opens in the normal browser.
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let u = a.request.url { NSWorkspace.shared.open(outside(u)) }
+        if let u = a.request.url { openOutside(u) }
         return nil
     }
-    /// Radar's own address opened in the normal browser carries the key, so that browser may read it too.
-    func outside(_ u: URL) -> URL {
-        guard u.host == "127.0.0.1", let h = home?.absoluteString, h.contains("?t="),
-              let c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return u }
-        let next = c.percentEncodedPath + (c.percentEncodedQuery.map { "?" + $0 } ?? "")
-        return URL(string: h + "&next=" + (next.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) ?? u
+    /// Radar's own page opened in the normal browser goes with a code that works once, for a minute (POST /api/handoff),
+    /// never with the window's key, which would stay in that browser's history.
+    func openOutside(_ u: URL) {
+        guard u.host == "127.0.0.1", let h = home, let port = h.port,
+              let key = URLComponents(url: h, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "t" })?.value,
+              let c = URLComponents(url: u, resolvingAgainstBaseURL: false),
+              let api = URL(string: "http://127.0.0.1:\(port)/api/handoff") else { NSWorkspace.shared.open(u); return }
+        var r = URLRequest(url: api)
+        r.httpMethod = "POST"
+        r.setValue("1", forHTTPHeaderField: "x-radar")
+        r.setValue(key, forHTTPHeaderField: "x-radar-token")
+        r.setValue("application/json", forHTTPHeaderField: "content-type")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["next": c.percentEncodedPath + (c.percentEncodedQuery.map { "?" + $0 } ?? "")])
+        URLSession.shared.dataTask(with: r) { d, _, _ in
+            let answer = d.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            guard let code = answer?["code"] as? String, let to = URL(string: "http://127.0.0.1:\(port)/?c=\(code)") else { return }
+            DispatchQueue.main.async { NSWorkspace.shared.open(to) }
+        }.resume()
     }
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let u = a.request.url else { return decisionHandler(.cancel) }
-        if a.shouldPerformDownload || (u.host != "127.0.0.1" && u.scheme != "about") { NSWorkspace.shared.open(outside(u)); return decisionHandler(.cancel) }
+        if a.shouldPerformDownload || (u.host != "127.0.0.1" && u.scheme != "about") { openOutside(u); return decisionHandler(.cancel) }
         decisionHandler(.allow)
     }
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
