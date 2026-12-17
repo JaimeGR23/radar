@@ -283,6 +283,9 @@ const APPLY_TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep", "Agent", "
 // grant and acceptEdits lets it write; outside it every file tool is refused.
 const APPLY_ALLOWED = [
   "Agent(radar-reviewer)",
+  // Claude Code 2.1.35x gives a run with the Agent tool no WebFetch of its own: it fetches through its built-in
+  // web-fetch agent, whose WebFetch the guard checks like any other (same run, web-guard.ts)
+  "Agent(web-fetch)",
   "WebSearch",
   "WebFetch",
   "Bash(lualatex:*)",
