@@ -4,6 +4,17 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.32.0", es: [
+    "Más seguridad al preparar candidaturas y rellenar formularios: Radar revisa cada orden que Claude quiere ejecutar y bloquea cualquiera que no haga falta (por ejemplo, LaTeX con permiso para ejecutar programas, copiar archivos de fuera de tu carpeta, subir a un formulario algo que no sea tu CV o tu carta, o usar tu propio navegador con tus sesiones).",
+    "Si en una conversación Claude ha leído una oferta, una web o un enlace tuyo, los cambios en tu perfil, en la búsqueda o en las normas del chat esperan a que pulses el botón. Así un texto escondido en una oferta no puede cambiarlos por su cuenta.",
+    "El archivo de candidaturas ya no puede llevar fórmulas peligrosas para Excel escondidas en el nombre de una oferta.",
+    "Para preparar candidaturas y rellenar formularios hace falta Claude Code 2.1.325 o posterior (se actualiza solo).",
+  ], en: [
+    "Safer when preparing applications and filling forms: Radar checks every command Claude wants to run and blocks any that is not needed (for example LaTeX allowed to run programs, copying files from outside your folder, uploading anything other than your CV or letter to a form, or using your own browser with your sign-ins).",
+    "If Claude read a posting, a web page or a link of yours in a conversation, changes to your profile, your search or the chat's rules wait for you to press the button. So text hidden in a posting cannot change them on its own.",
+    "The applications file can no longer carry formulas hidden in a posting's name that would be dangerous in Excel.",
+    "Preparing applications and filling forms needs Claude Code 2.1.325 or later (it updates itself).",
+  ] },
   { version: "1.31.0", es: [
     "Cuando un correo te cita a una entrevista, Radar apunta también quién te entrevista y por dónde (Meet, Teams, teléfono...). Así la preparación de la entrevista puede buscar información sobre esa persona.",
     "Si tenías una entrevista apuntada sin hora y llega el correo que la confirma, Radar completa esa misma entrevista en vez de añadir otra al lado.",
