@@ -102,7 +102,9 @@ try {
   let where = "start";
   page.on("Runtime.exceptionThrown", p => problems.push(`[${where}] script error: ${p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text}`.slice(0, 600)));
   page.on("Runtime.consoleAPICalled", p => { if (p.type === "error") problems.push(`[${where}] console.error: ${p.args?.map((a: any) => a.value ?? a.description).join(" ")}`.slice(0, 600)); });
-  await page.send("Runtime.enable"); await page.send("Page.enable");
+  // a script the Content Security Policy refuses (an inline one without its hash) only shows in the browser's log
+  page.on("Log.entryAdded", p => { if (/Content Security Policy/i.test(p.entry?.text ?? "")) problems.push(`[${where}] ${p.entry.text}`.slice(0, 600)); });
+  await page.send("Runtime.enable"); await page.send("Page.enable"); await page.send("Log.enable");
   const js = async (expr: string) => { const r = await page!.send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const shot = async (name: string) => { const r = await page!.send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(out, name + ".png"), Buffer.from(r.data, "base64")); };
   const size = (w: number, hgt: number) => page!.send("Emulation.setDeviceMetricsOverride", { width: w, height: hgt, deviceScaleFactor: 1, mobile: false });

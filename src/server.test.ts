@@ -151,6 +151,14 @@ test("the window's script has no syntax errors", async () => {
   expect(() => new Function(SCRIPT)).not.toThrow();
 });
 
+test("only the window's own two inline scripts may run: no 'unsafe-inline' for scripts", async () => {
+  const { INDEX_HTML: html, SCRIPT_HASHES } = await import("./web/page");
+  const { createHash } = require("node:crypto");
+  expect(SCRIPT_HASHES).toHaveLength(2);
+  expect(SCRIPT_HASHES).toContain(`'sha256-${createHash("sha256").update(html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"))).digest("base64")}'`);
+  expect(html).not.toMatch(/<[^>]+\son[a-z]+\s*=/i); // an on...= attribute would no longer run
+});
+
 describe("documents, alerts and updates", () => {
   const { docHtml, readDoc, setText } = require("./docs");
   const answer = { lang: "es", headline: "TCAE", summary: "Hola", sections: [{ title: "Experiencia", items: [{ title: "<b>x</b>", place: "", dates: "", points: "uno" }] }], letter: { greeting: "Hola", paragraphs: ["a"], closing: "Adiós" }, message: "m" };

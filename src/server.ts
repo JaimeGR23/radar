@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
-import { INDEX_HTML } from "./web/page";
+import { INDEX_HTML, SCRIPT_HASHES } from "./web/page";
 import { chatMeeting, discardChat, newChat, importMessages, markChat, pasteChat, restoreChat, think } from "./chats";
 import { copyOldFiles, findOldData, officeText, oldData } from "./profile";
 import { type Doc, docHtml, letterText, setText } from "./docs";
@@ -182,7 +182,7 @@ function openExternal(raw: string) {
 
 /* ---------------- the API: one line per address ---------------- */
 /** The window itself. */
-const page = () => new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'" } });
+const page = () => new Response(INDEX_HTML as unknown as string, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": `default-src 'self'; script-src 'self' ${SCRIPT_HASHES.join(" ")}; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'` } });
 /** What a route gets: the request, its address, and the JSON it sent (empty for GET, and for the routes in RAW, which read the request themselves). */
 type Ctx = { req: Request; url: URL; body: any };
 /** Routes whose request is not JSON (a picture, a file) or that read it themselves. */
