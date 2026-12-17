@@ -549,7 +549,8 @@ function scrapeModel(sc) {
     trAfter =
       at(tr.startedAt) && at(st.finishedAt) && at(tr.startedAt) >= at(st.finishedAt) - 1000 && at(tr.startedAt) - at(st.finishedAt) < 15000,
     trMine = tr.running || ((tr.phase === "done" || tr.phase === "failed") && at(tr.finishedAt) >= at(st.finishedAt || st.startedAt));
-  const judges = !!state.feat?.claude && cfg.autoTriage !== false;
+  // Claude reads and judges after the search (a sorting under way or just done says so, whatever the settings say now)
+  const judges = (!!state.feat?.claude && cfg.autoTriage !== false) || !!tr.running || trMine;
   const S = (label, mode, note) => ({ label, state: mode, note: note || "" });
   const L = {
     find: L2("Buscar en las webs", "Search the job sites"),

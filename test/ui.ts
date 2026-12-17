@@ -483,7 +483,7 @@ try {
       let last = -1;
       for (let i = 0; i < 9; i++) {
         const [name, pct] = await js(
-          `(()=>{ const [n,s]=window.__steps[${i}]; state.scrape={...(state.scrape||{}),...s,config:state.scrape?.config||{}}; renderScrapeCard(); return [n,parseFloat(document.querySelector("#sc-bar").style.width)||0]; })()`,
+          `(()=>{ const [n,s]=window.__steps[${i}]; state.feat={...state.feat,claude:true}; state.scrape={...(state.scrape||{}),...s,config:state.scrape?.config||{}}; renderScrapeCard(); return [n,parseFloat(document.querySelector("#sc-bar").style.width)||0]; })()`,
         );
         where = `${lang} ${w}px search ${name}`;
         await sleep(900);
