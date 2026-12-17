@@ -35,7 +35,10 @@ export function privateAddress(ip: string): boolean {
   if (g[0] === 0x2001 && g[1] === 0xdb8) return true; // documentation
   return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00; // unique local, link local, multicast
 }
-/** Only public https addresses: no localhost, no private networks, checked on every redirect. */
+/** Only public https addresses: no localhost, no private networks, checked on every redirect. What remains (2026 audit,
+ *  #76): the name is resolved here and again by fetch, so a host that answers a public address now and a private one a
+ *  moment later still gets one GET through. Closing that needs fetch to connect to the address checked here, which
+ *  Bun's fetch cannot do over https; the answer is only ever read as posting text. */
 export async function publicUrl(url: string): Promise<boolean> {
   let u: URL; try { u = new URL(url); } catch { return false; }
   if (u.protocol !== "https:") return false;
