@@ -1,11 +1,25 @@
 import { expect, test } from "bun:test";
+import { pick } from "./pick";
 
 // The window's own code for which day's hours a date follows, taken from 02-core.js as it is.
 const src = await Bun.file(new URL("./02-core.js", import.meta.url)).text();
-const pick = (name: string) => { const i = src.search(new RegExp(`^(const|function) ${name}\\b`, "m")); if (i < 0) throw new Error(name); const end = src.indexOf("\n", name === "hoursOf" ? src.indexOf("return WORKDAYS.find", i) : i); return src.slice(i, end); };
-const hoursOf: (day: string, A: any) => string = new Function(["DAYS", "parseYmd", "addDaysYmd", "wdOfYmd", "WORKDAYS", "hoursOf"].map(pick).join("\n") + "\nreturn hoursOf;")();
+const hoursOf: (day: string, A: any) => string = new Function(
+  pick(src, ["DAYS", "parseYmd", "addDaysYmd", "wdOfYmd", "WORKDAYS", "hoursOf"]) + "\nreturn hoursOf;",
+)();
 
-const A = { windows: { mon: ["07:00-08:45"], tue: ["07:00-08:45"], wed: ["08:00-21:00"], thu: ["07:00-08:45"], fri: ["16:00-22:00"], sat: ["10:00-14:00"], sun: [] }, offWeek: ["wed", "fri"], daysOff: ["2026-12-08"] };
+const A = {
+  windows: {
+    mon: ["07:00-08:45"],
+    tue: ["07:00-08:45"],
+    wed: ["08:00-21:00"],
+    thu: ["07:00-08:45"],
+    fri: ["16:00-22:00"],
+    sat: ["10:00-14:00"],
+    sun: [],
+  },
+  offWeek: ["wed", "fri"],
+  daysOff: ["2026-12-08"],
+};
 
 test("a day off follows Saturday's hours", () => {
   expect(hoursOf("2026-12-08", A)).toBe("sat");
