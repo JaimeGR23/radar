@@ -5,6 +5,15 @@ import { newer } from "./update";
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   {
+    version: "1.34.0",
+    es: [
+      "Los correos y mensajes que Radar te prepara (respuestas, seguimientos, LinkedIn y los del chat) suenan más a ti y menos a texto de IA: van al grano, sin frases de plantilla, sin guiones largos y con tu forma de saludar y despedirte.",
+    ],
+    en: [
+      "The emails and messages Radar drafts for you (answers, follow-ups, LinkedIn and the chat's) sound more like you and less like AI text: straight to the point, no stock phrases, no long dashes, and your own way of greeting and signing off.",
+    ],
+  },
+  {
     version: "1.33.0",
     es: [
       "Más seguridad al preparar candidaturas y entrevistas: Claude solo puede abrir páginas que le haya dado una búsqueda en la web, el enlace de la oferta y la web de la empresa. Así un texto escondido en una oferta no puede hacer que envíe tus datos a otra web.",

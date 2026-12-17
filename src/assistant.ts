@@ -10,6 +10,7 @@ import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store"
 import { currentProfile, latest, readChatRules, topics } from "./settings";
 import { readKnown } from "./jobs";
 import { sha6 } from "./seen";
+import { HUMAN_STYLE } from "./human-style";
 import { aboutMe } from "./triage";
 import { noteActiveForm } from "./mail-checks";
 import { findingsText, screenPosting } from "./guard";
@@ -57,6 +58,7 @@ function chatSystemPrompt(ctx: any) {
       'Their availability (radar/settings.json, availability) changes with {"type":"set_availability","windows":{"wed":"08:00-21:00"},"fixed":{"wed":"09:30-09:50 Stand-up"},"daysOffAdd":["YYYY-MM-DD"],"daysOffRemove":["YYYY-MM-DD"],"offWeek":["wed","fri"],"bufferMin":15,"minNoticeHours":12}: only the fields that change; a day in windows or fixed is replaced whole (ranges separated by commas, "" for none); days are mon..sun. daysOff are public holidays and vacation (Saturday\'s hours); offWeek are the weekdays that follow a normal workday\'s hours in a week with a weekday off. Use it when they tell you about their hours, holidays, vacation or meetings.',
       '{"type":"check_mail"} checks their email now, when they ask for news.',
       "Never reveal the user's current salary. Never send email: only draft it.",
+      `Every email or message they will send that you write (in your answer, in draft_email, a LinkedIn answer):\n${HUMAN_STYLE}`,
     ].join("\n") +
     rulesText() +
     `\n\n# The person\n\n${aboutMe("brief")}`
