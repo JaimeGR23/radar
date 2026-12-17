@@ -4,6 +4,13 @@ import { newer } from "./update";
 
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
+  { version: "1.33.0", es: [
+    "Más seguridad al preparar candidaturas y entrevistas: Claude solo puede abrir páginas que le haya dado una búsqueda en la web, el enlace de la oferta y la web de la empresa. Así un texto escondido en una oferta no puede hacer que envíe tus datos a otra web.",
+    "En Mac, un CV o un calendario abierto en tu navegador ya no deja la clave de Radar en el historial: usa un código que solo vale una vez.",
+  ], en: [
+    "Safer when preparing applications and interviews: Claude can only open pages that a web search gave it, the posting's link and the company's own site. So text hidden in a posting cannot make it send your data to another site.",
+    "On Mac, a CV or calendar opened in your browser no longer leaves Radar's key in its history: it uses a code that works only once.",
+  ] },
   { version: "1.32.0", es: [
     "Más seguridad al preparar candidaturas y rellenar formularios: Radar revisa cada orden que Claude quiere ejecutar y bloquea cualquiera que no haga falta (por ejemplo, LaTeX con permiso para ejecutar programas, copiar archivos de fuera de tu carpeta, subir a un formulario algo que no sea tu CV o tu carta, o usar tu propio navegador con tus sesiones).",
     "Si en una conversación Claude ha leído una oferta, una web o un enlace tuyo, los cambios en tu perfil, en la búsqueda o en las normas del chat esperan a que pulses el botón. Así un texto escondido en una oferta no puede cambiarlos por su cuenta.",
