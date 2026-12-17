@@ -3,7 +3,8 @@ import { addCost, type Kind } from "./costs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { TOPICS } from "./profile";
-import { ROOT } from "./root";
+import { ROOT, SELF } from "./root";
+import { guardSettings } from "./command-guard";
 import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
 import { currentProfile, latest, readChatRules, topics } from "./settings";
 import { readKnown } from "./jobs";
@@ -14,7 +15,7 @@ import { findingsText, screenPosting } from "./guard";
 import { type FillPlan, type Plan, archivePosting, cleanBuild, finishedBlock, latexKit, planApply, planFill } from "./apply-flow";
 import { recordDraft, updateApp } from "./apps";
 import { logError } from "./safety";
-import { checkClaude, claudeCmd, promptFile } from "./claude";
+import { checkClaude, claudeCmd, claudeTooOld, GUARD_CLAUDE, promptFile } from "./claude";
 import { serverPort } from "./server";
 
 function chatSystemPrompt(ctx: any) {
@@ -122,6 +123,10 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   if (work) noteActiveForm(message, serverPort);
   const sid = typeof body?.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId) ? body.sessionId : "";
   if (work) {
+    const old = await claudeTooOld();
+    if (old !== null) return textAnswer(body?.context?.lang === "es"
+      ? `Para preparar candidaturas y rellenar formularios Radar necesita Claude Code ${GUARD_CLAUDE} o posterior${old ? ` (este ordenador tiene ${old})` : ""}. Claude Code se actualiza solo: cierra Radar, vuelve a abrirlo dentro de un rato y prueba otra vez.`
+      : `To prepare applications and fill forms Radar needs Claude Code ${GUARD_CLAUDE} or later${old ? ` (this computer has ${old})` : ""}. Claude Code updates itself: close Radar, open it again in a while and try once more.`);
     const url = !sid ? /^\/apply\s+(https:\/\/\S+)/.exec(message)?.[1] : undefined;
     let plan = sid ? applying.get(sid) : undefined;
     if (!plan && url && latexKit()) {
@@ -166,16 +171,20 @@ const APPLY_TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep", "Agent", "
 const APPLY_ALLOWED = ["Agent(radar-reviewer)", "WebSearch", "WebFetch", "Bash(lualatex:*)", "Bash(xelatex:*)", "Bash(cd:*)", "Bash(cp:*)", "Bash(ls:*)", "Bash(tail:*)"];
 // The built-in sub-agents would run on the main model: the one review is radar-reviewer, on a cheaper one.
 const APPLY_DENIED = [...RADAR_DENIED, "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Agent(statusline-setup)", "Agent(claude-code-guide)"];
+/** The Claude Code command of an application run. The allow rules name commands by their first words only, so the
+ *  guard (command-guard.ts) checks every Bash call before it runs: no --shell-escape, no copy from or to outside the
+ *  data folder (2026 audit). It loads with --settings: the run reads no settings file of the folder or of the user. */
+export const applyCommand = (base: string[], agents: string, file: string, self = SELF, root = ROOT) => [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+  "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
+  "--tools", ...APPLY_TOOLS, "--allowedTools", ...APPLY_ALLOWED, "--disallowedTools", ...APPLY_DENIED,
+  "--agents", agents, "--append-system-prompt-file", file, "--setting-sources", "", "--settings", guardSettings("apply", self, root)];
 /** Session id -> its plan: the person's answers in the same run (continue after a warning, a change to the letter) go on with it. */
 const applying = new Map<string, Plan>();
 function runApply(plan: Plan, input: string, sid: string, signal: AbortSignal, next = ""): Response {
   const file = promptFile(plan.system), agents = join(DATA_DIR, "cache", "apply", "agents.json");
   mkdirSync(join(DATA_DIR, "cache", "apply"), { recursive: true }); writeFileSync(agents, plan.agents);
   // Only the tools this work needs are even defined, and no command or skill catalogue: the repo's own /apply stays out.
-  const cmd = [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
-    "--tools", ...APPLY_TOOLS, "--allowedTools", ...APPLY_ALLOWED, "--disallowedTools", ...APPLY_DENIED,
-    "--agents", agents, "--append-system-prompt-file", file, "--setting-sources", ""];
+  const cmd = applyCommand(claudeCmd(), agents, file);
   let recorded = false;
   return claudeStream(cmd, input, signal, { file, sid, kind: "docs", finish: () => recorded && next ? { next } : {}, onDone: r => {
     if (r.error) return;
@@ -193,14 +202,17 @@ function runApply(plan: Plan, input: string, sid: string, signal: AbortSignal, n
 /** Session id -> its form: the person's later messages (fix a field, they logged in) go on with the same browser. */
 const forms = new Map<string, FillPlan>();
 const FILL_ALLOWED = ["Bash(agent-browser:*)", `Bash(node ${CODE_SCRIPT})`];
+/** The Claude Code command of a form run, with the same guard: agent-browser in Radar's own session only, no other
+ *  browser, no eval, and only the prepared PDFs as uploads. */
+export const fillCommand = (base: string[], file: string, self = SELF, root = ROOT) => [...base, "-p", "--model", "sonnet", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+  "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
+  "--tools", "Read", "Glob", "Grep", "Bash", "--allowedTools", ...FILL_ALLOWED, "--disallowedTools", ...RADAR_DENIED,
+  "--append-system-prompt-file", file, "--setting-sources", "", "--settings", guardSettings("fill", self, root)];
 /** Filling a form is clicking and typing what was already written: a cheaper model does it (2026-11/12 on the repo's
  *  /fill-form: 30 to 50 turns, $3 to $5 a form, with a full page snapshot at every turn). */
 function runFill(plan: FillPlan, input: string, sid: string, signal: AbortSignal): Response {
   const file = promptFile(plan.system);
-  const cmd = [...claudeCmd(), "-p", "--model", "sonnet", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
-    "--tools", "Read", "Glob", "Grep", "Bash", "--allowedTools", ...FILL_ALLOWED, "--disallowedTools", ...RADAR_DENIED,
-    "--append-system-prompt-file", file, "--setting-sources", ""];
+  const cmd = fillCommand(claudeCmd(), file);
   return claudeStream(cmd, input, signal, { file, sid, kind: "docs", onDone: r => {
     if (r.error) return;
     if (!sid) try { updateApp(plan.key, { addNote: "form filled by Radar, waiting for the person to review and send it." }); } catch {}

@@ -3,12 +3,17 @@
  *
  *   Radar.exe [--dir <data folder>] [--port N] [--no-open]
  *   Radar.exe --cli <portal> search ...      (internal: one portal search)
+ *   Radar.exe --guard <apply|fill> --dir <folder>   (internal: Claude Code's hook before each command of a run)
  */
 import { ROOT } from "./root";
 import { PORTAL_CLIS } from "./portals";
 
 const cli = process.argv.indexOf("--cli");
-if (cli >= 0) {
+if (process.argv.includes("--guard")) {
+  const { runGuard } = await import("./command-guard");
+  const out = await runGuard(process.argv, await Bun.stdin.text()); if (out) process.stdout.write(out);
+  process.exit(0);
+} else if (cli >= 0) {
   const name = process.argv[cli + 1];
   process.argv.splice(2, cli); // the portal sees only its own arguments
   if (Object.hasOwn(PORTAL_CLIS, name)) await PORTAL_CLIS[name]();

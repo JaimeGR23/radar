@@ -1,5 +1,5 @@
 /** Claude Code on this computer: finding it, installing and signing in, and one-shot questions with a JSON answer. */
-import { rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HttpError, spawnQuiet } from "./store";
@@ -57,6 +57,22 @@ export async function checkClaude(error?: string) {
   if (!CLAUDE_CMD) { connect = { state: "missing", error }; return; }
   const r = await quiet([...CLAUDE_CMD, "auth", "status"], 30000).catch(() => ({ code: 1, out: "" }));
   connect = r.code === 0 ? { state: "ready" } : { state: "out", error };
+}
+/** The oldest Claude Code the application and form runs may use: their guard is a hook in the exec form (`args`) that
+ *  blocks when it fails (`onFailure`), checked end to end on 2.1.325 (2026 audit). An older one could skip the guard. */
+export const GUARD_CLAUDE = "2.1.325";
+export const versionAtLeast = (have: string, need: string) => {
+  const a = /(\d+)\.(\d+)\.(\d+)/.exec(have)?.slice(1).map(Number), b = need.split(".").map(Number);
+  return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0;
+};
+let guardOk = false;
+/** null when this computer's Claude Code is new enough for a run with the guard, else the version it has ("" unknown). */
+export async function claudeTooOld(): Promise<string | null> {
+  if (guardOk) return null; // it only ever updates forward
+  let cmd: string[]; try { cmd = claudeCmd(); } catch { return null; } // not connected: the run itself says so
+  const out = (await quiet([...cmd, "--version"], 30000).catch(() => ({ code: 1, out: "" }))).out;
+  if (versionAtLeast(out, GUARD_CLAUDE)) { guardOk = true; return null; }
+  return /\d+\.\d+\.\d+/.exec(out)?.[0] ?? "";
 }
 let loginProc: ReturnType<typeof Bun.spawn> | null = null;
 /** What runs once the person has signed in to Claude from Radar (app.ts: judge what was found before they connected). */
@@ -125,10 +141,13 @@ export function onceFlags(tools: readonly string[], dir: string): string[] {
   const web = tools.filter(t => !FILE_TOOLS.includes(t));
   return ["--tools", tools.join(","), ...(web.length ? ["--allowedTools", web.join(",")] : []), ...(web.length < tools.length ? ["--add-dir", dir] : []), "--no-session-persistence"];
 }
+/** The folder a one-off question runs in: an empty one of its own. Claude Code's file tools may read the folder they
+ *  run in without asking, and the system's temporary folder holds other programs' files (2026 audit). */
+export const askFolder = () => mkdtempSync(join(tmpdir(), "radar-ask-"));
 async function askOnce(system: string, prompt: string, tools: string[], schema: object | undefined, { ms = 235000, reuse = false }: Ask): Promise<any> {
-  const base = claudeCmd(), file = promptFile(system);
+  const base = claudeCmd(), file = promptFile(system), cwd = askFolder();
   const proc = Bun.spawn([...base, "-p", "--output-format", "json", ...onceFlags(tools, ROOT), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
-    { ...spawnQuiet, cwd: tmpdir(), stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
+    { ...spawnQuiet, cwd, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);
   try {
@@ -138,6 +157,6 @@ async function askOnce(system: string, prompt: string, tools: string[], schema: 
     if (res.is_error) throw new HttpError(502, String(res.result ?? "Claude could not answer").slice(0, 300));
     if (res.structured_output) return res.structured_output;
     const text = String(res.result ?? ""); try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw new HttpError(502, "Claude's answer was not complete. Try again."); }
-  } finally { clearTimeout(timer); rmSync(file, { force: true }); asking--; }
+  } finally { clearTimeout(timer); rmSync(file, { force: true }); rmSync(cwd, { recursive: true, force: true }); asking--; }
 }
 export let asking = 0;

@@ -76,7 +76,7 @@ function describeAction(a){
   if(a.type==="set_follow_up") return `${who}: ${T("followUp").toLowerCase()} → ${a.date}`;
   if(a.type==="add_event") return `${T("k_"+(a.kind||"other"))}: ${a.title||who} · ${a.date}${a.time?" "+a.time:""}`;
   if(a.type==="set_search") return (LANG==="es"?"Búsqueda cambiada":"Search changed")+[a.jobs,a.places].filter(Boolean).map(x=>": "+[x].flat().join(", ")).join("");
-  if(a.type==="set_profile") return L2("Apuntado en tu perfil","Saved in your profile")+": "+[...(a.name?[a.name]:[]),...Object.keys(a.facts||{}).filter(k=>TOPIC_UI()[k]).map(k=>TOPIC_UI()[k][0].toLowerCase())].join(", ");
+  if(a.type==="set_profile") return L2("Apuntado en tu perfil","Saved in your profile")+": "+[...(a.name?[a.name]:[]),...Object.entries(a.facts||{}).filter(([k])=>TOPIC_UI()[k]).map(([k,v])=>`${TOPIC_UI()[k][0].toLowerCase()} (${String(Array.isArray(v)?v.join("; "):v??"").replace(/\s+/g," ").slice(0,140)})`)].join(", ");
   if(a.type==="find_old_data") return L2("Buscar tus datos de antes","Look for your earlier data");
   if(a.type==="open_documents") return L2("Abrir el CV y la carta","Open the CV and letter");
   if(a.type==="prepare_application"){ const t=prepTarget(a); return L2("Preparar el CV y la carta","Prepare the CV and letter")+(t?`: ${[t.title,t.company].filter(Boolean).join(" · ")}`:""); }
@@ -113,6 +113,13 @@ function nextAvail(a){ const A=JSON.parse(JSON.stringify(state.avail||{})), ok=d
   for(const k of ["bufferMin","minNoticeHours"]) if(a[k]!=null&&Number.isFinite(Number(a[k]))) A[k]=Math.max(0,Math.min(k==="bufferMin"?240:168,Number(a[k])));
   return A; }
 const AUTO=["set_search","run_search","sort_jobs","set_profile","find_old_data","open_profile","open_documents","check_mail","remember","forget"]; // the user just asked for these in the chat
+/** Changes to what Radar keeps (the profile the CVs are written from, the search, the rules every chat follows): applied
+ *  at once only when the answer read nothing written by others. After a posting or a page was read in that turn, they
+ *  wait for a click, so text hidden in a posting cannot rewrite the profile or leave a standing rule (2026 audit). */
+const KEEPS=["set_profile","set_search","remember"];
+const autoApply=(a,readOthers)=>AUTO.includes(a.type)&&!(readOthers&&KEEPS.includes(a.type));
+/** Did this turn read anything written by others: a tool call (a posting file, a page) or a link in the message? */
+const readOthers=(sent,tools)=>tools>0||/https?:\/\//i.test(String(sent||""));
 async function sortJobs2(){ const t=await api("/api/triage",{method:"POST",body:JSON.stringify({scope:"all"})}); state.scrape={...(state.scrape||{}),triage:t}; renderScrapeCard(); pollScrape(); }
 /** The posting a prepare_application action means: by its key, else by its link. */
 function prepTarget(a){ const j=state.jobs.find(x=>x.key===a.key)||(a.url?state.jobs.find(x=>x.url===a.url):null), p=state.apps.get(a.key)||(a.url?[...state.apps.values()].find(x=>x.source===a.url):null);
@@ -216,7 +223,7 @@ async function askClaude(text){
   chat.busy=true; chat.ctl=new AbortController(); setMood("think");
   const live=h("div",{style:"display:flex;flex-direction:column;gap:6px;align-self:stretch"}),bubble=h("div",{class:"msg bot"},h("span",{class:"thinking"},h("i"),h("i"),h("i"))); live.append(bubble); chat.live=live;
   $("#ch-send").hidden=true; $("#ch-stop").hidden=false; renderChat();
-  let acc="",final=null,cost=null,err=null,next=null;
+  let acc="",final=null,cost=null,err=null,next=null,tools=0;
   try{
     const r=await fetch("/api/chat",{method:"POST",signal:chat.ctl.signal,headers:{"content-type":"application/json","x-radar":"1"},body:JSON.stringify({message:send,sessionId:chat.sessionId,mode:chat.mode,context:{lang:LANG,tz:TZ,now:`${ymd(new Date())} ${hm(new Date())}`,autoProceed:chat.mode==="work"&&!!chat.autoProceed&&!chat.sessionId,redo:chat.mode==="work"&&!!chat.redo&&!chat.sessionId,summary:chat.mode==="work"?"":chatSummary()}})});
     if(!r.ok||!r.body) throw new Error((await r.json().catch(()=>({}))).error||r.statusText);
@@ -227,7 +234,7 @@ async function askClaude(text){
         // AG-UI events (see tools/radar/server.ts)
         if(ev.type==="TEXT_MESSAGE_START"){ if(acc&&!acc.endsWith("\n")) acc+="\n\n"; }
         else if(ev.type==="TEXT_MESSAGE_CONTENT"){ if(mascotMood!=="talk") setMood("talk"); acc+=ev.delta||""; bubble.innerHTML=md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/,"")||"…"); $("#ch-msgs").scrollTop=1e9; }
-        else if(ev.type==="TOOL_CALL_START"){ setMood("think"); const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
+        else if(ev.type==="TOOL_CALL_START"){ tools++; setMood("think"); const verb=(T("toolLabel")||{})[ev.toolCallName]||ev.toolCallName; live.insertBefore(h("div",{class:"toolline",text:`${verb} ${String(ev.detail||"").slice(0,140)}`}),bubble); $("#ch-msgs").scrollTop=1e9; }
         else if(ev.type==="RUN_FINISHED"){ final=ev.result?.text||acc; cost=ev.result?.costUsd??null; next=typeof ev.result?.next==="string"?ev.result.next:null; claudeUse(); if(ev.threadId){ if(chat.sessionId!==ev.threadId) chat.sessionVer=state.app?.version||null; chat.sessionId=ev.threadId; } }
         else if(ev.type==="RUN_ERROR") err=ev.message; }
     }
@@ -240,7 +247,7 @@ async function askClaude(text){
     if(err==="stopped") chat.turns.push({role:"assistant",content:(acc?acc+"\n\n":"")+T("stopped")});
     else if(err&&!final) chat.turns.push({role:"assistant",content:`${T("chatErr")}: ${say(err)}`});
     else { chat.turns.push({role:"assistant",content:final??acc,cost}); const ti=chat.turns.length-1;
-      if(chat.mode!=="work"){ const mine=splitActions(final??acc).actions.filter((a,ai)=>AUTO.includes(a.type)&&(chat.proposals[`${ti}.${ai}`]="applied")); (async()=>{ for(const a of mine) await applyAction(a); })(); } }
+      if(chat.mode!=="work"){ const others=readOthers(text,tools), mine=splitActions(final??acc).actions.filter((a,ai)=>autoApply(a,others)&&(chat.proposals[`${ti}.${ai}`]="applied")); (async()=>{ for(const a of mine) await applyAction(a); })(); } }
     saveChat(); renderChat();
     if(chat.mode==="work") load();
     // the documents a form needed are ready: the form itself follows, in a session of its own
