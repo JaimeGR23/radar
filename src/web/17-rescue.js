@@ -621,6 +621,79 @@ function questionsCard() {
     }),
   );
 }
+/** What the chat keeps from one conversation and one day to the next: what they told it (each until the day it stops
+ *  mattering) and how they asked it to work, each with a way to remove it. */
+async function openChatMemory() {
+  let facts = [];
+  try {
+    facts = (await api("/api/chat/facts", { method: "POST", body: "{}" })).facts || [];
+  } catch (e) {
+    toast(e.message);
+  }
+  const day = x => fmtYmd(x, { weekday: "short", day: "numeric", month: "short" });
+  const list = h("div", { class: "field crit-list" }, h("span", { class: "label", text: L2("Lo que le has contado", "What you told it") }));
+  if (!facts.length)
+    list.append(
+      h("div", {
+        class: "ag-sub",
+        text: L2(
+          "Nada todavía. Cuando le cuentes algo que importe otro día (un día libre, un viaje, una decisión), lo guardará aquí.",
+          "Nothing yet. When you tell it something that matters on another day (a day off, a trip, a decision), it keeps it here.",
+        ),
+      }),
+    );
+  for (const f of facts)
+    list.append(
+      h(
+        "div",
+        { class: "crit-row" },
+        h(
+          "span",
+          {},
+          f.text,
+          h(
+            "small",
+            { class: "fact-when" },
+            [
+              f.at ? L2(`dicho el ${day(f.at)}`, `told ${day(f.at)}`) : "",
+              f.until ? L2(`hasta el ${day(f.until)}`, `until ${day(f.until)}`) : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        ),
+        h(
+          "button",
+          {
+            class: "icon-btn",
+            "aria-label": L2("Quitar", "Remove"),
+            onclick: async () => {
+              try {
+                await api("/api/chat/facts", { method: "POST", body: JSON.stringify({ remove: f.text }) });
+                openChatMemory();
+              } catch (e) {
+                toast(e.message);
+              }
+            },
+          },
+          "✕",
+        ),
+      ),
+    );
+  drawer(
+    L2("Lo que recuerda el chat", "What the chat remembers"),
+    null,
+    h("div", {
+      class: "ag-sub",
+      text: L2(
+        "El chat lee esto con cada mensaje, también otro día o en una conversación nueva. Se lo cuentas hablando con él; aquí puedes quitar lo que ya no sea verdad. Lo que tiene fecha se borra solo cuando pasa.",
+        "The chat reads this with every message, also on another day or in a new conversation. You tell it by talking to it; here you can remove what is no longer true. What has a date goes away by itself once it is past.",
+      ),
+    }),
+    list,
+    chatRulesList(),
+  );
+}
 /** What they asked the chat to always do ("pregúntame antes de cambiar la búsqueda"), with a way to remove each. */
 function chatRulesList() {
   const box = h(

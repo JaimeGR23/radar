@@ -7,6 +7,7 @@ import { basename, join } from "node:path";
 import { chatNotices, chatsStarted, chatsState, dropChats, isLinkedinMessage, relinkChats, storeChats } from "./chats";
 import { copyFile, copyOpen, dropCopy, expiredApp, expiredThreads, linkThreads, openCopy, saveCopy, searchCopy } from "./mailcopy";
 import { redact } from "./redact.js";
+import { HUMAN_STYLE } from "./human-style";
 import { syncReminders } from "./reminders";
 import {
   DATA_DIR,
@@ -1305,7 +1306,8 @@ export async function reply(b: any) {
   const a = await askObject(
     [
       "Write the email this person sends as their answer, in the first person and in the language of the email they answer.",
-      'It must read as written by them in a few minutes: direct, polite, specific, as short as the questions allow. Plain text, short paragraphs. No subject, no stock phrases ("I hope this finds you well", "I am thrilled"), no long dashes, no bold, no lists unless several times or facts need one.',
+      "Direct, polite, specific, as short as the questions allow. Plain text, short paragraphs. No subject, no lists unless several times or facts need one.",
+      HUMAN_STYLE,
       "Use only what they confirmed below and facts of their profile. Never say what they earn now, never call them flexible, never promise anything they did not confirm. Answer everything that was asked. Start with a greeting to the person who wrote, and end with a short farewell and their first name.",
       "",
       info,

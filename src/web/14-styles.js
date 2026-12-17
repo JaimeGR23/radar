@@ -12,6 +12,7 @@ const LOOKS = () => [
   ["glow", L2("Neón", "Neon")],
   ["led", L2("Pantalla LED", "LED screen")],
   ["cutout", L2("Terminal", "Terminal")],
+  ["btop", L2("Monitor btop", "btop monitor")],
   ["stars", L2("Noche estrellada", "Starry night")],
   ["goth", L2("Gótico", "Gothic")],
 ];
@@ -23,13 +24,16 @@ const LOOK_PAPER = {
   glow: "#04050a",
   led: "#000000",
   cutout: "#0b0b0b",
+  btop: "#060708",
 };
+/** btop's meter colours, low to high: the boxes' meters and its picture go green, then yellow, then red */
+const BTOP_RAMP = ["#77ca9b", "#cbc06c", "#dc4c4c"];
 /** paper, ink and a second ink of a look, with the tone you chose */
 function lookCols(k) {
   const t = lookTone(k);
   return [LOOK_PAPER[k] || t.tone, t.ink, k === "glow" ? "#e040fb" : k === "ascii" ? lerpHex(t.tone, "#ffffff", 0.75) : t.ink];
 }
-const DARK_LOOKS = new Set(["glow", "sand", "led", "cutout", "stars", "goth"]);
+const DARK_LOOKS = new Set(["glow", "sand", "led", "cutout", "btop", "stars", "goth"]);
 let artSrc = null;
 /** The radar in grey (rings, sweep, blips), as a picture to put through the effects. */
 function artSource() {
@@ -120,6 +124,30 @@ function drawArt(cv, look, src, w, h, k = 1) {
   x.clearRect(0, 0, w, h);
   const val = (L, A, i) => (dark || kind === "ascii" ? A[i] * L[i] : A[i] * (1 - L[i] * 0.82)); // how much ink a cell gets
   const r = rnd(4242);
+  if (kind === "btop") {
+    // a braille graph: each character cell holds 2 by 4 dots, coloured by height like btop's meters
+    const cw = Math.max(3, 5 * k),
+      ch = Math.max(6, 10 * k),
+      nx = Math.floor(w / cw),
+      ny = Math.floor(h / ch),
+      { L, A } = artGrid(src, nx * 2, ny * 4, 2),
+      dot = Math.max(0.8, cw * 0.17);
+    x.fillStyle = hexA("#ffffff", 0.05);
+    for (let j = 0; j < ny; j++) x.fillRect(0, j * ch + ch - 0.5, w, 0.5);
+    for (let j = 0; j < ny * 4; j++) {
+      const up = 1 - j / (ny * 4),
+        col = up < 0.5 ? lerpHex(BTOP_RAMP[0], BTOP_RAMP[1], up * 2) : lerpHex(BTOP_RAMP[1], BTOP_RAMP[2], (up - 0.5) * 2);
+      x.fillStyle = col;
+      for (let i = 0; i < nx * 2; i++) {
+        const v = A[j * nx * 2 + i] * L[j * nx * 2 + i];
+        if (v < 0.12 + (((i * 7 + j * 3) % 5) / 5) * 0.18) continue;
+        x.beginPath();
+        x.arc((i >> 1) * cw + (i & 1 ? cw * 0.68 : cw * 0.28), (j >> 2) * ch + ((j & 3) + 0.5) * (ch / 4), dot, 0, 7);
+        x.fill();
+      }
+    }
+    return;
+  }
   if (kind === "ascii" || kind === "cutout") {
     const cw = Math.max(4, 7 * k),
       ch = Math.max(6, 12 * k),
@@ -252,3 +280,25 @@ function lookThumb(look) {
   artSource().then(src => drawArt(c, look, src, 118, 72, 0.6));
   return c;
 }
+/** btop colours its boxes in turn (cpu green, mem olive, net purple, proc red): each box of a view or a drawer gets the
+ *  next colour, in the order they are drawn, whatever their place in the page's structure. */
+(() => {
+  let t = 0;
+  const tint = () => {
+    if (document.documentElement.dataset.look !== "btop") return;
+    for (const root of document.querySelectorAll(".view, #layer")) {
+      let i = 0;
+      for (const b of root.querySelectorAll(".card,.tile,.kpi,.box,.scrape-card")) {
+        const n = String((i++ % 4) + 1);
+        if (b.dataset.bx !== n) b.dataset.bx = n;
+      }
+    }
+  };
+  const later = () => {
+    clearTimeout(t);
+    t = setTimeout(tint, 60);
+  };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ["data-look"] });
+  later();
+})();

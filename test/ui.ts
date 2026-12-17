@@ -354,7 +354,24 @@ const EXTRA: Record<string, string> = {
   "drawer-search": "openScrapeCfg(); 1",
   "drawer-mailboxes": "openMailboxes(); 1",
   "drawer-follow-ups": "fu.pick=null; openFollowUps(); 1",
+  "drawer-chat-memory": "openChatMemory(); 1",
 };
+/** The search card at each step of a search, from made-up states, in the order they come: the bar must only move forward. */
+const SCRAPE_STEPS = `(()=>{ const ago=s=>new Date(Date.now()-s*1000).toISOString();
+  const portals={LinkedIn:{total:12,done:12,found:240,bad:0},freehire:{total:4,done:4,found:60,bad:0},EURES:{total:1,done:1,found:0,bad:1},"My companies":{total:3,done:3,found:12,bad:0}};
+  const half={LinkedIn:{total:12,done:5,found:110,bad:0},freehire:{total:4,done:2,found:30,bad:0},EURES:{total:1,done:1,found:0,bad:1},"My companies":{total:3,done:0,found:0,bad:0}};
+  const found={running:false,startedAt:ago(200),finishedAt:ago(60),total:20,done:20,raw:312,portals,summary:{raw:312,unique:41,fresh:37}};
+  return [
+    ["sites",{status:{running:true,phase:"sites",startedAt:ago(8)},triage:{}}],
+    ["searching",{status:{running:true,startedAt:ago(75),total:20,done:8,raw:140,current:"LinkedIn · graphics programmer · Valencia",portals:half},triage:{}}],
+    ["titles",{status:{running:true,phase:"titles",startedAt:ago(130),total:20,done:20,raw:312,portals},triage:{}}],
+    ["reading",{status:found,triage:{running:true,phase:"reading",startedAt:ago(59),total:37,read:12,judged:0,interesting:0}}],
+    ["first-look",{status:found,triage:{running:true,phase:"first-look",startedAt:ago(59),lookFrom:ago(20),total:37,read:37,judged:0,interesting:0,toLook:37,looked:15,firstNo:6}}],
+    ["judging",{status:found,triage:{running:true,phase:"judging",startedAt:ago(59),judgeFrom:ago(30),total:37,read:37,judged:10,interesting:3,toLook:37,looked:37,firstNo:12,toJudge:25}}],
+    ["done",{status:found,triage:{running:false,phase:"done",startedAt:ago(59),finishedAt:ago(2),total:37,read:37,judged:37,interesting:5,maybe:9,skipped:23,cost:0.12}}],
+    ["nothing-new",{status:{...found,summary:{raw:312,unique:0,fresh:0}},triage:{}}],
+    ["failed",{status:{running:false,startedAt:ago(40),finishedAt:ago(30),failed:"The job sites cannot be reached. Check your internet connection and try again."},triage:{}}],
+  ]; })()`;
 const problems: string[] = [],
   timings: [string, number][] = [];
 const VIEWS = ["overview", "calendar", "apps", "mail", "jobs", "prep", "notes", "insights", "profile"];
@@ -461,6 +478,20 @@ try {
         await look(where, "#view-" + v);
         if (w === 1400) await shot(`${lang}-${v}`);
       }
+      where = `${lang} ${w}px search progress`;
+      await js(`setView("jobs"); clearInterval(scrapePoll); state.feat={...state.feat,claude:true}; window.__steps=${SCRAPE_STEPS}; 1`);
+      let last = -1;
+      for (let i = 0; i < 9; i++) {
+        const [name, pct] = await js(
+          `(()=>{ const [n,s]=window.__steps[${i}]; state.feat={...state.feat,claude:true}; state.scrape={...(state.scrape||{}),...s,config:state.scrape?.config||{}}; renderScrapeCard(); return [n,parseFloat(document.querySelector("#sc-bar").style.width)||0]; })()`,
+        );
+        where = `${lang} ${w}px search ${name}`;
+        await sleep(900);
+        await look(where, ".scrape-card");
+        if (i < 7 && pct < last) problems.push(`[${where}] the bar went back from ${last}% to ${pct}%`);
+        if (i < 7) last = pct;
+        if (w === 1400 || name === "searching") await shot(`${lang}-${w}-search-${name}`);
+      }
       where = `${lang} ${w}px interview prep`;
       await js(`openPrep(${JSON.stringify("")}+[...state.apps.keys()].find(k=>k.includes("northwind"))); 1`);
       await sleep(600);
@@ -499,6 +530,27 @@ try {
           await js("closeLayer(); 1");
         }
       }
+    }
+  }
+  // the btop look reshapes the boxes, the tabs and the meters: every view once more in it, wide and narrow
+  for (const [w, hgt] of [
+    [1400, 900],
+    [820, 1000],
+  ]) {
+    await size(w, hgt);
+    where = `btop ${w}px start`;
+    await open("es");
+    await js(`localStorage.setItem("radar.look",JSON.stringify("btop")); 1`);
+    await page.send("Page.reload");
+    await until("the page in btop", () =>
+      js("typeof state!=='undefined'&&state.loaded===true&&document.documentElement.dataset.look==='btop'"),
+    );
+    for (const v of VIEWS) {
+      where = `btop ${w}px ${v}`;
+      await js(`setView(${JSON.stringify(v)}); 1`);
+      await sleep(500);
+      await look(where, "#view-" + v);
+      if (w === 1400) await shot(`btop-${v}`);
     }
   }
 } catch (e: any) {

@@ -457,57 +457,286 @@ function renderScrapeCard() {
   btn.disabled = !!st.running;
   btn.textContent = st.running ? T("scRunning") : sc.tasks ? T("scGo") : L2("Decir qué trabajo busco", "Say what job I want");
   btn.onclick = sc.tasks || st.running ? startScrape : () => (state.feat.setup ? setView("profile") : openProfile());
-  const tr = sc.triage || {};
-  if (st.running && st.phase === "sites") {
-    prog.hidden = false;
-    $("#sc-bar").style.width = "3%";
-    $("#sc-msg").textContent = L2(
-      "Antes de buscar, Claude está mirando qué webs de empleo tienen más ofertas de este trabajo en tu zona…",
-      "Before searching, Claude is finding out which job sites carry the most postings for this job where you live…",
-    );
-  } else if (st.running && st.phase === "titles") {
-    prog.hidden = false;
-    $("#sc-bar").style.width = "98%";
-    $("#sc-msg").textContent = L2(
-      "Mirando los títulos que el filtro de palabras dejó fuera, por si alguno sí te interesa…",
-      "Looking at the titles the word filter left out, in case one does interest you…",
-    );
-  } else if (st.running) {
-    prog.hidden = false;
-    $("#sc-bar").style.width = (st.total ? (100 * st.done) / st.total : 0) + "%";
-    $("#sc-msg").textContent = `${T("scProg", st.done, st.total, st.raw)} · ${st.current || ""}`;
-  } else if (tr.running) {
-    prog.hidden = false;
+  const m = scrapeModel(sc);
+  if (m.busy) {
     btn.disabled = true;
-    btn.textContent = T("scRunning");
-    const tot = Math.max(1, tr.total);
-    const frac = tr.phase === "reading" ? (0.5 * tr.read) / tot : 0.5 + (0.5 * tr.judged) / tot;
-    $("#sc-bar").style.width = 100 * frac + "%";
-    $("#sc-msg").textContent =
-      tr.phase === "reading"
-        ? T("trReading", tr.read, tr.total)
-        : tr.phase === "first-look"
-          ? L2(
-              `Primer vistazo rápido a ${tr.total} ofertas: aparta solo lo que seguro no es para ti…`,
-              `Quick first look at ${tr.total} postings: sets aside only what is surely not for you…`,
-            )
-          : T("trJudging", tr.judged, tr.total);
-  } else if (tr.phase === "done" && tr.finishedAt && (!st.finishedAt || tr.finishedAt >= st.finishedAt)) {
-    prog.hidden = false;
-    $("#sc-bar").style.width = "100%";
-    $("#sc-msg").textContent = T("trDone", tr.interesting || 0, tr.maybe || 0, tr.skipped || 0, tr.cost || 0).replace(
-      state.feat?.ownProfile ? / · \$[\d.]+/ : /$^/,
-      "",
+    btn.textContent = m.busy;
+  }
+  prog.hidden = !m.steps;
+  if (!m.steps) return;
+  const steps = $("#sc-steps");
+  steps.replaceChildren(
+    ...m.steps
+      .flatMap((x, i) => [
+        i ? h("li", { class: "sc-join" + (x.state === "todo" ? "" : " on"), "aria-hidden": "true" }) : null,
+        h(
+          "li",
+          { class: "sc-step is-" + x.state, "aria-current": x.state === "now" ? "step" : null },
+          h("span", { class: "sc-dot" }, { done: "✓", skip: "–", bad: "!" }[x.state] ?? String(i + 1)),
+          h("span", { class: "sc-step-t" }, h("b", {}, x.label), x.note ? h("small", {}, x.note) : null),
+        ),
+      ])
+      .filter(Boolean),
+  );
+  const track = $("#sc-track");
+  track.className = "sc-track is-" + m.tone;
+  track.setAttribute("aria-valuenow", String(Math.round(m.pct)));
+  $("#sc-bar").style.width = m.pct + "%";
+  const now = $("#sc-now");
+  now.className = "sc-now" + (m.tone === "live" ? " is-live" : "");
+  now.textContent = m.now;
+  now.title = m.now;
+  $("#sc-msg").textContent = m.counts;
+  $("#sc-sites").replaceChildren(
+    ...m.sites.map(x =>
+      h(
+        "span",
+        { class: "sc-site is-" + x.state, title: x.title },
+        x.name,
+        h("b", {}, x.state === "now" ? `${x.done}/${x.total}` : String(x.found)),
+      ),
+    ),
+  );
+}
+/** Job sites as the person knows them. */
+const SITE_NAMES = { "Company boards": ["Webs de empresas", "Company boards"], "My companies": ["Tus empresas", "Your companies"] };
+const siteName = n => (SITE_NAMES[n] ? L2(...SITE_NAMES[n]) : n);
+/** What one search of the run looks for, in words: "LinkedIn · graphics programmer · Valencia" → Searching "graphics programmer" in Valencia on LinkedIn. */
+function searchingWhat(label) {
+  const [site, q, where] = String(label || "").split(" · ");
+  if (!site) return L2("Empezando a buscar…", "Starting the search…");
+  if (site === "My companies") return L2("Mirando las páginas de empleo de tus empresas…", "Checking your companies' job pages…");
+  if (site === "Company boards") return L2("Mirando las páginas de empleo de empresas del sector…", "Checking companies' own job boards…");
+  if (!q) return L2(`Buscando en ${site}…`, `Searching ${site}…`);
+  const place =
+    { remote: L2("en remoto", "remote"), EU: L2("en toda la UE", "across the EU") }[where] ??
+    (where ? L2(`en ${where}`, `in ${where}`) : "");
+  return L2(`Buscando «${q}» ${place} en ${site}…`, `Searching “${q}” ${place} on ${site}…`).replace(/\s+/g, " ");
+}
+/** A time span in words: 45 s, 3 min 10 s. */
+function spanWords(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
+}
+/** Time taken so far and, once a quarter of the step is done, a rough time left (`from`: when the step began). The
+ *  slow sites go one at a time and finish last, so the guess is kept loose: "queda poco" under a minute. */
+function timeSoFar(start, done, total, from) {
+  const t0 = Date.parse(start || "");
+  if (!t0) return "";
+  const gone = Date.now() - t0,
+    out = [L2(`lleva ${spanWords(gone)}`, `${spanWords(gone)} so far`)];
+  const s0 = Date.parse(from || start);
+  if (total && done >= Math.max(3, total / 4) && done < total) {
+    const left = ((Date.now() - s0) / done) * (total - done) * 1.3;
+    out.push(
+      left < 60e3
+        ? L2("queda poco", "almost there")
+        : L2(`quedan unos ${Math.ceil(left / 60e3)} min`, `about ${Math.ceil(left / 60e3)} min left`),
     );
-  } else if (st.failed) {
-    prog.hidden = false;
-    $("#sc-bar").style.width = "0";
-    $("#sc-msg").textContent = say(st.failed);
-  } else if (st.summary) {
-    prog.hidden = false;
-    $("#sc-bar").style.width = "100%";
-    $("#sc-msg").textContent = st.summary.unique ? T("scDone", st.summary.fresh, st.summary.unique) : T("scNone");
-  } else prog.hidden = true;
+  }
+  return out.join(" · ");
+}
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+/** Where a search is, for the card: the three steps (search the job sites, read the new postings, Claude judges them),
+ *  one bar that only moves forward across all of them, what it does right now in plain words, counts and time, and
+ *  each job site's share. Also used for a sorting run on its own (only its two steps). */
+function scrapeModel(sc) {
+  const st = sc.status || {},
+    tr = sc.triage || {},
+    cfg = sc.config || {};
+  const at = x => Date.parse(x || "") || 0,
+    // the sorting that follows a search starts the moment it ends; a later one was asked for on its own
+    trAfter =
+      at(tr.startedAt) && at(st.finishedAt) && at(tr.startedAt) >= at(st.finishedAt) - 1000 && at(tr.startedAt) - at(st.finishedAt) < 15000,
+    trMine = tr.running || ((tr.phase === "done" || tr.phase === "failed") && at(tr.finishedAt) >= at(st.finishedAt || st.startedAt));
+  // Claude reads and judges after the search (a sorting under way or just done says so, whatever the settings say now)
+  const judges = (!!state.feat?.claude && cfg.autoTriage !== false) || !!tr.running || trMine;
+  const S = (label, mode, note) => ({ label, state: mode, note: note || "" });
+  const L = {
+    find: L2("Buscar en las webs", "Search the job sites"),
+    read: L2("Leer las nuevas", "Read the new ones"),
+    judge: L2("Claude las valora", "Claude judges them"),
+  };
+  const sum = st.summary || {};
+  const found = sum.fresh ? L2(`${sum.fresh} para ti`, `${sum.fresh} for you`) : sum.fresh === 0 ? L2("nada nuevo", "nothing new") : "";
+  const sites = Object.entries(st.portals || {})
+    .filter(([, v]) => v.total)
+    .map(([k, v]) => {
+      const how = v.bad && v.bad === v.done && v.done === v.total ? "bad" : v.done >= v.total ? "ok" : v.done ? "now" : "todo";
+      return {
+        name: siteName(k),
+        state: how === "todo" && st.running ? "now" : how,
+        done: v.done,
+        total: v.total,
+        found: v.found,
+        title:
+          how === "bad"
+            ? L2(`${siteName(k)} no respondió`, `${siteName(k)} did not answer`)
+            : L2(
+                `${v.done} de ${v.total} búsquedas · ${v.found} ofertas vistas`,
+                `${v.done} of ${v.total} searches · ${v.found} postings seen`,
+              ),
+      };
+    });
+  // searching: 0-60 % of the bar when Claude reads and judges afterwards, all of it otherwise
+  const findEnd = judges ? 60 : 96;
+  if (st.running) {
+    const steps = [S(L.find, "now"), ...(judges ? [S(L.read, "todo"), S(L.judge, "todo")] : [])];
+    const base = {
+      steps,
+      tone: "live",
+      busy: T("scRunning"),
+      sites,
+    };
+    if (st.phase === "sites")
+      return {
+        ...base,
+        pct: 2,
+        now: L2(
+          "Claude está eligiendo en qué webs de empleo hay más ofertas de este trabajo en tu zona…",
+          "Claude is choosing which job sites carry the most postings for this job where you live…",
+        ),
+        counts: timeSoFar(st.startedAt),
+        sites: [],
+      };
+    if (st.phase === "titles")
+      return {
+        ...base,
+        pct: findEnd + 1,
+        now: L2(
+          "Repasando los títulos que el filtro dejó fuera, por si alguno sí te interesa…",
+          "Looking at the titles the word filter left out, in case one does interest you…",
+        ),
+        counts: L2(`${st.raw} ofertas vistas`, `${st.raw} postings seen`) + " · " + timeSoFar(st.startedAt),
+      };
+    const frac = st.total ? st.done / st.total : 0;
+    return {
+      ...base,
+      pct: 3 + (findEnd - 4) * frac,
+      now: searchingWhat(st.current),
+      counts: [
+        L2(`${st.done} de ${st.total} búsquedas`, `${st.done} of ${st.total} searches`),
+        L2(`${st.raw} ofertas vistas`, `${st.raw} postings seen`),
+        timeSoFar(st.startedAt, st.done, st.total, st.searchFrom),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  }
+  if (tr.running) {
+    const alone = !trAfter,
+      tot = Math.max(1, tr.total),
+      reading = tr.phase === "reading";
+    const steps = [
+      ...(alone ? [] : [S(L.find, "done", found)]),
+      S(L.read, reading ? "now" : "done", reading ? "" : L2(`${tr.read} leídas`, `${tr.read} read`)),
+      S(L.judge, reading ? "todo" : "now"),
+    ];
+    const lo = alone ? 0 : findEnd,
+      span = 100 - lo,
+      looking = tr.phase === "first-look",
+      toLook = Math.max(1, tr.toLook || tot),
+      toJudge = Math.max(1, tr.toJudge ?? tot),
+      aside = tr.firstNo ? L2(`${tr.firstNo} apartadas a la primera`, `${tr.firstNo} set aside at first look`) : "";
+    // reading 0-40 % of what is left of the bar, the first look 40-55 %, the careful judging 55-98 %
+    const pct = reading
+      ? lo + span * 0.4 * (tr.read / tot)
+      : looking
+        ? lo + span * (0.4 + 0.15 * ((tr.looked || 0) / toLook))
+        : lo + span * (0.55 + 0.43 * (tr.judged / toJudge));
+    return {
+      steps,
+      tone: "live",
+      busy: reading ? L2("Leyendo…", "Reading…") : L2("Valorando…", "Judging…"),
+      pct,
+      now: reading
+        ? L2(
+            `Abriendo cada oferta nueva para leerla entera (${tr.total} en total)…`,
+            `Opening each new posting to read it in full (${tr.total} in all)…`,
+          )
+        : looking
+          ? L2(
+              `Primer vistazo rápido a ${toLook} ofertas: aparta solo lo que seguro no es para ti…`,
+              `Quick first look at ${toLook} postings: sets aside only what is surely not for you…`,
+            )
+          : L2(
+              "Claude lee a fondo cada oferta y la compara con tu perfil. Va por tandas de 10, así que avanza a saltos…",
+              "Claude reads each posting carefully and compares it with your profile. It goes in batches of 10, so it moves in jumps…",
+            ),
+      counts: (reading
+        ? [L2(`${tr.read} de ${tr.total} leídas`, `${tr.read} of ${tr.total} read`), timeSoFar(tr.startedAt, tr.read, tr.total)]
+        : looking
+          ? [
+              L2(`${tr.looked || 0} de ${toLook} vistas por encima`, `${tr.looked || 0} of ${toLook} looked at`),
+              aside,
+              timeSoFar(tr.startedAt, tr.looked || 0, toLook, tr.lookFrom),
+            ]
+          : [
+              L2(`${tr.judged} de ${toJudge} valoradas a fondo`, `${tr.judged} of ${toJudge} judged carefully`),
+              aside,
+              tr.interesting
+                ? L2(`${many(tr.interesting, "interesante", "interesantes")} de momento`, `${tr.interesting} interesting so far`)
+                : "",
+              timeSoFar(tr.startedAt, tr.judged, toJudge, tr.judgeFrom),
+            ]
+      )
+        .filter(Boolean)
+        .join(" · "),
+      sites: [],
+    };
+  }
+  const took = (a, b) => (at(a) && at(b) > at(a) ? L2(`tardó ${spanWords(at(b) - at(a))}`, `took ${spanWords(at(b) - at(a))}`) : "");
+  const cost = tr.cost && !state.feat?.ownProfile ? `$${tr.cost.toFixed(2)}` : "";
+  if (st.failed && !trMine)
+    return {
+      steps: [S(L.find, "bad"), ...(judges ? [S(L.read, "todo"), S(L.judge, "todo")] : [])],
+      tone: "bad",
+      pct: 100,
+      now: say(st.failed),
+      counts: took(st.startedAt, st.finishedAt),
+      sites,
+    };
+  if (trMine && tr.phase === "failed")
+    return {
+      steps: [...(trAfter ? [S(L.find, "done", found)] : []), S(L.read, "done"), S(L.judge, "bad")],
+      tone: "bad",
+      pct: 100,
+      now: say(tr.failed || ""),
+      counts: "",
+      sites: [],
+    };
+  if (trMine && tr.phase === "done") {
+    const i = tr.interesting || 0,
+      mb = tr.maybe || 0;
+    return {
+      steps: [
+        ...(trAfter ? [S(L.find, "done", found)] : []),
+        S(L.read, "done", L2(`${tr.read || tr.total || 0} leídas`, `${tr.read || tr.total || 0} read`)),
+        S(L.judge, "done", L2(`${many(i, "interesante", "interesantes")}`, `${i} interesting`)),
+      ],
+      tone: "ok",
+      pct: 100,
+      now: L2(
+        `Listo: ${many(i, "oferta interesante de verdad", "ofertas interesantes de verdad")} y ${mb} para mirar con calma. El resto es ruido y queda apartado.`,
+        `Done: ${i} really interesting posting${i === 1 ? "" : "s"} and ${mb} to look at calmly. The rest is noise and set aside.`,
+      ),
+      counts: [trAfter ? took(st.startedAt, tr.finishedAt) : took(tr.startedAt, tr.finishedAt), cost].filter(Boolean).join(" · "),
+      sites: trAfter ? sites : [],
+    };
+  }
+  if (st.summary) {
+    return {
+      steps: [S(L.find, "done", found), ...(judges ? [S(L.read, "skip"), S(L.judge, "skip")] : [])],
+      tone: "ok",
+      pct: 100,
+      now: sum.unique ? T("scDone", sum.fresh, sum.unique) : T("scNone"),
+      counts: [L2(`${sum.raw ?? 0} ofertas vistas`, `${sum.raw ?? 0} postings seen`), took(st.startedAt, st.finishedAt)]
+        .filter(Boolean)
+        .join(" · "),
+      sites,
+    };
+  }
+  return { steps: null };
 }
 function pollScrape() {
   clearInterval(scrapePoll);

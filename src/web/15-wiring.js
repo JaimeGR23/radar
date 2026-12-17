@@ -267,6 +267,7 @@ $("#ch-new").onclick = () => {
   renderChat();
 };
 $("#work-exit").onclick = exitWork;
+$("#ch-mem").onclick = openChatMemory;
 (() => {
   const handle = $("#ch-resize"),
     shell = $("#shell");

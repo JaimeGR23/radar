@@ -6,13 +6,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radar</title>
 <link rel="icon" href="/icon.ico?dark" sizes="16x16 32x32 48x48 256x256">
-<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.LOOK_TONE={ascii:"#ef6a4c",bit1:"#000000",glow:"#3fe6d6",sand:"#3d2519",duo:"#1d2a6e",led:"#ffae2e",cutout:"#2f5bff",grey:"#111111",dots:"#cdeedd",stars:"#0a1030",goth:"#b3123e",candy:"#ffe3ef"};
+<script id="look">(()=>{ const q=matchMedia("(prefers-color-scheme:dark)"), get=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch{ return d; } }; window.LOOK_TONE={ascii:"#ef6a4c",bit1:"#000000",glow:"#3fe6d6",sand:"#3d2519",duo:"#1d2a6e",led:"#ffae2e",cutout:"#2f5bff",btop:"#b54040",grey:"#111111",dots:"#cdeedd",stars:"#0a1030",goth:"#b3123e",candy:"#ffe3ef"};
   /* a look's colour: the tone you chose (or its own), a readable ink for it, and the text colour on top of that ink */
   window.lookTone=k=>{ let t=get("radar.tone."+k,LOOK_TONE[k]); if(!/^#[0-9a-f]{6}$/i.test(t)) t=LOOK_TONE[k]; const n=parseInt(t.slice(1),16), c=[n>>16,n>>8&255,n&255], L=c=>(.299*c[0]+.587*c[1]+.114*c[2])/255, mx=(c,d,f)=>c.map((v,i)=>Math.round(v+(d[i]-v)*f)), hx=c=>"#"+c.map(v=>v.toString(16).padStart(2,"0")).join("");
     if({ascii:1,sand:1,dots:1,stars:1,candy:1}[k]){ const light=L(c)>.45, ink=mx(c,light?[0,0,0]:[255,255,255],light?.8:.88); return {tone:t,ink:hx(ink),on:t,theme:light?"light":"dark"}; }
     const light={bit1:1,duo:1,grey:1}[k]; let d=c; const lo=k==="goth"?.34:.5; for(let i=0;i<14&&(light?L(d)>.36:L(d)<lo);i++) d=mx(d,light?[0,0,0]:[255,255,255],.16); return {tone:t,ink:hx(d),on:L(d)>.55?"#111111":"#ffffff",theme:light?"light":"dark"}; };
   window.paintLook=()=>{ const r=document.documentElement, e=r.dataset, t=get("radar.theme","auto"), a=get("radar.accent",""), mc={green:"#3fb950",blue:"#4c8dff",pink:"#f783ac",orange:"#ff922b",purple:"#9775fa",yellow:"#fcc419",mint:"#38d9a9",gray:"#adb5bd"}[get("radar.mascotColor","auto")];
-  e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t==="black"?"dark":t; e.oled=t==="black"?"1":""; e.palette=get("radar.palette","github"); e.radius=get("radar.radius","normal"); e.motion=get("radar.motion","full"); e.mascot=get("radar.mascot","on"); const fl={ascii:"light",bit1:"light",glow:"dark",sand:"dark",duo:"light",led:"dark",cutout:"dark",grey:"light",dots:"light",stars:"dark",goth:"dark",candy:"light"}[e.look]; e.fx="none"; e.dither="duo"; e.led="off";
+  e.look=get("radar.look","classic"); e.theme=t==="auto"?(q.matches?"dark":"light"):t==="black"?"dark":t; e.oled=t==="black"?"1":""; e.palette=get("radar.palette","github"); e.radius=get("radar.radius","normal"); e.motion=get("radar.motion","full"); e.mascot=get("radar.mascot","on"); const fl={ascii:"light",bit1:"light",glow:"dark",sand:"dark",duo:"light",led:"dark",cutout:"dark",btop:"dark",grey:"light",dots:"light",stars:"dark",goth:"dark",candy:"light"}[e.look]; e.fx="none"; e.dither="duo"; e.led="off";
   if(fl){ const lt=lookTone(e.look); e.theme=lt.theme; e.oled=""; e.palette="github"; r.style.setProperty("--tone",lt.tone); r.style.setProperty("--tone-ink",lt.ink); r.style.setProperty("--tone-on",lt.on); e.fx={bit1:"dither",grey:"dither",duo:"dither",sand:"grain",stars:"stars",glow:"stars",goth:"grain"}[e.look]||"none"; e.dither={bit1:"mono",grey:"grey"}[e.look]||"duo"; e.led=e.look==="led"||e.look==="dots"?"on":"off"; }
   e.font=get("radar.font","style");
   r.style.zoom=String({small:.92,large:1.1,xl:1.22}[get("radar.size","normal")]||1);
@@ -79,9 +79,9 @@
         <div class="seg" role="group" style="margin-left:auto"><button id="jm-top" aria-pressed="true" data-i18n="jmTop"></button><button id="jm-search" aria-pressed="false" data-i18n="jmSearch"></button></div></div>
       <div id="jobs-top">
         <div class="scrape-card" id="scrape-card">
-          <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div>
-            <div class="sc-prog" id="sc-prog" hidden><div class="sc-bar"><span id="sc-bar"></span></div><div class="sc-msg" id="sc-msg"></div></div></div>
+          <div class="sc-main"><div class="sc-title" data-i18n="scTitle"></div><div class="sc-sub" id="sc-sub"></div></div>
           <div class="sc-acts"><button class="btn primary" id="sc-btn" data-i18n="scGo"></button><button class="btn" id="sc-cfg" data-i18n="scCfg"></button><button class="btn" id="sc-al"></button></div>
+          <div class="sc-prog" id="sc-prog" hidden><ol class="sc-steps" id="sc-steps"></ol><div class="sc-track" id="sc-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span id="sc-bar"></span></div><div class="sc-now" id="sc-now"></div><div class="sc-msg" id="sc-msg"></div><div class="sc-sites" id="sc-sites"></div></div>
         </div>
         <div id="picks"></div>
         <div hidden><div class="chips" id="jobs-chips"></div><select id="jsort"></select><input type="search" id="jq"><b id="jobs-head"></b><span id="jobs-head-sub"></span><div id="jobs-list"></div></div>
@@ -221,6 +221,7 @@
     <div class="ch-h">
       <svg class="ch-star" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l1.9 5.2 5.6.2-4.4 3.4 1.6 5.4L10 12.5l-4.7 3.2 1.6-5.4L2.5 6.9l5.6-.2z" fill="var(--amber)"/></svg>
       <h2 data-i18n="askClaude"></h2>
+      <button class="btn small" id="ch-mem" data-i18n="chatMem"></button>
       <button class="btn small" id="ch-new" data-i18n="newChat"></button>
     </div>
     <div class="ch-use" id="ch-use" hidden></div>

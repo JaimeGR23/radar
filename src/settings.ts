@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { TOPICS, topicsFromRepo } from "./profile";
 import { ROOT } from "./root";
 import { askObject, claudeReady, connect } from "./claude";
-import { DATA_DIR, HttpError, LEADS, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, writeJson, writeText } from "./store";
+import { DATA_DIR, HttpError, LEADS, PROFILE_MD, SETTINGS, TRACKER, profileName, readJson, today, writeJson, writeText } from "./store";
 import { SCRAPE_CFG, SCRAPE_PORTALS, type ScrapeCfg, readScrapeCfg, sha6 } from "./seen";
 
 /** Whether this folder prepares applications Radar's own way (src/apply-flow.ts): LaTeX CVs and letters in cv/ and
@@ -262,6 +262,37 @@ export const readChatRules = (): string[] => {
   const r = readJson<any>(SETTINGS, {}).chatRules;
   return Array.isArray(r) ? r.map(String) : [];
 };
+/** What they told the chat that a later conversation, on another day, will need ("el lunes 21 no trabajo"): kept
+ *  across conversations, days and updates until the last day it matters, and given with every chat message. Before
+ *  this the chat forgot a day off told two days earlier once its conversation had started again (2026-12). Changed by
+ *  the chat's keep_fact/forget_fact actions and its "What the chat remembers" list. */
+export type ChatFact = { text: string; at: string; until?: string };
+const isYmd = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+const storedFacts = (): any[] => {
+  const r = readJson<any>(SETTINGS, {}).chatFacts;
+  return Array.isArray(r) ? r : [];
+};
+/** The facts still true today: one whose last day is past is left out (and dropped at the next change). */
+export const readChatFacts = (day = today()): ChatFact[] =>
+  storedFacts()
+    .filter(f => f && typeof f.text === "string" && f.text.trim() && !(isYmd(f.until) && f.until < day))
+    .map(f => ({ text: String(f.text), at: isYmd(f.at) ? f.at : "", ...(isYmd(f.until) ? { until: f.until } : {}) }));
+export function chatFacts(b: any): { facts: ChatFact[] } {
+  let f = readChatFacts();
+  const add = String(b?.add ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 240),
+    del = String(b?.remove ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const low = (s: string) => s.toLowerCase();
+  if (add)
+    f = [...f.filter(x => low(x.text) !== low(add)), { text: add, at: today(), ...(isYmd(b?.until) ? { until: b.until } : {}) }].slice(-40);
+  if (del) f = f.filter(x => x.text !== del && !(del.length >= 8 && low(x.text).includes(low(del))));
+  if (add || del || f.length !== storedFacts().length) writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), chatFacts: f });
+  return { facts: f };
+}
 export function chatRules(b: any): { rules: string[] } {
   let r = readChatRules();
   const add = String(b?.add ?? "")

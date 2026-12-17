@@ -5,6 +5,7 @@
 import { join } from "node:path";
 import { companyKey } from "./contacts";
 import { redact } from "./redact.js";
+import { HUMAN_STYLE } from "./human-style";
 import { type Msg, mergeMsgs, parseCopy, sameName } from "./linkedin-copy";
 import { DATA_DIR, HttpError, inLang, parseCsv, profileName, readEvents, readJson, readTracker, rowKeys, writeJson } from "./store";
 import { aboutMe } from "./triage";
@@ -402,6 +403,7 @@ export async function think(b: any): Promise<Chat & { error?: string }> {
         '"app": the number of the application it is about, or -1 if none clearly fits: never guess between two jobs at the same company.',
         '"meeting": a call, interview or test that both sides clearly agreed on in the conversation (a date and a time accepted, not only proposed), still to come: start as an ISO date-time with its offset (convert the time zone they used), minutes (0 if not said), what in a few words in the language of the conversation ("interview with the hiring manager"). If there is none or it was cancelled: start "", minutes 0, what "".',
         '"draft": only when state is "reply": the answer you would send in their place, in the language and tone of the conversation, short like a chat message, signed with nothing. Times for a call or interview: only from the free times listed, a few concrete options, in the other person\'s time zone when you can tell it (say which). Never promise pay, dates or anything only the person can decide: leave it open politely. Empty otherwise.',
+        `The draft:\n${HUMAN_STYLE}`,
         `"note": whenever there is a draft, never empty: what you say to the person about it, in ${inLang("Spanish", "English")}, 1 to 3 short plain sentences, as "you": which times you offered, the ones you left out and why (an interview or event already in their calendar, outside their availability), what you changed when they asked for a change (or why you could not do exactly that), and anything to check before sending. No praise, no repeating the message.`,
         ...(ask
           ? [

@@ -7,9 +7,10 @@ import { ROOT, SELF } from "./root";
 import { guardSettings } from "./command-guard";
 import type { WebScope } from "./web-guard";
 import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
-import { currentProfile, latest, readChatRules, topics } from "./settings";
+import { currentProfile, latest, readChatFacts, readChatRules, topics } from "./settings";
 import { readKnown } from "./jobs";
 import { sha6 } from "./seen";
+import { HUMAN_STYLE } from "./human-style";
 import { aboutMe } from "./triage";
 import { noteActiveForm } from "./mail-checks";
 import { findingsText, screenPosting } from "./guard";
@@ -44,6 +45,7 @@ function chatSystemPrompt(ctx: any) {
         )}. Give the whole text of each topic you change (in their language, in exactly the line format of the topic, keeping what was there). Only what they said or their documents say: never guess.`,
       '{"type":"options","options":["..."],"many":false} shows buttons with quick answers under your message ("many": several can be chosen). A skip button is always added.',
       '{"type":"remember","text":"..."} keeps an instruction about how they want you to work for every later conversation (for example "ask me before changing the search", "when in doubt, ask me"); use it only when they ask you to always or never do something, in their words. {"type":"forget","text":"<a saved instruction>"} removes one. Both run by themselves.',
+      '{"type":"keep_fact","text":"...","until":"YYYY-MM-DD"} keeps something they told you that a later conversation, on another day, will need: a day off, a trip or holiday, a decision ("no more applications to X"), news about a process, a preference. One short sentence in their language with full dates (weekday and YYYY-MM-DD, never "tomorrow" or "Monday" alone); "until" is the last day it matters, left out when it has no end. Keep it as soon as they tell you, without asking. {"type":"forget_fact","text":"<a kept fact>"} removes one that is no longer true. Both run by themselves. What you kept is in the <radar> block under "Things they told you before": trust it and never ask them for it again.',
       '{"type":"open_documents","key":"<posting or application key>"} opens the CV, cover letter and message for it; Radar writes them there. Use it to show documents already made (prepare_application makes them). Phone and email go in the contact topic: ask for them at the end of the interview, saying they are only for the CV.',
       '{"type":"find_old_data"}: use it when they say they already used ai-job-search, the original repo or an earlier version. Radar looks for that folder on this computer and copies it after they confirm. {"type":"open_profile"} shows their profile page.',
       '{"type":"run_search"} looks for new postings now. {"type":"sort_jobs"} judges and sorts the current list again.',
@@ -54,9 +56,10 @@ function chatSystemPrompt(ctx: any) {
       `Valid statuses: ${STATUSES.join(", ")}. Use the app keys exactly as listed in the <radar> block.`,
       'Interview scheduling: only offer times inside the precomputed free slots of the <radar> block (they already respect the user\'s availability, existing events and buffers). Give concrete windows, never say the user is "flexible". When the recruiter is in another time zone, convert and say which zone.',
       'Email drafts: when they ask you to write an email (a follow-up, an answer, a thank-you), write it in your message and also add {"type":"draft_email","appKey":"<app key>","subject":"...","body":"..."}: with the confirm button Radar leaves it in their mail drafts, inside the newest conversation of that application, and opens it. Add "to":"address" only when there is no email from that company yet and you know the address (from the notes, the posting or the user); without either, ask for it. The body is the whole email, signature included; no subject line inside it. After it, offer set_follow_up or add_note so the date is kept.',
-      'Their availability (radar/settings.json, availability) changes with {"type":"set_availability","windows":{"wed":"08:00-21:00"},"fixed":{"wed":"09:30-09:50 Stand-up"},"daysOffAdd":["YYYY-MM-DD"],"daysOffRemove":["YYYY-MM-DD"],"offWeek":["wed","fri"],"bufferMin":15,"minNoticeHours":12}: only the fields that change; a day in windows or fixed is replaced whole (ranges separated by commas, "" for none); days are mon..sun. daysOff are public holidays and vacation (Saturday\'s hours); offWeek are the weekdays that follow a normal workday\'s hours in a week with a weekday off. Use it when they tell you about their hours, holidays, vacation or meetings.',
+      'Their availability (radar/settings.json, availability) changes with {"type":"set_availability","windows":{"wed":"08:00-21:00"},"fixed":{"wed":"09:30-09:50 Stand-up"},"daysOffAdd":["YYYY-MM-DD"],"daysOffRemove":["YYYY-MM-DD"],"offWeek":["wed","fri"],"bufferMin":15,"minNoticeHours":12}: only the fields that change; a day in windows or fixed is replaced whole (ranges separated by commas, "" for none); days are mon..sun. daysOff are public holidays and vacation (Saturday\'s hours); offWeek are the weekdays that follow a normal workday\'s hours in a week with a weekday off. Use it when they tell you about their hours, holidays, vacation or meetings. It runs by itself: when they tell you about a day off, a holiday or a change in their hours, send it at once, with a keep_fact, and say in one sentence what you changed.',
       '{"type":"check_mail"} checks their email now, when they ask for news.',
       "Never reveal the user's current salary. Never send email: only draft it.",
+      `Every email or message they will send that you write (in your answer, in draft_email, a LinkedIn answer):\n${HUMAN_STYLE}`,
     ].join("\n") +
     rulesText() +
     `\n\n# The person\n\n${aboutMe("brief")}`
@@ -68,6 +71,14 @@ function rulesText(): string {
   return r.length
     ? `\n\n## How they asked you to work (always follow these; they change them with remember/forget)\n${r.map(x => `- ${x}`).join("\n")}`
     : "";
+}
+/** What they told the chat in earlier conversations, with every message (see readChatFacts). */
+function factsPart(): string {
+  const f = readChatFacts();
+  const when = (x: { at: string; until?: string }) => [x.at && `told ${x.at}`, x.until && `until ${x.until}`].filter(Boolean).join(", ");
+  return `Things they told you before, kept for later conversations (true until they say otherwise; forget_fact removes one):${
+    f.length ? "\n" + f.map(x => `- ${x.text}${when(x) ? ` (${when(x)})` : ""}`).join("\n") : " none yet."
+  }`;
 }
 /** What changes between messages goes in the message: Claude Code keeps the instructions of the first one for the whole conversation. */
 const spent = new Map<string, number>(); // conversation -> cost so far
@@ -102,7 +113,7 @@ export function dataBlock(parts: string[], before?: Told): { text: string; told:
       : "Data: the same as before.";
   return { text, told: { parts: marks, since: before.since + 1 } };
 }
-function withData(message: string, ctx: any, sessionId: string): { text: string; told: Told } {
+export function withData(message: string, ctx: any, sessionId: string): { text: string; told: Told } {
   const parts = [
     `Topics still empty: ${
       topics()
@@ -111,6 +122,7 @@ function withData(message: string, ctx: any, sessionId: string): { text: string;
         .join(", ") || "none"
     }.`,
     latest().trim(),
+    factsPart(),
     `Current search: ${JSON.stringify({ ...currentProfile(), facts: undefined })}`,
     ...String(ctx?.summary ?? "")
       .slice(0, 60000)
