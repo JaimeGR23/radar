@@ -12,6 +12,7 @@ import PDFJS from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "file" };
 import PDFJS_WORKER from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "file" };
 import ICON from "../assets/radar.ico" with { type: "file" };
 import { INDEX_HTML, SCRIPT_HASHES } from "./web/page";
+import { spanish } from "./say.js";
 import { chatMeeting, discardChat, newChat, importMessages, markChat, pasteChat, restoreChat, think } from "./chats";
 import { copyOldFiles, findOldData, officeText, oldData } from "./profile";
 import { type Doc, docHtml, letterText, setText } from "./docs";
@@ -112,29 +113,6 @@ function snapshot() {
 // Before this existed nobody had a "seen" version: those who already used Radar see what came after 1.14.1.
 function news() { if (FIRST_RUN && !readJson<any>(SETTINGS, {}).seenVersion) newsSeen(); const seen = readJson<any>(SETTINGS, {}).seenVersion || "1.14.1"; return newsSince(seen, VERSION).map(c => ({ version: c.version, lines: inLang("es", "en") === "en" ? c.en : c.es })); }
 export function newsSeen() { writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), seenVersion: VERSION }); }
-/** What people may read when something does not work. */
-const SPANISH: Record<string, string> = {
-  "Your applications file is open in another program, such as Excel. Close it and try again.": "El archivo de candidaturas está abierto en otro programa, como Excel. Ciérralo y prueba otra vez.",
-  "Write at least one job": "Escribe al menos un puesto",
-  "Use a PDF, a Word document (.docx), a photo or a text file.": "Usa un PDF, un documento de Word (.docx), una foto o un archivo de texto.",
-  "That file is empty or too big (20 MB at most).": "Ese archivo está vacío o es demasiado grande (20 MB como máximo).",
-  "That document could not be read. Save it as PDF and try again.": "No se ha podido leer ese documento. Guárdalo como PDF y prueba otra vez.",
-  "There is no ai-job-search data in that folder.": "En esa carpeta no hay datos de ai-job-search.",
-  "Application not found (the tracker may have changed; reload).": "No encuentro esa candidatura. Puede que haya cambiado: vuelve a abrir Radar.",
-  "company and role are required": "Faltan la empresa y el puesto",
-  "title and company are required": "Faltan el puesto y la empresa",
-  "Write something first": "Escribe algo primero",
-  "Write what to search for": "Escribe qué quieres buscar",
-  "Posting not found": "No encuentro esa oferta",
-  "Posting without a title": "La oferta no tiene título",
-  "Not found": "No lo encuentro",
-  "Nothing to search yet: set what you are looking for in “What I search for”.": "Aún no hay nada que buscar: di qué trabajo quieres en «Qué busco».",
-  "Claude is not connected": "Claude no está conectado",
-  "Claude's answer was not complete. Try again.": "La respuesta de Claude ha llegado incompleta. Prueba otra vez.",
-  "No form is being filled right now": "Ahora mismo no se está rellenando ningún formulario",
-  "Empty message": "El mensaje está vacío",
-  "That picture could not be used.": "No se ha podido usar esa imagen.",
-};
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 function checkHost(req: Request) {
   const host = (req.headers.get("host") ?? "").toLowerCase();
@@ -375,7 +353,8 @@ export function startServer(port: number) {
         return json({ error: "Not found" }, 404);
       } catch (e: any) {
         if (!(e instanceof HttpError)) logError(`${req.method} ${new URL(req.url).pathname}`, e); // a bug, not a "no": kept for whoever looks into it
-        return json({ error: inLang(SPANISH[e?.message] ?? e?.message, e?.message) ?? "Server error" }, e instanceof HttpError ? e.status : 500);
+        const said = e?.message ? String(e.message) : "Server error";
+        return json({ error: inLang(spanish(said), said) }, e instanceof HttpError ? e.status : 500);
       }
   }
   mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(SESSION_FILE, SESSION, { mode: 0o600 }); // only for this person: their own folder

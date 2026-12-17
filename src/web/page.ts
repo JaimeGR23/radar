@@ -37,6 +37,7 @@ import FIND from "./16-find.js" with { type: "text" };
 // @ts-ignore: read as text, not as a module
 import RESCUE from "./17-rescue.js" with { type: "text" };
 import { REDACT_SOURCE } from "../redact.js";
+import { SAY_SOURCE } from "../say.js";
 import { createHash } from "node:crypto";
 
 const s = (x: unknown) => x as unknown as string;
@@ -48,7 +49,7 @@ const s = (x: unknown) => x as unknown as string;
  * 15 the wiring of buttons and the first load, 16 finding anything with Ctrl+K, 17 rescuing dropped postings (and learning
  * from it) and what the search costs.
  */
-export const SCRIPT = [REDACT_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING, FIND, RESCUE].map(s).join("\n");
+export const SCRIPT = [REDACT_SOURCE, SAY_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING, FIND, RESCUE].map(s).join("\n");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
 export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);
 /** The page's inline scripts by their hash, as the browser computes it (it reads line ends as \n): the Content Security

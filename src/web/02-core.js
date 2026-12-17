@@ -33,13 +33,8 @@ let toastEl=null;
 function toast(msg,undo){ toastEl?.remove(); const t=toastEl=h("div",{class:"toast",role:"status",popover:"manual"},h("span",{text:msg}),undo?h("button",{class:"lnk",onclick:()=>{ t.remove(); undo(); }},L2("Deshacer","Undo")):null);
   document.body.append(t); liftToast(); setTimeout(()=>t.remove(),Math.max(undo?8000:2800,String(msg).length*65)); }
 function liftToast(){ if(toastEl?.isConnected) try{ toastEl.hidePopover(); toastEl.showPopover(); }catch{} } // an open window would cover it
-/** What can go wrong, in Spanish (the program itself answers in English). */
-const SAY=[[/hit your .*limit.*?resets ([^(·]+)/i,m=>`Has llegado al límite de uso de Claude. Vuelve a las ${m[1].trim()}.`],[/Claude is not connected/,"Claude no está conectado. Inicia sesión desde tu perfil."],[/answer was not complete|did not return a complete|did not return a JSON/,"La respuesta de Claude ha llegado incompleta. Prueba otra vez."],
-  [/Claude did not answer|Claude Code did not answer/,"Claude no ha respondido. Prueba otra vez."],[/Could not start Claude/,"No se ha podido abrir Claude. Vuelve a iniciar sesión desde tu perfil."],[/applications file is open/,"Tu archivo de candidaturas está abierto en otro programa, como Excel. Ciérralo y prueba otra vez."],
-  [/job sites cannot be reached/,"No se puede llegar a las webs de empleo. Revisa tu conexión a internet y prueba otra vez."],[/Nothing to search yet/,"Todavía no sé qué buscar. Dímelo en «Qué busco»."],[/Write at least one job/,"Escribe al menos un trabajo."],[/Write something first/,"Escribe algo primero."],[/Write what to search/,"Escribe qué buscar."],
-  [/company and role are required/,"Faltan la empresa y el puesto."],[/Application not found|Posting not found|^Not found/,"Eso ya no está. Puede que haya cambiado hace un momento."],[/empty or too big/,"El archivo está vacío o pesa más de 20 MB."],[/Use a PDF, a Word/,"Usa un PDF, un Word (.docx), una foto o un texto."],[/document could not be read/,"No he podido leer ese documento. Guárdalo como PDF y prueba otra vez."],
-  [/No browser found/,"Para hacer el PDF hace falta Edge o Chrome."],[/PDF could not be made/,"No se ha podido hacer el PDF. Prueba otra vez."],[/no ai-job-search data/,"En esa carpeta no hay datos de ai-job-search."],[/Failed to fetch|Load failed|NetworkError/,"Radar no responde. Ciérralo y vuelve a abrirlo."],[/picture could not be used/,"Esa foto no se ha podido usar."]];
-const say=e=>{ e=String(e||""); if(LANG==="es") for(const [re,t] of SAY){ const m=re.exec(e); if(m) return typeof t==="function"?t(m):t; } return e; };
+/** What went wrong, in their language: the table is src/say.js, shared with the server. */
+const say=e=>LANG==="es"?spanish(e||""):String(e||"");
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch{ return d; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
 
