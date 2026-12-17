@@ -14,7 +14,7 @@ test("what is asked for during a triage waits: postings by key add up, the wides
 
 test("a one-off question keeps no copy on disk and its file tools see only the data folder", () => {
   // web tools are granted by name; file tools never are (a bare grant opens every file of the computer)
-  expect(onceFlags(["WebSearch", "WebFetch", "Read"], "D:/data")).toEqual(["--tools", "WebSearch,WebFetch,Read", "--allowedTools", "WebSearch,WebFetch", "--add-dir", "D:/data", "--no-session-persistence"]);
+  expect(onceFlags(["WebSearch", "WebFetch", "Read"], "D:/data").slice(0, 7)).toEqual(["--tools", "WebSearch,WebFetch,Read", "--allowedTools", "WebSearch,WebFetch", "--add-dir", "D:/data", "--no-session-persistence"]);
   expect(onceFlags([], "D:/data")).toEqual(["--tools", "", "--no-session-persistence"]);
   expect(onceFlags(["WebSearch"], "D:/data")).toEqual(["--tools", "WebSearch", "--allowedTools", "WebSearch", "--no-session-persistence"]);
 });

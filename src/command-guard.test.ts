@@ -121,7 +121,7 @@ test("the hook answers deny with the reason, nothing when it allows, and deny wh
 test("both runs that use the shell carry the guard", () => {
   for (const cmd of [applyCommand(["claude"], "{}", "p.txt", ["Radar.exe"], root), fillCommand(["claude"], "p.txt", ["Radar.exe"], root)]) {
     const s = JSON.parse(cmd[cmd.indexOf("--settings") + 1]), hook = s.hooks.PreToolUse[0];
-    expect(hook.matcher).toBe("Bash");
+    expect(hook.matcher).toBe(cmd.includes("sonnet") ? "Bash" : "Bash|WebFetch"); // the application run also fetches pages (web-guard.ts)
     expect(hook.hooks[0].command).toBe("Radar.exe");
     expect(hook.hooks[0].onFailure).toBe("block");
     expect(hook.hooks[0].args).toEqual(["--guard", cmd.includes("sonnet") ? "fill" : "apply", "--dir", root]);

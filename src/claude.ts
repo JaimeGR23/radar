@@ -3,7 +3,9 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "no
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HttpError, spawnQuiet } from "./store";
-import { ROOT } from "./root";
+import { ROOT, SELF } from "./root";
+import { guardSettings } from "./command-guard";
+import type { WebScope } from "./web-guard";
 import { addCost } from "./costs";
 
 /** The environment for one question to Claude Code. Claude Code keeps everything it sends in Anthropic's prompt cache
@@ -127,7 +129,7 @@ export async function claudeUsage() {
   try { const a = JSON.parse(await new Response(proc.stdout).text()); if (a.local_command === "usage" || !a.total_cost_usd) usage.list = readUsage(String(a.result)); } catch { /* an older Claude Code does not say it */ } finally { clearTimeout(timer); }
   return usage.list;
 }
-type Ask = { ms?: number; reuse?: boolean }; // ms: how long it may take (research on the web takes minutes); reuse: see claudeEnv
+type Ask = { ms?: number; reuse?: boolean; web?: WebScope }; // ms: how long it may take (research on the web takes minutes); reuse: see claudeEnv; web: what WebFetch may open besides search results (web-guard.ts)
 /** One question to Claude, with a JSON object as the answer. A failure that came quickly is tried once more. */
 export async function askObject(system: string, prompt: string, tools: string[] = [], schema?: object, o: Ask = {}): Promise<any> {
   const t = Date.now();
@@ -136,17 +138,19 @@ export async function askObject(system: string, prompt: string, tools: string[] 
 /** Tools that open files: they may read only the data folder (granting them by name would open every file of the computer, 2026-12-14). */
 const FILE_TOOLS = ["Read", "Grep", "Glob", "Edit", "Write"];
 /** Flags for a question that runs once: Claude Code keeps no copy of it on disk (until 1.30 every one was kept in
- *  ~/.claude/projects, 46 MB of postings and profile in two weeks) and its file tools see only the data folder. */
-export function onceFlags(tools: readonly string[], dir: string): string[] {
+ *  ~/.claude/projects, 46 MB of postings and profile in two weeks), its file tools see only the data folder and
+ *  WebFetch opens only what web-guard.ts lets through. */
+export function onceFlags(tools: readonly string[], dir: string, scope: WebScope = {}, self = SELF): string[] {
   const web = tools.filter(t => !FILE_TOOLS.includes(t));
-  return ["--tools", tools.join(","), ...(web.length ? ["--allowedTools", web.join(",")] : []), ...(web.length < tools.length ? ["--add-dir", dir] : []), "--no-session-persistence"];
+  return ["--tools", tools.join(","), ...(web.length ? ["--allowedTools", web.join(",")] : []), ...(web.length < tools.length ? ["--add-dir", dir] : []), "--no-session-persistence",
+    ...(tools.includes("WebFetch") ? ["--settings", guardSettings("web", self, dir, scope)] : [])];
 }
 /** The folder a one-off question runs in: an empty one of its own. Claude Code's file tools may read the folder they
  *  run in without asking, and the system's temporary folder holds other programs' files (2026 audit). */
 export const askFolder = () => mkdtempSync(join(tmpdir(), "radar-ask-"));
-async function askOnce(system: string, prompt: string, tools: string[], schema: object | undefined, { ms = 235000, reuse = false }: Ask): Promise<any> {
+async function askOnce(system: string, prompt: string, tools: string[], schema: object | undefined, { ms = 235000, reuse = false, web }: Ask): Promise<any> {
   const base = claudeCmd(), file = promptFile(system), cwd = askFolder();
-  const proc = Bun.spawn([...base, "-p", "--output-format", "json", ...onceFlags(tools, ROOT), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
+  const proc = Bun.spawn([...base, "-p", "--output-format", "json", ...onceFlags(tools, ROOT, web), "--strict-mcp-config", "--disable-slash-commands", "--system-prompt-file", file, "--setting-sources", "", ...(schema ? ["--json-schema", JSON.stringify(schema)] : [])],
     { ...spawnQuiet, cwd, stdin: "pipe", stdout: "pipe", stderr: "pipe", env: claudeEnv(tools, reuse) });
   (proc.stdin as any).write(prompt); (proc.stdin as any).end(); asking++;
   const timer = setTimeout(() => proc.kill(), ms);

@@ -5,7 +5,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ROOT } from "./root";
+import { ROOT, SELF } from "./root";
+import { guardSettings } from "./command-guard";
 import { DATA_DIR, HttpError, inLang, readEvents, readJson, readTracker, rowKeys, today, writeJson } from "./store";
 import { aboutMe } from "./triage";
 import { askObject as ask, checkClaude, claudeCmd, claudeReady, promptFile } from "./claude";
@@ -102,6 +103,7 @@ function sheetRules(lang: string): string {
   return [
     "You get a person ready for one real job interview. Be the best-prepared coach they could have: specific to this company, this job, this stage and this person, never generic.",
     "Research first, with WebSearch and WebFetch (about 12 searches or pages at most): the company's own site, careers and engineering pages, recent news, what candidates report about its interview process (Glassdoor, Blind, Reddit, blog posts), and the interviewer's public professional profile. Read the CV they sent with Read when a path is given.",
+    "WebFetch opens only addresses a WebSearch of this run returned, the posting's own link and plain pages of the company's own site (no \"?\"): search first, then open a result; never build an address.",
     "The interviewer: only public, professional facts (role, team, what they built, talks, papers, public posts about work). Nothing about their private life. If you cannot confirm who they are, say found=false and leave \"about\" saying what you could not confirm: never guess.",
     "Company facts and news come from what you read; put every page you used in \"sources\" (title and URL). If you found little, say so in \"about\" instead of filling with generalities.",
     "\"summary\": two or three sentences, the plan for this interview: what it is, what they will probably test, what to focus on. \"stage\": what this interview most likely is (length, who, format), in one sentence.",
@@ -133,7 +135,7 @@ export async function startPrep(b: any): Promise<{ ok: true }> {
         background(appKey, row, ev),
         "Prepare the sheet now.",
       ].join("\n\n");
-      const sheet = await askObject(sheetRules(lang === "es" ? "Spanish" : "English"), prompt, ["WebSearch", "WebFetch", "Read"], SHEET, { ms: 600000 }) as Sheet;
+      const sheet = await askObject(sheetRules(lang === "es" ? "Spanish" : "English"), prompt, ["WebSearch", "WebFetch", "Read"], SHEET, { ms: 600000, web: { company: row.company, posting: row.source } }) as Sheet;
       if (!sheet?.summary) throw new Error(inLang("La respuesta de Claude llegó incompleta.", "Claude's answer was not complete."));
       sheet.sources = (sheet.sources ?? []).filter(x => /^https:\/\//.test(x.url));
       change(appKey, p => { p.status = "ready"; p.sheet = sheet; p.at = new Date().toISOString(); delete p.error; p.checked = []; p.chat.sid = null; }); // a new sheet: the study chat starts over with it, keeping what was said
@@ -174,7 +176,7 @@ function tutorRules(p: Prep, row: Record<string, string>, ev: any, cvPdf: string
     "When they ask you to quiz them or to play the interviewer: ask one realistic question at a time as the interviewer would, wait for the answer, then give honest feedback (what worked, what to improve, a better answer) before the next one.",
     "If they say they do not get it: explain again from a different angle, simpler, with another example. Never repeat the same words.",
     "Format for reading on a screen: short paragraphs, **bold** for the key terms, lists for steps, code blocks only for code or formulas (write formulas as plain text, never LaTeX). Use \"### \" headings only in long answers. Usually 120 to 300 words; more only if they ask for depth.",
-    "Be exact. If something is uncertain or depends on the company, say so. Never invent facts about the company or the interviewer: use the sheet below; you may use WebSearch and WebFetch to check a fact or look something up, and then give the link.",
+    "Be exact. If something is uncertain or depends on the company, say so. Never invent facts about the company or the interviewer: use the sheet below; you may use WebSearch and WebFetch to check a fact or look something up, and then give the link. WebFetch opens only addresses a WebSearch of this run returned, the posting's own link and plain pages of the company's own site (no \"?\"): search first, then open a result; never build an address.",
     "When you explained a concept they should keep studying, add at the very end this block, exactly (Radar turns it into a button to save it in their study list):",
     "```topic\n{\"title\":\"<the concept in at most 7 words>\",\"tip\":\"<the main idea in 2 to 3 sentences>\"}\n```",
     `Today is ${today()}.${ev?.start ? ` The interview is on ${ev.start} (UTC)${ev.with ? ` with ${ev.with}` : ""}.` : ""}`,
@@ -193,7 +195,8 @@ export function prepChat(b: any, signal: AbortSignal): Response {
   const file = promptFile(tutorRules(p, row, ev, cv.pdf));
   const cmd = [...claudeCmd(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     "--tools", "Read", "WebSearch", "WebFetch", "--allowedTools", "WebSearch", "WebFetch", "--add-dir", ROOT, // Read: the data folder only (the CV), never the whole computer
-    "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--append-system-prompt-file", file];
+    "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--append-system-prompt-file", file,
+    "--settings", guardSettings("web", SELF, ROOT, { company: row.company, posting: row.source })]; // WebFetch: search results, the posting and the company's site only (web-guard.ts)
   // After a new sheet the conversation starts over (Claude Code keeps the first instructions), told what was said.
   const said = p.chat.turns.slice(-8).map(t => `${t.role === "user" ? "Them" : "You"}: ${t.text.slice(0, 1500)}`).join("\n\n");
   const input = !p.chat.sid && said ? `Earlier in this study chat (for context):\n${said}\n\nNow they say:\n${message}` : message;

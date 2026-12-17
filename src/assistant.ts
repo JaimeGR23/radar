@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { TOPICS } from "./profile";
 import { ROOT, SELF } from "./root";
 import { guardSettings } from "./command-guard";
+import type { WebScope } from "./web-guard";
 import { CODE_SCRIPT, DATA_DIR, HttpError, STATUSES, spawnQuiet } from "./store";
 import { currentProfile, latest, readChatRules, topics } from "./settings";
 import { readKnown } from "./jobs";
@@ -173,18 +174,19 @@ const APPLY_ALLOWED = ["Agent(radar-reviewer)", "WebSearch", "WebFetch", "Bash(l
 const APPLY_DENIED = [...RADAR_DENIED, "Agent(general-purpose)", "Agent(Explore)", "Agent(Plan)", "Agent(statusline-setup)", "Agent(claude-code-guide)"];
 /** The Claude Code command of an application run. The allow rules name commands by their first words only, so the
  *  guard (command-guard.ts) checks every Bash call before it runs: no --shell-escape, no copy from or to outside the
- *  data folder (2026 audit). It loads with --settings: the run reads no settings file of the folder or of the user. */
-export const applyCommand = (base: string[], agents: string, file: string, self = SELF, root = ROOT) => [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+ *  data folder (2026 audit); and every WebFetch (web-guard.ts): only search results, the posting and the company's own
+ *  site, never an address the model wrote. It loads with --settings: the run reads no settings file of the folder or of the user. */
+export const applyCommand = (base: string[], agents: string, file: string, self = SELF, root = ROOT, web: WebScope = {}) => [...base, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
   "--permission-mode", "acceptEdits", "--strict-mcp-config", "--disable-slash-commands",
   "--tools", ...APPLY_TOOLS, "--allowedTools", ...APPLY_ALLOWED, "--disallowedTools", ...APPLY_DENIED,
-  "--agents", agents, "--append-system-prompt-file", file, "--setting-sources", "", "--settings", guardSettings("apply", self, root)];
+  "--agents", agents, "--append-system-prompt-file", file, "--setting-sources", "", "--settings", guardSettings("apply", self, root, web)];
 /** Session id -> its plan: the person's answers in the same run (continue after a warning, a change to the letter) go on with it. */
 const applying = new Map<string, Plan>();
 function runApply(plan: Plan, input: string, sid: string, signal: AbortSignal, next = ""): Response {
   const file = promptFile(plan.system), agents = join(DATA_DIR, "cache", "apply", "agents.json");
   mkdirSync(join(DATA_DIR, "cache", "apply"), { recursive: true }); writeFileSync(agents, plan.agents);
   // Only the tools this work needs are even defined, and no command or skill catalogue: the repo's own /apply stays out.
-  const cmd = applyCommand(claudeCmd(), agents, file);
+  const cmd = applyCommand(claudeCmd(), agents, file, SELF, ROOT, { company: plan.company, posting: plan.url });
   let recorded = false;
   return claudeStream(cmd, input, signal, { file, sid, kind: "docs", finish: () => recorded && next ? { next } : {}, onDone: r => {
     if (r.error) return;

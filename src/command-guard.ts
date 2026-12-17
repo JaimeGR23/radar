@@ -3,12 +3,14 @@
  *  "lualatex --shell-escape", "Bash(cp:*)" also copies ~/.ssh into the data folder), and those runs read text written
  *  by strangers. So Claude Code asks this guard before every Bash call (a PreToolUse hook, see guardSettings) and the
  *  guard refuses what those runs never need. It only refuses: what it lets through still needs Claude Code's own rules.
- *  Kept free of other imports: it runs as its own short process (`Radar --guard <kind> --dir <folder>`). */
+ *  Kept free of other imports but web-guard.ts: it runs as its own short process (`Radar --guard <kind> --dir <folder>`). */
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { type WebScope, webHook } from "./web-guard";
 
-export type GuardKind = "apply" | "fill";
+/** apply and fill use the shell; web (the interview preparation) only searches and reads the web. */
+export type GuardKind = "apply" | "fill" | "web";
 export type GuardCtx = { kind: GuardKind; root: string; cwd: string; codeScript?: string };
 
 /* ---------------- reading a command line as the shell would ---------------- */
@@ -152,7 +154,7 @@ function checkBrowser(words: string[], ctx: GuardCtx, cwd: string): string | nul
 /** The only commands each run needs. Anything else is refused: a wrapper Claude Code's rules look past ("timeout 30
  *  lualatex --shell-escape" matches "Bash(lualatex:*)"; also time, nice, stdbuf, builtin, noglob), a variable in front
  *  (NODE_ENV=x lualatex ...), a shell, another program. */
-const NEEDS: Record<GuardKind, string[]> = { apply: ["cd", "lualatex", "xelatex", "cp", "ls", "tail"], fill: ["cd", "agent-browser", "node"] };
+const NEEDS: Record<GuardKind, string[]> = { apply: ["cd", "lualatex", "xelatex", "cp", "ls", "tail"], fill: ["cd", "agent-browser", "node"], web: [] };
 
 /** Why this Bash command is refused, or null to leave it to Claude Code's own permission rules. */
 export function checkCommand(line: string, ctx: GuardCtx): string | null {
@@ -162,7 +164,7 @@ export function checkCommand(line: string, ctx: GuardCtx): string | null {
   for (const { words } of parts) {
     if (/[\\/]/.test(words[0])) return "Call the command by its name, not by a path.";
     const name = words[0].toLowerCase().replace(/\.exe$/, "");
-    if (!NEEDS[ctx.kind].includes(name)) return `${words[0]} is not used in this Radar run (only ${NEEDS[ctx.kind].join(", ")}).`;
+    if (!NEEDS[ctx.kind].includes(name)) return NEEDS[ctx.kind].length ? `${words[0]} is not used in this Radar run (only ${NEEDS[ctx.kind].join(", ")}).` : "This Radar run uses no commands.";
     if (name === "cd") {
       const to = words[1]; if (!to || words.length > 2 || to.startsWith("-")) return "cd takes one folder of the data folder.";
       const at = absolute(to, cwd); if (!within(at, ctx.root)) return "Stay inside the data folder."; cwd = at; continue;
@@ -178,23 +180,28 @@ export function checkCommand(line: string, ctx: GuardCtx): string | null {
   return null;
 }
 
-/* ---------------- as Claude Code's PreToolUse hook ---------------- */
-/** The settings that put the guard in front of every Bash call of a run (given with --settings: the run loads no
- *  settings file of the folder or of the user). The hook runs Radar itself; exec form, so no path needs quoting.
- *  onFailure "block": a guard that cannot start or times out stops the command instead of letting it through. */
-export function guardSettings(kind: GuardKind, self: string[], root: string): string {
+/* ---------------- as Claude Code's hook ---------------- */
+/** The settings that put the guard in front of every Bash call of a run and, with `web`, of every WebFetch (web-guard.ts),
+ *  and after every WebSearch, to record what it found. Given with --settings: the run loads no settings file of the folder
+ *  or of the user. The hook runs Radar itself; exec form, so no path needs quoting. onFailure "block": a guard that
+ *  cannot start or times out stops the call instead of letting it through. */
+export function guardSettings(kind: GuardKind, self: string[], root: string, web?: WebScope): string {
+  const args = [...self.slice(1), "--guard", kind, "--dir", root, ...(web?.company ? ["--company", web.company] : []), ...(web?.posting ? ["--posting", web.posting] : [])];
+  const hook = { type: "command", command: self[0], args, timeout: 30 };
+  const before = [kind === "web" ? "" : "Bash", web ? "WebFetch" : ""].filter(Boolean).join("|");
   return JSON.stringify({
-    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: self[0], args: [...self.slice(1), "--guard", kind, "--dir", root], timeout: 30, onFailure: "block" }] }] },
+    hooks: { PreToolUse: [{ matcher: before, hooks: [{ ...hook, onFailure: "block" }] }], ...(web ? { PostToolUse: [{ matcher: "WebSearch|WebFetch", hooks: [hook] }] } : {}) },
     permissions: { blockWritesOutsideWorkingDirectories: true },
   });
 }
-/** `Radar --guard <kind> --dir <folder>`: reads the hook's JSON on stdin and answers deny with the reason, or nothing.
- *  A guard that cannot read its input refuses: a broken guard must not open the door. */
+/** `Radar --guard <kind> --dir <folder> [--company <name>] [--posting <url>]`: reads the hook's JSON on stdin and answers
+ *  deny with the reason, or nothing. A guard that cannot read its input refuses: a broken guard must not open the door. */
 export async function runGuard(argv: string[], input: string): Promise<string> {
   const at = (f: string) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
-  const kind = at("--guard") === "fill" ? "fill" : "apply", root = at("--dir") ?? "";
+  const named = at("--guard"), kind: GuardKind = named === "fill" || named === "web" ? named : "apply", root = at("--dir") ?? "";
   const deny = (reason: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } });
   let ev: any; try { ev = JSON.parse(input); } catch { return deny("Radar's guard could not read the command."); }
+  if (ev?.tool_name === "WebFetch" || ev?.tool_name === "WebSearch") return webHook(ev, { company: at("--company"), posting: at("--posting") }, deny);
   if (ev?.tool_name !== "Bash") return "";
   if (!root) return deny("Radar's guard does not know the data folder.");
   const why = checkCommand(String(ev.tool_input?.command ?? ""), { kind, root, cwd: String(ev.cwd || root), codeScript: "radar/cache/fill/code.mjs" });
