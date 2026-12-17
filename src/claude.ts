@@ -58,6 +58,22 @@ export async function checkClaude(error?: string) {
   const r = await quiet([...CLAUDE_CMD, "auth", "status"], 30000).catch(() => ({ code: 1, out: "" }));
   connect = r.code === 0 ? { state: "ready" } : { state: "out", error };
 }
+/** The oldest Claude Code the application and form runs may use: their guard is a hook in the exec form (`args`) that
+ *  blocks when it fails (`onFailure`), checked end to end on 2.1.325 (2026 audit). An older one could skip the guard. */
+export const GUARD_CLAUDE = "2.1.325";
+export const versionAtLeast = (have: string, need: string) => {
+  const a = /(\d+)\.(\d+)\.(\d+)/.exec(have)?.slice(1).map(Number), b = need.split(".").map(Number);
+  return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0;
+};
+let guardOk = false;
+/** null when this computer's Claude Code is new enough for a run with the guard, else the version it has ("" unknown). */
+export async function claudeTooOld(): Promise<string | null> {
+  if (guardOk) return null; // it only ever updates forward
+  let cmd: string[]; try { cmd = claudeCmd(); } catch { return null; } // not connected: the run itself says so
+  const out = (await quiet([...cmd, "--version"], 30000).catch(() => ({ code: 1, out: "" }))).out;
+  if (versionAtLeast(out, GUARD_CLAUDE)) { guardOk = true; return null; }
+  return /\d+\.\d+\.\d+/.exec(out)?.[0] ?? "";
+}
 let loginProc: ReturnType<typeof Bun.spawn> | null = null;
 /** What runs once the person has signed in to Claude from Radar (app.ts: judge what was found before they connected). */
 const connected: (() => void)[] = [];

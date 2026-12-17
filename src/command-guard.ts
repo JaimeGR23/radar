@@ -6,7 +6,7 @@
  *  Kept free of other imports: it runs as its own short process (`Radar --guard <kind> --dir <folder>`). */
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 export type GuardKind = "apply" | "fill";
 export type GuardCtx = { kind: GuardKind; root: string; cwd: string; codeScript?: string };
@@ -57,12 +57,19 @@ function osPath(p: string): string {
   const drive = /^\/([a-zA-Z])(\/.*)?$/.exec(p); if (win && drive) return `${drive[1]}:${drive[2] ?? "/"}`;
   return p;
 }
-const real = (p: string) => { try { return realpathSync.native(p); } catch { return p; } };
+/** A path with its links and Windows short names (C:\Users\JAIMEG~1) followed, also when the file does not exist yet:
+ *  then its nearest existing folder is followed, so one folder always reads the same and a link cannot lead out. */
+function real(p: string): string {
+  try { return realpathSync.native(p); } catch {}
+  const up = dirname(p); return up === p ? p : join(real(up), basename(p));
+}
 const norm = (p: string) => { const r = resolve(p); return win ? r.toLowerCase() : r; };
-/** The absolute path a word means, from the folder the shell is in. */
-export const absolute = (word: string, cwd: string) => { const p = osPath(word); return real(isAbsolute(p) ? resolve(p) : resolve(osPath(cwd), p)); };
+/** Words the shell turns into other paths before the command sees them: globs (in some shells "cv/.*" also means "cv/.."), ~user, ~+, ~-. */
+const EXPANDS = /[*?[\]]|^~(?![\\/]|$)/;
+/** The absolute path a word means, from the folder the shell is in; "" when the guard cannot know it (never inside anything). */
+export const absolute = (word: string, cwd: string) => { if (EXPANDS.test(word)) return ""; const p = osPath(word); return real(isAbsolute(p) ? resolve(p) : resolve(osPath(cwd), p)); };
 /** Is `path` the folder `dir` or inside it? */
-export const within = (path: string, dir: string) => { const a = norm(path), b = norm(real(dir)); return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep); };
+export const within = (path: string, dir: string) => { if (!path) return false; const a = norm(path), b = norm(real(dir)); return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep); };
 const inAny = (path: string, root: string, dirs: string[]) => dirs.some(d => within(path, resolve(root, d)));
 
 /* ---------------- the commands each run needs ---------------- */
@@ -75,6 +82,7 @@ function checkLatex(words: string[], ctx: GuardCtx, cwd: string): string | null 
   const files = words.slice(1).filter(w => !w.startsWith("-")), bad = words.slice(1).find(w => w.startsWith("-") && !LATEX_OPTIONS.test(w));
   if (bad) return `LaTeX option not allowed in Radar: ${bad}. Compile with -interaction=batchmode -halt-on-error <file>.tex only.`;
   if (files.length !== 1 || !/\.tex$/i.test(files[0])) return "Compile exactly one .tex file.";
+  if (/^[\\&]|[{}%]/.test(files[0])) return "Name the .tex file only: no TeX code on the command line."; // TeX runs a first word that starts with \ as code
   if (!inAny(absolute(files[0], cwd), ctx.root, DOC_DIRS)) return "Only documents in cv/ or cover_letters/ of the data folder are compiled.";
   return null;
 }
@@ -102,9 +110,17 @@ function checkLook(words: string[], ctx: GuardCtx, cwd: string): string | null {
  *  storage, downloads or files written elsewhere, and only the person's prepared PDFs as uploads. */
 const BROWSER_GLOBAL = new Set(["--headed", "--json"]);
 const BROWSER_OK = new Set(["open", "goto", "navigate", "snapshot", "click", "dblclick", "fill", "type", "press", "key", "keyboard", "hover", "focus", "select",
-  "check", "uncheck", "scroll", "scrollintoview", "wait", "find", "get", "is", "back", "forward", "reload", "close", "tab", "screenshot", "upload", "drag", "mouse"]);
+  "check", "uncheck", "scroll", "scrollintoview", "wait", "find", "get", "is", "back", "forward", "reload", "close", "tab", "screenshot", "upload", "drag", "mouse",
+  "frame", "dialog", "tap"]);
+/** The only long options a form needs. agent-browser reads its global options anywhere in the line, and many of them
+ *  open the door (--profile, --state, --restore, --init-script, --extension, --allow-file-access, --proxy, --headers,
+ *  --screenshot-dir, --cdp, wait --fn...): anything not listed here is refused wherever it stands. */
+const BROWSER_FLAGS = new Set(["--json", "--headed", "--bail", "--delta", "--interactive", "--compact", "--depth", "--selector", "--full", "--annotate",
+  "--timeout", "--load", "--text", "--url", "--exact", "--name", "--all"]);
 function checkBrowserCommand(words: string[], ctx: GuardCtx, cwd: string, inBatch: boolean): string | null {
   const [cmd, ...args] = words, name = String(cmd ?? "").toLowerCase();
+  const flag = args.find(a => a.startsWith("--") ? !BROWSER_FLAGS.has(a.split("=")[0].toLowerCase()) : a === "-p");
+  if (flag) return `agent-browser option not allowed in Radar: ${flag.split("=")[0]}`;
   if (name === "batch" && !inBatch) {
     for (const a of args) { if (a === "--bail") continue; const inner = parseCommand(a); if (!inner || inner.length !== 1) return "Each batch step must be one plain command.";
       const why = checkBrowserCommand(inner[0].words, ctx, cwd, true); if (why) return why; }
@@ -130,9 +146,13 @@ function checkBrowser(words: string[], ctx: GuardCtx, cwd: string): string | nul
     if (!BROWSER_GLOBAL.has(w)) return `agent-browser option not allowed in Radar: ${w}`;
   }
   if (session !== "apply") return "Use Radar's browser session: agent-browser --session apply <command>.";
-  const rest = words.slice(i); if (rest.some((w, k) => k > 0 && /^--(cdp|auto-connect|profile|engine|provider|executable-path|args|extension|proxy|state|session)\b/.test(w))) return "That agent-browser option is not allowed in Radar.";
-  return checkBrowserCommand(rest, ctx, cwd, false);
+  return checkBrowserCommand(words.slice(i), ctx, cwd, false);
 }
+
+/** The only commands each run needs. Anything else is refused: a wrapper Claude Code's rules look past ("timeout 30
+ *  lualatex --shell-escape" matches "Bash(lualatex:*)"; also time, nice, stdbuf, builtin, noglob), a variable in front
+ *  (NODE_ENV=x lualatex ...), a shell, another program. */
+const NEEDS: Record<GuardKind, string[]> = { apply: ["cd", "lualatex", "xelatex", "cp", "ls", "tail"], fill: ["cd", "agent-browser", "node"] };
 
 /** Why this Bash command is refused, or null to leave it to Claude Code's own permission rules. */
 export function checkCommand(line: string, ctx: GuardCtx): string | null {
@@ -140,23 +160,19 @@ export function checkCommand(line: string, ctx: GuardCtx): string | null {
   if (!parts) return "Radar runs plain commands only: no $variables, $(...), backticks, subshells or redirections to files.";
   let cwd = ctx.cwd;
   for (const { words } of parts) {
-    const name = words[0].replace(/^.*[\\/]/, "").toLowerCase(), path = words[0] !== name && /[\\/]/.test(words[0]);
-    if (["env", "command", "exec", "nohup", "xargs", "sudo", "start", "cmd", "cmd.exe", "bash", "sh", "powershell", "powershell.exe", "pwsh"].includes(name)) return `${name} is not used in Radar's runs.`;
+    if (/[\\/]/.test(words[0])) return "Call the command by its name, not by a path.";
+    const name = words[0].toLowerCase().replace(/\.exe$/, "");
+    if (!NEEDS[ctx.kind].includes(name)) return `${words[0]} is not used in this Radar run (only ${NEEDS[ctx.kind].join(", ")}).`;
     if (name === "cd") {
-      const to = words[1]; if (!to || words.length > 2) return "cd takes one folder of the data folder.";
+      const to = words[1]; if (!to || words.length > 2 || to.startsWith("-")) return "cd takes one folder of the data folder.";
       const at = absolute(to, cwd); if (!within(at, ctx.root)) return "Stay inside the data folder."; cwd = at; continue;
     }
-    if (path && (LATEX.test(name) || ["cp", "ls", "tail", "agent-browser", "node"].includes(name))) return "Call the command by its name, not by a path.";
     let why: string | null = null;
-    if (ctx.kind === "apply") {
-      if (LATEX.test(name)) why = checkLatex(words, ctx, cwd);
-      else if (name === "cp") why = checkCp(words, ctx, cwd);
-      else if (name === "ls" || name === "tail") why = checkLook(words, ctx, cwd);
-    } else {
-      if (name === "agent-browser") why = checkBrowser(words, ctx, cwd);
-      else if (name === "node") why = words.length === 2 && ctx.codeScript && norm(absolute(words[1], cwd)) === norm(resolve(ctx.root, ctx.codeScript)) ? null : "node runs only Radar's sign-in code script.";
-      else if (LATEX.test(name) || name === "cp") why = "Not used when filling a form.";
-    }
+    if (LATEX.test(name)) why = checkLatex(words, ctx, cwd);
+    else if (name === "cp") why = checkCp(words, ctx, cwd);
+    else if (name === "ls" || name === "tail") why = checkLook(words, ctx, cwd);
+    else if (name === "agent-browser") why = checkBrowser(words, ctx, cwd);
+    else if (name === "node") { const s = words.length === 2 && ctx.codeScript ? absolute(words[1], cwd) : ""; why = s && norm(s) === norm(absolute(ctx.codeScript!, ctx.root)) ? null : "node runs only Radar's sign-in code script."; }
     if (why) return why;
   }
   return null;

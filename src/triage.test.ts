@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { NOTHING_WAITS, waitAlso } from "./triage";
-import { askFolder, onceFlags } from "./claude";
+import { askFolder, onceFlags, versionAtLeast } from "./claude";
 
 test("what is asked for during a triage waits: postings by key add up, the widest scope stays", () => {
   let w = waitAlso(NOTHING_WAITS, "keys", ["a", "b"]);
@@ -27,4 +27,9 @@ test("a one-off question runs in an empty folder of its own, not the whole tempo
     expect(resolve(a)).not.toBe(resolve(tmpdir()));
     expect(readdirSync(a)).toEqual([]);
   } finally { rmSync(a, { recursive: true, force: true }); rmSync(b, { recursive: true, force: true }); }
+});
+
+test("the application and form runs need a Claude Code that knows the guard's hook", () => {
+  for (const v of ["2.1.325 (Claude Code)", "2.1.351", "2.2.0", "3.0.1"]) expect(versionAtLeast(v, "2.1.325")).toBe(true);
+  for (const v of ["2.1.324 (Claude Code)", "2.0.999", "1.9.9", "", "unknown"]) expect(versionAtLeast(v, "2.1.325")).toBe(false);
 });

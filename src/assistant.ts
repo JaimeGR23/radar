@@ -15,7 +15,7 @@ import { findingsText, screenPosting } from "./guard";
 import { type FillPlan, type Plan, archivePosting, cleanBuild, finishedBlock, latexKit, planApply, planFill } from "./apply-flow";
 import { recordDraft, updateApp } from "./apps";
 import { logError } from "./safety";
-import { checkClaude, claudeCmd, promptFile } from "./claude";
+import { checkClaude, claudeCmd, claudeTooOld, GUARD_CLAUDE, promptFile } from "./claude";
 import { serverPort } from "./server";
 
 function chatSystemPrompt(ctx: any) {
@@ -123,6 +123,10 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
   if (work) noteActiveForm(message, serverPort);
   const sid = typeof body?.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId) ? body.sessionId : "";
   if (work) {
+    const old = await claudeTooOld();
+    if (old !== null) return textAnswer(body?.context?.lang === "es"
+      ? `Para preparar candidaturas y rellenar formularios Radar necesita Claude Code ${GUARD_CLAUDE} o posterior${old ? ` (este ordenador tiene ${old})` : ""}. Claude Code se actualiza solo: cierra Radar, vuelve a abrirlo dentro de un rato y prueba otra vez.`
+      : `To prepare applications and fill forms Radar needs Claude Code ${GUARD_CLAUDE} or later${old ? ` (this computer has ${old})` : ""}. Claude Code updates itself: close Radar, open it again in a while and try once more.`);
     const url = !sid ? /^\/apply\s+(https:\/\/\S+)/.exec(message)?.[1] : undefined;
     let plan = sid ? applying.get(sid) : undefined;
     if (!plan && url && latexKit()) {
