@@ -532,6 +532,27 @@ try {
       }
     }
   }
+  // the btop look reshapes the boxes, the tabs and the meters: every view once more in it, wide and narrow
+  for (const [w, hgt] of [
+    [1400, 900],
+    [820, 1000],
+  ]) {
+    await size(w, hgt);
+    where = `btop ${w}px start`;
+    await open("es");
+    await js(`localStorage.setItem("radar.look",JSON.stringify("btop")); 1`);
+    await page.send("Page.reload");
+    await until("the page in btop", () =>
+      js("typeof state!=='undefined'&&state.loaded===true&&document.documentElement.dataset.look==='btop'"),
+    );
+    for (const v of VIEWS) {
+      where = `btop ${w}px ${v}`;
+      await js(`setView(${JSON.stringify(v)}); 1`);
+      await sleep(500);
+      await look(where, "#view-" + v);
+      if (w === 1400) await shot(`btop-${v}`);
+    }
+  }
 } catch (e: any) {
   problems.push("The run stopped: " + e.message);
 } finally {

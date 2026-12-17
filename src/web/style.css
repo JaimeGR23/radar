@@ -847,6 +847,74 @@ dialog.ml-dlg{width:min(760px,100%)}.ml-dlg .dr-b{width:auto!important}.ml-adopt
 :root[data-look="dots"]{background-image:radial-gradient(circle,color-mix(in srgb,var(--tone-ink) 12%,transparent) 1.1px,transparent 1.5px);background-size:8px 8px}
 :root[data-look="dots"] body{background:transparent}
 :root[data-look="grey"] :is(.tile,.kpi,.next){box-shadow:0 1px 0 #cfcfcf}
+/* btop, the terminal system monitor: black, monospace, each box outlined in its own muted colour with its title on
+   the border, keys as small red numbers, the selection in dark red, meters that go green, yellow, red */
+:root[data-look="btop"][data-theme]{--bg:#060708;--header:#060708;--surface:#060708;--surface-2:#0e1011;--surface-3:#1c1e20;--fg:#d9d9d9;--muted:#929292;--faint:#626262;--line:#2e3032;--line-soft:#222426;
+  --bx1:#556d59;--bx2:#6c6c4b;--bx3:#5c588d;--bx4:#805252;--bx:var(--bx1);--title:#eeeeee;--sel:color-mix(in srgb,var(--tone) 56%,#000);
+  --meter:linear-gradient(90deg,#77ca9b,#cbc06c 55%,#dc4c4c);
+  --accent:var(--tone-ink);--accent-fg:#ffffff;--accent-soft:color-mix(in srgb,var(--tone) 20%,transparent);--btn:transparent;--btn-hover:#16181a;--btn-primary:var(--sel);--btn-primary-fg:#eeeeee;--btn-primary-hover:color-mix(in srgb,var(--tone) 72%,#000);
+  --good:#77ca9b;--good-soft:rgba(119,202,155,.14);--amber:#cbc06c;--bad:#dc4c4c;--mascot:#77ca9b!important;--chart:#77ca9b;
+  --s-interview:#77ca9b;--s-offer:#dcff85;--s-applied:#4897d4;--s-drafted:#cbc06c;--s-rejected:#dc4c4c;--s-other:#b0a9de;--f1:#223014;--f2:#3f6a2c;--f3:#77ca9b;--f4:#b5e685;
+  --avail:rgba(119,202,155,.13);--avail-line:rgba(119,202,155,.5);--busy:#0e1011;--heat0:#0e1011;--heat1:#223014;--heat2:#3f6a2c;--heat3:#86c25b;--heat4:#dcff85;
+  --shadow:none;--shadow-lg:0 0 0 1px var(--bx3),0 18px 48px rgba(0,0,0,.7);color-scheme:dark}
+:root[data-look="btop"]{--f-display:ui-monospace,"Cascadia Mono","Cascadia Code",SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;--f-body:var(--f-display);--r:7px}
+:root[data-look="btop"] body{font-variant-numeric:tabular-nums}
+/* the boxes, in btop's four colours (cpu, mem, net, proc) */
+:root[data-look="btop"] :is(.card,.tile,.kpi,.next,.box,.acard,.scrape-card){background:transparent;border-color:var(--bx);box-shadow:none}
+:root[data-look="btop"] [data-bx="2"]{--bx:var(--bx2)}
+:root[data-look="btop"] [data-bx="3"]{--bx:var(--bx3)}
+:root[data-look="btop"] [data-bx="4"]{--bx:var(--bx4)}
+:root[data-look="btop"] .acard{border-color:var(--line)}
+:root[data-look="btop"] .next{--bx:var(--bx4);border-left-width:1px}
+:root[data-look="btop"] :is(.tile,.acard):hover{border-color:var(--title)}
+/* a box's title sits on its top border: ┤ title ├ */
+:root[data-look="btop"] .card{padding-top:20px}
+:root[data-look="btop"] .card > h2{width:fit-content;max-width:calc(100% - 20px);margin:-31px 0 12px -6px;padding:0 4px;background:var(--bg);border:0;border-radius:0;font-size:13px;font-weight:700;color:var(--title);text-transform:lowercase;gap:6px}
+:root[data-look="btop"] .card > h2::before{content:"┤";color:var(--bx);font-weight:400}
+:root[data-look="btop"] .card > h2::after{content:"├";color:var(--bx);font-weight:400}
+:root[data-look="btop"] .card > h2 .count{background:none;padding:0;min-width:0;color:var(--tone-ink);font-weight:700}
+:root[data-look="btop"] .box-head{background:transparent;border-bottom-color:var(--line)}
+:root[data-look="btop"] :is(h1,h2,h3){text-transform:lowercase;letter-spacing:0}
+:root[data-look="btop"] :is(.tile .n,.kpi .n,.next .when){color:var(--title);font-weight:700}
+:root[data-look="btop"] .tile .n{color:#77ca9b}
+/* the top bar and the views: ¹resumen ²calendario..., the open one highlighted like btop's selected row */
+:root[data-look="btop"] .gh-top{border-bottom-color:var(--bx3)}
+:root[data-look="btop"] .tab{text-transform:lowercase}
+:root[data-look="btop"] .tab[data-view="overview"]{--key:"1"} :root[data-look="btop"] .tab[data-view="calendar"]{--key:"2"} :root[data-look="btop"] .tab[data-view="apps"]{--key:"3"}
+:root[data-look="btop"] .tab[data-view="mail"]{--key:"4"} :root[data-look="btop"] .tab[data-view="jobs"]{--key:"5"} :root[data-look="btop"] .tab[data-view="prep"]{--key:"6"}
+:root[data-look="btop"] .tab[data-view="notes"]{--key:"7"} :root[data-look="btop"] .tab[data-view="insights"]{--key:"8"} :root[data-look="btop"] .tab[data-view="chat"]{--key:"9"}
+:root[data-look="btop"] .tab .oc{display:none}
+:root[data-look="btop"] .tab > .tab-in::before{content:var(--key);font-size:10px;line-height:1;align-self:flex-start;margin:1px -5px 0 0;color:#e06c6c;font-weight:700}
+:root[data-look="btop"] .tab[aria-selected="true"] > .tab-in{background:var(--sel);color:#eeeeee}
+:root[data-look="btop"] .tab[aria-selected="true"]::after{display:none}
+:root[data-look="btop"] .tab .Counter{background:none;color:var(--muted);padding:0;min-width:0}
+:root[data-look="btop"] .tab .Counter::before{content:"("} :root[data-look="btop"] .tab .Counter::after{content:")"}
+/* buttons as terminal keys; labels and counters as plain text */
+:root[data-look="btop"] .btn{border-color:var(--line);background:transparent}
+:root[data-look="btop"] .btn:hover{border-color:var(--muted);background:var(--btn-hover)}
+:root[data-look="btop"] .btn.primary{border-color:color-mix(in srgb,var(--tone) 70%,#000)}
+:root[data-look="btop"] .btn.primary:hover{background:var(--btn-primary-hover)}
+:root[data-look="btop"] .Counter{background:none;color:var(--tone-ink);font-weight:700}
+:root[data-look="btop"] .lbl{border-radius:3px}
+/* meters: the coloured part shows where on the green-to-red scale the value is, in blocks like ■■■■ */
+:root[data-look="btop"] :is(.sc-track,.sc-bar,.fn-bar,.kpi .meter){position:relative;height:7px;border-radius:0;background:var(--meter);overflow:hidden}
+:root[data-look="btop"] :is(.sc-track,.sc-bar,.fn-bar,.kpi .meter)::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,var(--bg) 5px 7px);pointer-events:none}
+:root[data-look="btop"] :is(.sc-track span,.sc-bar span,.fn-bar > span,.kpi .meter i){background:transparent!important;border-radius:0;box-shadow:0 0 0 100vmax #1c1e20}
+:root[data-look="btop"] .sc-track.is-live span::after{display:none}
+:root[data-look="btop"] .ch-use i{height:5px;border-radius:0;background:linear-gradient(90deg,transparent var(--left),#1c1e20 0),var(--meter);-webkit-mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px);mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px)}
+:root[data-look="btop"] .sc-step.is-done .sc-dot{color:#060708}
+:root[data-look="btop"] .sc-step.is-now .sc-dot{border-color:#77ca9b;color:#77ca9b;--btn-primary:#77ca9b}
+:root[data-look="btop"] .sc-now.is-live::before{background:#77ca9b}
+:root[data-look="btop"] .sc-site.is-now{border-color:#77ca9b}
+/* Claude's panel is the net box; the drawers are boxes too */
+:root[data-look="btop"] .chatpanel{border-left-color:var(--bx3);background:var(--bg)}
+:root[data-look="btop"] :is(.ch-h,.dr-h){background:transparent}
+:root[data-look="btop"] .ch-h h2::before{content:"┤ ";color:var(--bx3);font-weight:400} :root[data-look="btop"] .ch-h h2::after{content:" ├";color:var(--bx3);font-weight:400}
+:root[data-look="btop"] .drawer{background:var(--bg);border-left:1px solid var(--bx3)}
+:root[data-look="btop"] .dr-h h2{color:var(--title)}
+:root[data-look="btop"] :is(.msg.user,.msg.me){background:var(--sel);color:#eeeeee}
+:root[data-look="btop"] :is(input,textarea,select){background:transparent}
+:root[data-look="btop"] ::selection{background:var(--sel);color:#fff}
 /* the style cards in the drawer */
 .lk-looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .lk-look{display:flex;flex-direction:column;gap:6px;padding:6px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--fg);text-align:left;font-size:12px;font-weight:600;cursor:pointer}
