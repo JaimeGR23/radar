@@ -6,7 +6,10 @@ import { scrapeTasks } from "./jobs";
 
 test("a careers address or page names its job board system", () => {
   expect(detectBoard("https://job-boards.greenhouse.io/appfire")).toEqual({ ats: "greenhouse", slug: "appfire" });
-  expect(detectBoard('<script src="https://boards.greenhouse.io/embed/job_board/js?for=cabify"></script>')).toEqual({ ats: "greenhouse", slug: "cabify" });
+  expect(detectBoard('<script src="https://boards.greenhouse.io/embed/job_board/js?for=cabify"></script>')).toEqual({
+    ats: "greenhouse",
+    slug: "cabify",
+  });
   expect(detectBoard("https://jobs.lever.co/dlocal?location=Spain")).toEqual({ ats: "lever", slug: "dlocal" });
   expect(detectBoard("https://jobs.eu.lever.co/qonto")).toEqual({ ats: "lever-eu", slug: "qonto" });
   expect(detectBoard("https://jobs.ashbyhq.com/brainly")).toEqual({ ats: "ashby", slug: "brainly" });
@@ -17,7 +20,12 @@ test("a careers address or page names its job board system", () => {
   expect(detectBoard("https://holidaypirates.jobs.personio.de/")).toEqual({ ats: "personio", slug: "holidaypirates" });
   expect(detectBoard("https://11onze.breezy.hr/")).toEqual({ ats: "breezy", slug: "11onze" });
   expect(detectBoard("https://jobs.smartrecruiters.com/ecovadis")).toEqual({ ats: "smartrecruiters", slug: "ecovadis" });
-  expect(detectBoard("https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite")).toEqual({ ats: "workday", slug: "nvidia", host: "nvidia.wd5.myworkdayjobs.com", site: "NVIDIAExternalCareerSite" });
+  expect(detectBoard("https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite")).toEqual({
+    ats: "workday",
+    slug: "nvidia",
+    host: "nvidia.wd5.myworkdayjobs.com",
+    site: "NVIDIAExternalCareerSite",
+  });
   expect(detectBoard("https://example.com/careers")).toBeNull();
   expect(companyName({ ats: "greenhouse", slug: "x" }, "Careers | Larian Studios")).toBe("Larian Studios");
   expect(companyName({ ats: "workable", slug: "booksy-1" }, null)).toBe("Booksy");
@@ -36,7 +44,12 @@ No,Company,https://www.linkedin.com/in/no,,,,03 Dec 2026
 test("LinkedIn's Connections.csv: name, company, position, profile; never the email", () => {
   const c = parseConnections(parseCsv(CSV));
   expect(c.length).toBe(3);
-  expect(c[0]).toEqual({ name: "Ana García", company: "Larian Studios", position: "Rendering Programmer", url: "https://www.linkedin.com/in/ana" });
+  expect(c[0]).toEqual({
+    name: "Ana García",
+    company: "Larian Studios",
+    position: "Rendering Programmer",
+    url: "https://www.linkedin.com/in/ana",
+  });
   expect(JSON.stringify(c)).not.toContain("ana@x.com");
   expect(c[2].url).toBe("");
   expect(() => parseConnections(parseCsv("a,b\n1,2"))).toThrow();

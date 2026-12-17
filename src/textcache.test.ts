@@ -11,5 +11,10 @@ test("posting texts: memory keeps the latest 300, the disk keeps them all", () =
     console.log(JSON.stringify({ size, first, last, after: inMemory() }));`;
   const run = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, RADAR_DIR: dir }, stdout: "pipe", stderr: "pipe" });
   expect(run.exitCode).toBe(0);
-  expect(JSON.parse(run.stdout.toString().trim().split("\n").pop()!)).toEqual({ size: 300, first: "posting 0", last: "posting 699", after: 300 });
+  expect(JSON.parse(run.stdout.toString().trim().split("\n").pop()!)).toEqual({
+    size: 300,
+    first: "posting 0",
+    last: "posting 699",
+    after: 300,
+  });
 }, 30000);

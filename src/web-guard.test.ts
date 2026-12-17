@@ -52,49 +52,121 @@ test("WebFetch opens what the web gave this run, the posting and the company's s
 });
 
 test("what a search found and where a page redirects come from Claude Code's answer, not from the text the model wrote", () => {
-  const search = { query: "Larian careers https://evil.example/q", results: [{ tool_use_id: "s", content: [{ title: "larian.com", url: "https://larian.com/careers?team=VFX" }, { title: "x", url: "https://builtin.com/company/larian-studios/jobs" }] }, "Larian careers https://evil.example/q is ..."] };
+  const search = {
+    query: "Larian careers https://evil.example/q",
+    results: [
+      {
+        tool_use_id: "s",
+        content: [
+          { title: "larian.com", url: "https://larian.com/careers?team=VFX" },
+          { title: "x", url: "https://builtin.com/company/larian-studios/jobs" },
+        ],
+      },
+      "Larian careers https://evil.example/q is ...",
+    ],
+  };
   expect(searchLinks(search)).toEqual(["https://larian.com/careers?team=VFX", "https://builtin.com/company/larian-studios/jobs"]);
   expect(searchLinks({})).toEqual([]);
-  const moved = { code: 301, result: "REDIRECT DETECTED: The URL redirects to a location that was not fetched automatically.\n\n    Original URL: https://aka.ms/vscode\n    Redirect URL (from the server's Location header — server-supplied, not verified): https://code.visualstudio.com/?WT.mc_id=x\n    Status: 301 Moved Permanently" };
+  const moved = {
+    code: 301,
+    result:
+      "REDIRECT DETECTED: The URL redirects to a location that was not fetched automatically.\n\n    Original URL: https://aka.ms/vscode\n    Redirect URL (from the server's Location header — server-supplied, not verified): https://code.visualstudio.com/?WT.mc_id=x\n    Status: 301 Moved Permanently",
+  };
   expect(redirectOf(moved)).toBe("https://code.visualstudio.com/?WT.mc_id=x");
   expect(redirectOf({ ...moved, code: 200 })).toBeNull();
 });
 
 test("the hook records searches, follows redirects only from given pages, counts pages and refuses the rest", async () => {
-  const sid = `test-${process.pid}-${Date.now()}`, file = join(tmpdir(), "radar-web-guard", `${sid}.txt`);
+  const sid = `test-${process.pid}-${Date.now()}`,
+    file = join(tmpdir(), "radar-web-guard", `${sid}.txt`);
   const argv = ["x", "--guard", "web", "--dir", "D:/data", "--company", "Larian Studios", "--posting", "https://jobs.lever.co/larian/1"];
   const call = (ev: object) => runGuard(argv, JSON.stringify({ session_id: sid, ...ev }));
-  const fetch = async (url: string) => { const out = await call({ hook_event_name: "PreToolUse", tool_name: "WebFetch", tool_input: { url } }); return out ? JSON.parse(out).hookSpecificOutput.permissionDecision : "allow"; };
+  const fetch = async (url: string) => {
+    const out = await call({ hook_event_name: "PreToolUse", tool_name: "WebFetch", tool_input: { url } });
+    return out ? JSON.parse(out).hookSpecificOutput.permissionDecision : "allow";
+  };
   try {
     expect(await fetch("https://builtin.com/company/larian-studios/jobs")).toBe("deny");
-    expect(await call({ hook_event_name: "PostToolUse", tool_name: "WebSearch", tool_input: { query: "Larian" }, tool_response: { results: [{ content: [{ title: "b", url: "https://builtin.com/company/larian-studios/jobs" }, { title: "s", url: "https://aka.ms/short" }] }] } })).toBe("");
+    expect(
+      await call({
+        hook_event_name: "PostToolUse",
+        tool_name: "WebSearch",
+        tool_input: { query: "Larian" },
+        tool_response: {
+          results: [
+            {
+              content: [
+                { title: "b", url: "https://builtin.com/company/larian-studios/jobs" },
+                { title: "s", url: "https://aka.ms/short" },
+              ],
+            },
+          ],
+        },
+      }),
+    ).toBe("");
     expect(await fetch("https://builtin.com/company/larian-studios/jobs")).toBe("allow");
     expect(await fetch("https://jobs.lever.co/larian/1")).toBe("allow");
     expect(await fetch("https://larian.com/about")).toBe("allow");
     expect(await fetch("https://evil.example/?who=jane")).toBe("deny");
     // a redirect from a search result is opened; one from a page the model named (the company site) is not
-    const moved = (from: string, to: string) => call({ hook_event_name: "PostToolUse", tool_name: "WebFetch", tool_input: { url: from }, tool_response: { code: 302, result: `Redirect URL (from the server's Location header): ${to}` } });
+    const moved = (from: string, to: string) =>
+      call({
+        hook_event_name: "PostToolUse",
+        tool_name: "WebFetch",
+        tool_input: { url: from },
+        tool_response: { code: 302, result: `Redirect URL (from the server's Location header): ${to}` },
+      });
     await moved("https://aka.ms/short", "https://learn.microsoft.com/page");
     await moved("https://larian.com/go/x", "https://evil.example/x");
     expect(await fetch("https://learn.microsoft.com/page")).toBe("allow");
     expect(await fetch("https://evil.example/x")).toBe("deny");
     // the subagent (same session) and Read are not in the way
-    expect(await runGuard(argv, JSON.stringify({ session_id: sid, hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {} }))).toBe("");
-    expect(JSON.parse(await call({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" } })).hookSpecificOutput.permissionDecisionReason).toContain("no commands");
+    expect(
+      await runGuard(argv, JSON.stringify({ session_id: sid, hook_event_name: "PreToolUse", tool_name: "Read", tool_input: {} })),
+    ).toBe("");
+    expect(
+      JSON.parse(await call({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "ls" } })).hookSpecificOutput
+        .permissionDecisionReason,
+    ).toContain("no commands");
     for (let i = 0; i < WEB_FETCH_LIMIT; i++) await fetch("https://larian.com/careers");
     expect(await fetch("https://larian.com/careers")).toBe("deny");
-    expect(await runGuard(argv, JSON.stringify({ session_id: "../../x", hook_event_name: "PreToolUse", tool_name: "WebFetch", tool_input: { url: "https://larian.com/" } }))).toContain("deny");
-  } finally { rmSync(file, { force: true }); }
+    expect(
+      await runGuard(
+        argv,
+        JSON.stringify({
+          session_id: "../../x",
+          hook_event_name: "PreToolUse",
+          tool_name: "WebFetch",
+          tool_input: { url: "https://larian.com/" },
+        }),
+      ),
+    ).toContain("deny");
+  } finally {
+    rmSync(file, { force: true });
+  }
   expect(existsSync(file)).toBe(false);
 });
 
 test("every run that can fetch carries the web guard", () => {
-  const apply = applyCommand(["claude"], "{}", "p.txt", ["Radar.exe"], "D:/data", { company: "Acme", posting: "https://acme.example/job/1" });
+  const apply = applyCommand(["claude"], "{}", "p.txt", ["Radar.exe"], "D:/data", {
+    company: "Acme",
+    posting: "https://acme.example/job/1",
+  });
   const s = JSON.parse(apply[apply.indexOf("--settings") + 1]);
   expect(s.hooks.PreToolUse[0].matcher).toBe("Bash|WebFetch");
   expect(s.hooks.PostToolUse[0].matcher).toBe("WebSearch|WebFetch");
-  expect(s.hooks.PreToolUse[0].hooks[0].args).toEqual(["--guard", "apply", "--dir", "D:/data", "--company", "Acme", "--posting", "https://acme.example/job/1"]);
-  const once = onceFlags(["WebSearch", "WebFetch", "Read"], "D:/data", { company: "Acme" }, ["Radar.exe"]), o = JSON.parse(once[once.indexOf("--settings") + 1]);
+  expect(s.hooks.PreToolUse[0].hooks[0].args).toEqual([
+    "--guard",
+    "apply",
+    "--dir",
+    "D:/data",
+    "--company",
+    "Acme",
+    "--posting",
+    "https://acme.example/job/1",
+  ]);
+  const once = onceFlags(["WebSearch", "WebFetch", "Read"], "D:/data", { company: "Acme" }, ["Radar.exe"]),
+    o = JSON.parse(once[once.indexOf("--settings") + 1]);
   expect(o.hooks.PreToolUse[0].matcher).toBe("WebFetch");
   expect(o.hooks.PreToolUse[0].hooks[0].onFailure).toBe("block");
   expect(onceFlags(["WebSearch"], "D:/data")).not.toContain("--settings");

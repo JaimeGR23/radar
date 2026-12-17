@@ -4,10 +4,13 @@ import { parseSites, sitesFor, sitesPrompt } from "./sites";
 const P = ["linkedin", "eures", "tecnoempleo"];
 
 test("the advice keeps only real web addresses and portals Radar knows", () => {
-  const r = parseSites(`Here it is: {"portals":{"linkedin":true,"eures":true,"tecnoempleo":false,"indeed":true},
+  const r = parseSites(
+    `Here it is: {"portals":{"linkedin":true,"eures":true,"tecnoempleo":false,"indeed":true},
     "sites":[{"name":"InfoJobs","url":"https://www.infojobs.net/jobsearch/search-results/list.xhtml?keyword=TCAE","why":"most TCAE postings in Spain"},
     {"name":"Bad","url":"javascript:alert(1)"},{"name":"Nothing","url":"not a url"},
-    {"name":"LinkedIn","url":"https://www.linkedin.com/jobs","auto":"linkedin"},{"name":"Fake","url":"https://x.example","auto":"indeed"}]}`, P);
+    {"name":"LinkedIn","url":"https://www.linkedin.com/jobs","auto":"linkedin"},{"name":"Fake","url":"https://x.example","auto":"indeed"}]}`,
+    P,
+  );
   expect(r.portals).toEqual({ linkedin: true, eures: true, tecnoempleo: false });
   expect(r.sites.map(s => s.name)).toEqual(["InfoJobs", "LinkedIn", "Fake"]);
   expect(r.sites[1].auto).toBe("linkedin");

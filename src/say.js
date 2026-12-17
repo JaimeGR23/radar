@@ -6,7 +6,10 @@ function makeSpanish() {
   const SAY = [
     [/hit your .*limit.*?resets ([^(·]+)/i, m => `Has llegado al límite de uso de Claude. Vuelve a las ${m[1].trim()}.`],
     [/Claude is not connected/, "Claude no está conectado. Inicia sesión desde tu perfil."],
-    [/answer was not complete|did not return a complete|did not return a JSON/, "La respuesta de Claude ha llegado incompleta. Prueba otra vez."],
+    [
+      /answer was not complete|did not return a complete|did not return a JSON/,
+      "La respuesta de Claude ha llegado incompleta. Prueba otra vez.",
+    ],
     [/Claude did not answer|Claude Code did not answer/, "Claude no ha respondido. Prueba otra vez."],
     [/Could not start Claude/, "No se ha podido abrir Claude. Vuelve a iniciar sesión desde tu perfil."],
     [/applications file is open/, "Tu archivo de candidaturas está abierto en otro programa, como Excel. Ciérralo y prueba otra vez."],
@@ -30,7 +33,14 @@ function makeSpanish() {
     [/picture could not be used/, "Esa foto no se ha podido usar."],
     [/Failed to fetch|Load failed|NetworkError/, "Radar no responde. Ciérralo y vuelve a abrirlo."],
   ];
-  return e => { e = String(e ?? ""); for (const [re, t] of SAY) { const m = re.exec(e); if (m) return typeof t === "function" ? t(m) : t; } return e; };
+  return e => {
+    e = String(e ?? "");
+    for (const [re, t] of SAY) {
+      const m = re.exec(e);
+      if (m) return typeof t === "function" ? t(m) : t;
+    }
+    return e;
+  };
 }
 /** The Spanish for a message, or the message itself when the table does not know it. */
 export const spanish = makeSpanish();

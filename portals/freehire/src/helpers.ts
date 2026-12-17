@@ -4,16 +4,16 @@
 // reshape it into the portal-skill contract's result fields. The base URL is
 // swappable via FREEHIRE_API_URL for self-hosting.
 
-export const DEFAULT_BASE_URL = "https://freehire.me"
+export const DEFAULT_BASE_URL = "https://freehire.me";
 
 /** API base URL: FREEHIRE_API_URL (for a self-hosted instance) or the default. */
 export function baseUrl(): string {
-  const raw = (process.env.FREEHIRE_API_URL ?? "").trim()
-  return (raw || DEFAULT_BASE_URL).replace(/\/+$/, "")
+  const raw = (process.env.FREEHIRE_API_URL ?? "").trim();
+  return (raw || DEFAULT_BASE_URL).replace(/\/+$/, "");
 }
 
 export function writeError(error: string, code: string): void {
-  process.stderr.write(JSON.stringify({ error, code }) + "\n")
+  process.stderr.write(JSON.stringify({ error, code }) + "\n");
 }
 
 // Names this project in the owner/project/version shape freehire's API docs ask
@@ -23,32 +23,32 @@ export function writeError(error: string, code: string): void {
 // cli/src, so a github.com URL here made every github.com link classify as an
 // installed job board instead of an unverified host. The owner/project name
 // already identifies the repo on GitHub.
-const UA = "MadsLorentzen/ai-job-search/1.0 (freehire-search)"
+const UA = "MadsLorentzen/ai-job-search/1.0 (freehire-search)";
 
 /** The shared API response envelope: {data, meta, error}. */
 export interface Envelope<T> {
-  data: T
-  meta?: { total?: number; limit?: number; offset?: number }
-  error?: string
+  data: T;
+  meta?: { total?: number; limit?: number; offset?: number };
+  error?: string;
 }
 
 // The most apiGet sleeps across all retries of one request. Its own backoff
 // schedule (500ms doubling to 8s, six retries) stays under it; a Retry-After
 // that would push past it fails the request at once instead, so an outage still
 // degrades this source quickly rather than outlasting the caller's tool timeout.
-const RETRY_BUDGET_MS = 30_000
+const RETRY_BUDGET_MS = 30_000;
 
 /**
  * The wait a 429/503 asks for via `Retry-After`, in ms, or null when absent or
  * unreadable. Accepts both RFC 9110 forms: delta-seconds and an HTTP-date.
  */
 export function retryAfterMs(header: string | null, now = Date.now()): number | null {
-  if (!header) return null
-  const value = header.trim()
-  if (/^\d+$/.test(value)) return Number(value) * 1000
-  const date = Date.parse(value)
-  if (Number.isNaN(date)) return null
-  return Math.max(date - now, 0)
+  if (!header) return null;
+  const value = header.trim();
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return null;
+  return Math.max(date - now, 0);
 }
 
 /**
@@ -59,94 +59,92 @@ export function retryAfterMs(header: string | null, now = Date.now()): number | 
  * rather than hanging the caller (the graceful-degradation contract).
  */
 export async function apiGet<T>(path: string): Promise<Envelope<T> | null> {
-  const url = `${baseUrl()}${path}`
-  const maxRetries = 6
-  let delay = 500
-  let waited = 0
+  const url = `${baseUrl()}${path}`;
+  const maxRetries = 6;
+  let delay = 500;
+  let waited = 0;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    let response: Response
+    let response: Response;
     try {
       response = await fetch(url, {
         headers: { "User-Agent": UA, Accept: "application/json" },
         redirect: "follow",
         signal: AbortSignal.timeout(15000),
-      })
+      });
     } catch (e) {
       // Connection refused / DNS failure / timeout: the API is unreachable.
-      throw new Error(
-        `could not reach the freehire API at ${baseUrl()} (${e instanceof Error ? e.message : String(e)})`,
-      )
+      throw new Error(`could not reach the freehire API at ${baseUrl()} (${e instanceof Error ? e.message : String(e)})`);
     }
 
     if (response.status === 429 || response.status >= 500) {
       if (attempt === maxRetries) {
-        throw new Error(`freehire API request failed: ${response.status} ${response.statusText}`)
+        throw new Error(`freehire API request failed: ${response.status} ${response.statusText}`);
       }
-      const backoff = delay + Math.floor(Math.random() * 500)
-      const retryAfter = retryAfterMs(response.headers.get("Retry-After"))
-      const wait = Math.max(backoff, retryAfter ?? 0)
+      const backoff = delay + Math.floor(Math.random() * 500);
+      const retryAfter = retryAfterMs(response.headers.get("Retry-After"));
+      const wait = Math.max(backoff, retryAfter ?? 0);
       if (waited + wait > RETRY_BUDGET_MS) {
         throw new Error(
           `freehire API request failed: ${response.status} ${response.statusText}; ` +
             `the server asked to retry in ${Math.ceil(wait / 1000)}s, past this CLI's ${RETRY_BUDGET_MS / 1000}s retry budget`,
-        )
+        );
       }
-      await sleep(wait)
-      waited += wait
-      delay = Math.min(delay * 2, 8000)
-      continue
+      await sleep(wait);
+      waited += wait;
+      delay = Math.min(delay * 2, 8000);
+      continue;
     }
-    if (response.status === 404) return null
+    if (response.status === 404) return null;
 
     // Read the body once, tolerantly: an error response's JSON gives us its
     // `error` message; a 2xx must parse (a malformed one is surfaced, not swallowed).
-    const body = (await response.json().catch(() => null)) as Envelope<T> | null
+    const body = (await response.json().catch(() => null)) as Envelope<T> | null;
     if (!response.ok) {
-      throw new Error(body?.error || `freehire API request failed: ${response.status} ${response.statusText}`)
+      throw new Error(body?.error || `freehire API request failed: ${response.status} ${response.statusText}`);
     }
-    if (!body) throw new Error("freehire API returned an unparseable response body")
-    return body
+    if (!body) throw new Error("freehire API returned an unparseable response body");
+    return body;
   }
   // Unreachable in practice; the loop returns or throws on the last attempt.
-  throw new Error("freehire API request failed after retries")
+  throw new Error("freehire API request failed after retries");
 }
 
 function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms))
+  return new Promise(r => setTimeout(r, ms));
 }
 
 /**
  * A freehire job — the fields this skill reads (the wire shape carries more).
  */
 export interface FreehireJob {
-  public_slug: string
-  source: string
-  external_id: string
-  url: string
-  title: string
-  company: string
-  company_slug: string
-  location: string
-  description: string
-  skills: string[]
-  work_mode?: string
-  regions: string[]
-  countries: string[]
-  cities: string[]
-  posted_at: string | null
-  created_at: string | null
+  public_slug: string;
+  source: string;
+  external_id: string;
+  url: string;
+  title: string;
+  company: string;
+  company_slug: string;
+  location: string;
+  description: string;
+  skills: string[];
+  work_mode?: string;
+  regions: string[];
+  countries: string[];
+  cities: string[];
+  posted_at: string | null;
+  created_at: string | null;
   // Always present in the wire shape (an unenriched job serializes it as `{}`);
   // the individual fields are what may be absent.
   enrichment: {
-    seniority?: string
-    category?: string
-    employment_type?: string
-    salary_min?: number
-    salary_max?: number
-    salary_currency?: string
-    salary_period?: string // e.g. "year", "month"
-  }
+    seniority?: string;
+    category?: string;
+    employment_type?: string;
+    salary_min?: number;
+    salary_max?: number;
+    salary_currency?: string;
+    salary_period?: string; // e.g. "year", "month"
+  };
 }
 
 /**
@@ -161,28 +159,28 @@ export interface FreehireJob {
  * rendered and is passed through verbatim rather than run through `cleanHtml`.
  */
 export interface JobResult {
-  id: string
-  title: string
-  company: string | null
-  company_slug: string | null
-  location: string | null
-  date: string | null
-  url: string
-  work_mode: string | null
-  regions: string[]
-  countries: string[]
-  skills: string[]
-  description: string | null
+  id: string;
+  title: string;
+  company: string | null;
+  company_slug: string | null;
+  location: string | null;
+  date: string | null;
+  url: string;
+  work_mode: string | null;
+  regions: string[];
+  countries: string[];
+  skills: string[];
+  description: string | null;
 }
 
 /** A job detail: the search result plus the cleaned description and enrichment. */
 export interface JobDetailResult extends JobResult {
-  cities: string[]
-  seniority: string | null
-  category: string | null
-  employment_type: string | null
-  salary: string | null
-  description: string | null
+  cities: string[];
+  seniority: string | null;
+  category: string | null;
+  employment_type: string | null;
+  salary: string | null;
+  description: string | null;
 }
 
 /**
@@ -198,8 +196,8 @@ export interface JobDetailResult extends JobResult {
  * timestamp. Null when absent or not a date.
  */
 export function contractDate(value: string | null | undefined): string | null {
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(value ?? "")
-  return m ? m[1] : null
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(value ?? "");
+  return m ? m[1] : null;
 }
 
 export function toResult(j: FreehireJob): JobResult {
@@ -216,12 +214,12 @@ export function toResult(j: FreehireJob): JobResult {
     countries: j.countries,
     skills: j.skills,
     description: j.description || null,
-  }
+  };
 }
 
 /** Reshape a freehire job into the detail result (adds cleaned description + enrichment). */
 export function toDetail(j: FreehireJob): JobDetailResult {
-  const e = j.enrichment
+  const e = j.enrichment;
   return {
     ...toResult(j),
     cities: j.cities,
@@ -230,7 +228,7 @@ export function toDetail(j: FreehireJob): JobDetailResult {
     employment_type: e.employment_type || null,
     salary: formatSalary(e),
     description: cleanHtml(j.description),
-  }
+  };
 }
 
 /**
@@ -239,15 +237,15 @@ export function toDetail(j: FreehireJob): JobDetailResult {
  * without it a yearly figure is indistinguishable from a monthly one.
  */
 function formatSalary(e: FreehireJob["enrichment"]): string | null {
-  if (e.salary_min == null && e.salary_max == null) return null
-  const cur = e.salary_currency ? `${e.salary_currency} ` : ""
-  const per = e.salary_period ? `/${e.salary_period}` : ""
-  if (e.salary_min != null && e.salary_max != null) return `${cur}${e.salary_min}–${e.salary_max}${per}`
-  return `${cur}${e.salary_min ?? e.salary_max}${per}`
+  if (e.salary_min == null && e.salary_max == null) return null;
+  const cur = e.salary_currency ? `${e.salary_currency} ` : "";
+  const per = e.salary_period ? `/${e.salary_period}` : "";
+  if (e.salary_min != null && e.salary_max != null) return `${cur}${e.salary_min}–${e.salary_max}${per}`;
+  return `${cur}${e.salary_min ?? e.salary_max}${per}`;
 }
 
 function numericEntity(cp: number): string {
-  return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
+  return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
 }
 
 function decodeHtmlEntities(text: string): string {
@@ -260,7 +258,7 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
     .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ")
+    .replace(/&nbsp;/g, " ");
 }
 
 /**
@@ -268,28 +266,26 @@ function decodeHtmlEntities(text: string): string {
  * become newlines, entities are decoded, tags removed. Null for empty input.
  */
 export function cleanHtml(html: string | null | undefined): string | null {
-  if (!html) return null
-  const withBreaks = html
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n")
+  if (!html) return null;
+  const withBreaks = html.replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n");
   const text = decodeHtmlEntities(withBreaks.replace(/<[^>]+>/g, " "))
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    .trim()
-  return text || null
+    .trim();
+  return text || null;
 }
 
-const FREEHIRE_HOST = /(^|\.)freehire\.me$/i
+const FREEHIRE_HOST = /(^|\.)freehire\.me$/i;
 
 /** True for freehire.me, any of its subdomains, or the configured self-hosted base URL's host. */
 function isFreehireHost(host: string): boolean {
-  if (FREEHIRE_HOST.test(host)) return true
+  if (FREEHIRE_HOST.test(host)) return true;
   try {
-    const self = new URL(baseUrl()).hostname.toLowerCase()
-    return host === self || host.endsWith(`.${self}`)
+    const self = new URL(baseUrl()).hostname.toLowerCase();
+    return host === self || host.endsWith(`.${self}`);
   } catch {
-    return false
+    return false;
   }
 }
 
@@ -306,21 +302,21 @@ function isFreehireHost(host: string): boolean {
  * is accepted for a self-hosted instance.
  */
 export function normalizeSlug(input: string): string | null {
-  const trimmed = input.trim()
-  if (!trimmed) return null
-  const hasScheme = /^https?:\/\//i.test(trimmed)
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const hasScheme = /^https?:\/\//i.test(trimmed);
   if (hasScheme || /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(trimmed)) {
-    let parsed: URL
+    let parsed: URL;
     try {
-      parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`)
+      parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`);
     } catch {
-      return null
+      return null;
     }
-    if (!isFreehireHost(parsed.hostname.toLowerCase())) return null
-    const m = parsed.pathname.match(/^\/jobs\/([a-z0-9][a-z0-9-]*)\/?$/i)
-    return m ? m[1] : null
+    if (!isFreehireHost(parsed.hostname.toLowerCase())) return null;
+    const m = parsed.pathname.match(/^\/jobs\/([a-z0-9][a-z0-9-]*)\/?$/i);
+    return m ? m[1] : null;
   }
   // A bare slug: lowercase alphanumerics and hyphens (no path/scheme).
-  if (/^[a-z0-9][a-z0-9-]*$/i.test(trimmed)) return trimmed
-  return null
+  if (/^[a-z0-9][a-z0-9-]*$/i.test(trimmed)) return trimmed;
+  return null;
 }

@@ -3,17 +3,29 @@ import { alike } from "./questions";
 
 // Runs a snippet against a throwaway Radar folder, in its own process (the data folder is fixed when a module loads).
 const inRadar = (code: string) => {
-  const { mkdtempSync } = require("node:fs"), { join } = require("node:path");
+  const { mkdtempSync } = require("node:fs"),
+    { join } = require("node:path");
   const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-questions-"));
   const load = `const q = await import(${JSON.stringify(import.meta.dir + "/questions.ts")});`;
-  const run = Bun.spawnSync([process.execPath, "-e", `${load} ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+  const run = Bun.spawnSync([process.execPath, "-e", `${load} ${code}`], {
+    env: { ...process.env, RADAR_DIR: dir },
+    stderr: "pipe",
+    stdout: "pipe",
+  });
   const out = run.stdout.toString() + run.stderr.toString();
   return { ok: run.exitCode === 0, out, last: () => JSON.parse(out.trim().split("\n").pop()!) };
 };
 
 test("alike questions are one, different ones are not", () => {
-  expect(alike("Would you take a tools programmer role if it is not about graphics?", "Would you take a tools programmer role that is not about graphics?")).toBe(true);
-  expect(alike("¿Te interesan puestos de simulación fuera de los videojuegos?", "¿Te interesan los puestos de simulación fuera de videojuegos?")).toBe(true);
+  expect(
+    alike(
+      "Would you take a tools programmer role if it is not about graphics?",
+      "Would you take a tools programmer role that is not about graphics?",
+    ),
+  ).toBe(true);
+  expect(
+    alike("¿Te interesan puestos de simulación fuera de los videojuegos?", "¿Te interesan los puestos de simulación fuera de videojuegos?"),
+  ).toBe(true);
   expect(alike("Would you take a tools programmer role?", "Would you move to Poland for a game studio?")).toBe(false);
 });
 

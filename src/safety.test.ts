@@ -7,7 +7,11 @@ import { join } from "node:path";
 const run = (code: string) => {
   const dir = mkdtempSync(join(tmpdir(), "radar-safety-"));
   const load = `const s = await import(${JSON.stringify(import.meta.dir + "/safety.ts")});`;
-  const p = Bun.spawnSync([process.execPath, "-e", `${load} ${code}`], { env: { ...process.env, RADAR_DIR: dir }, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawnSync([process.execPath, "-e", `${load} ${code}`], {
+    env: { ...process.env, RADAR_DIR: dir },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   return { dir, code: p.exitCode, out: p.stdout.toString() };
 };
 

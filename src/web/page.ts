@@ -49,10 +49,36 @@ const s = (x: unknown) => x as unknown as string;
  * 15 the wiring of buttons and the first load, 16 finding anything with Ctrl+K, 17 rescuing dropped postings (and learning
  * from it) and what the search costs.
  */
-export const SCRIPT = [REDACT_SOURCE, SAY_SOURCE, I18N, CORE, VIEWS, POSTINGS, PROFILE, MAIL, LINKEDIN, NOTES, PREP, DRAWERS, CHAT, LOOK, FXS, STYLES, WIRING, FIND, RESCUE].map(s).join("\n");
+export const SCRIPT = [
+  REDACT_SOURCE,
+  SAY_SOURCE,
+  I18N,
+  CORE,
+  VIEWS,
+  POSTINGS,
+  PROFILE,
+  MAIL,
+  LINKEDIN,
+  NOTES,
+  PREP,
+  DRAWERS,
+  CHAT,
+  LOOK,
+  FXS,
+  STYLES,
+  WIRING,
+  FIND,
+  RESCUE,
+]
+  .map(s)
+  .join("\n");
 /** Replaced with a function: "$&" and the like in the script must stay as they are. */
-export const INDEX_HTML = s(PAGE).replace("<!--@style-->\n", () => s(CSS)).replace("<!--@script-->\n", () => SCRIPT);
+export const INDEX_HTML = s(PAGE)
+  .replace("<!--@style-->\n", () => s(CSS))
+  .replace("<!--@script-->\n", () => SCRIPT);
 /** The page's inline scripts by their hash, as the browser computes it (it reads line ends as \n): the Content Security
  *  Policy runs these two and no other inline script or on...= attribute, so a mistake that ever put markup from the data
  *  into the page could not run code (2026 audit: no 'unsafe-inline' for scripts). */
-export const SCRIPT_HASHES = [...INDEX_HTML.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => `'sha256-${createHash("sha256").update(m[1].replace(/\r\n?/g, "\n"), "utf8").digest("base64")}'`);
+export const SCRIPT_HASHES = [...INDEX_HTML.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(
+  m => `'sha256-${createHash("sha256").update(m[1].replace(/\r\n?/g, "\n"), "utf8").digest("base64")}'`,
+);
