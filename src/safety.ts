@@ -11,20 +11,29 @@ const MAX = 200_000;
 
 /** One error, with where it happened. Never throws. */
 export function logError(where: string, e: unknown) {
-  const text = e instanceof Error ? e.stack || e.message : typeof e === "string" ? e : JSON.stringify(e) ?? String(e);
+  const text = e instanceof Error ? e.stack || e.message : typeof e === "string" ? e : (JSON.stringify(e) ?? String(e));
   const line = `${new Date().toISOString()} ${where}: ${String(text).slice(0, 4000)}\n`;
-  try { console.error(line.trimEnd()); } catch {}
+  try {
+    console.error(line.trimEnd());
+  } catch {}
   try {
     mkdirSync(DATA_DIR, { recursive: true });
-    try { if (statSync(ERRORS).size > MAX) renameSync(ERRORS, ERRORS + ".old"); } catch { /* no log yet */ }
+    try {
+      if (statSync(ERRORS).size > MAX) renameSync(ERRORS, ERRORS + ".old");
+    } catch {
+      /* no log yet */
+    }
     appendFileSync(ERRORS, line, "utf8");
-  } catch { /* a full or read-only disk must not stop Radar either */ }
+  } catch {
+    /* a full or read-only disk must not stop Radar either */
+  }
 }
 
 let on = false;
 /** From now on an uncaught error is written down and Radar goes on. */
 export function keepRunning() {
-  if (on) return; on = true;
+  if (on) return;
+  on = true;
   process.on("unhandledRejection", e => logError("unhandled", e));
   process.on("uncaughtException", e => logError("uncaught", e));
 }

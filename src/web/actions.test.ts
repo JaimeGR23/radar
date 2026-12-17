@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
+import { between } from "./pick";
 // Which chat actions apply at once, taken from 11-chat.js as it is.
 const src = await Bun.file(new URL("./11-chat.js", import.meta.url)).text();
-const body = src.slice(src.indexOf("const AUTO="), src.indexOf("\nasync function sortJobs2"));
+const body = between(src, "AUTO", "sortJobs2");
 const { autoApply, readOthers } = new Function(body + "\nreturn { autoApply, readOthers };")();
 
 test("asked for in a plain chat, the profile, the search and a rule are saved at once", () => {
-  for (const type of ["set_profile", "set_search", "remember", "run_search", "open_profile"]) expect(autoApply({ type }, readOthers("I'd rather work from home", 0))).toBe(true);
+  for (const type of ["set_profile", "set_search", "remember", "run_search", "open_profile"])
+    expect(autoApply({ type }, readOthers("I'd rather work from home", 0))).toBe(true);
 });
 test("after the answer read a posting or a page, changes to what Radar keeps wait for a click", () => {
   const read = readOthers("is this one good? https://jobs.example.com/1", 0);

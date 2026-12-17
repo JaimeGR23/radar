@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
+import { between } from "./pick";
 // The window's own Markdown for Claude's answers, taken from 11-chat.js as it is.
 const src = await Bun.file(new URL("./11-chat.js", import.meta.url)).text();
-const body = src.slice(src.indexOf("function md(text){"), src.indexOf("\nfunction splitActions"));
+const body = between(src, "md", "splitActions");
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const md: (t: string) => string = new Function("redact", "hiddenHtml", "esc", body + "\nreturn md;")((s: string) => s, (s: string) => s, esc);
+const md: (t: string) => string = new Function("redact", "hiddenHtml", "esc", body + "\nreturn md;")(
+  (s: string) => s,
+  (s: string) => s,
+  esc,
+);
 
 test("headings, quotes, rules and italics", () => {
   expect(md("### How it works\nStep one")).toBe("<h4>How it works</h4><p>Step one</p>");

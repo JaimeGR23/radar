@@ -16,8 +16,10 @@ export const PORTAL_INFO: Record<string, string> = {
   freehire: "freehire: software and tech jobs, mostly remote or in tech hubs",
   "company-boards": "the careers pages of about 200 video game studios",
   workwithindies: "Work With Indies: independent video game studios",
-  gamesjobsindex: "Games Jobs Index: the careers pages of about 1,000 video game studios worldwide, every trade in games (programming, art, design, production, QA, localisation); only for people who want to work in video games",
-  "remote-boards": "remote-only job boards (Remote OK, Remotive, We Work Remotely, Working Nomads), mostly tech, marketing, support and design, plus companies that hire remotely on a Spanish contract (only for people in Spain)",
+  gamesjobsindex:
+    "Games Jobs Index: the careers pages of about 1,000 video game studios worldwide, every trade in games (programming, art, design, production, QA, localisation); only for people who want to work in video games",
+  "remote-boards":
+    "remote-only job boards (Remote OK, Remotive, We Work Remotely, Working Nomads), mostly tech, marketing, support and design, plus companies that hire remotely on a Spanish contract (only for people in Spain)",
 };
 
 export function sitesPrompt(jobs: string[], places: string[], remote: boolean, language: "Spanish" | "English", portals: string[]): string {
@@ -38,20 +40,40 @@ export function sitesPrompt(jobs: string[], places: string[], remote: boolean, l
 
 /** Claude's answer, kept only where it is safe and makes sense: web addresses only, portals Radar knows. */
 export function parseSites(text: string, portals: string[]): { sites: Site[]; portals: Record<string, boolean> } {
-  const m = String(text ?? "").match(/\{[\s\S]*\}/); if (!m) throw new Error("Claude did not answer with the list of sites");
+  const m = String(text ?? "").match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("Claude did not answer with the list of sites");
   const raw = JSON.parse(m[0]);
   const sites: Site[] = [];
   for (const s of Array.isArray(raw.sites) ? raw.sites : []) {
-    let url: URL; try { url = new URL(String(s?.url ?? "")); } catch { continue; }
+    let url: URL;
+    try {
+      url = new URL(String(s?.url ?? ""));
+    } catch {
+      continue;
+    }
     if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-    const name = String(s?.name ?? url.hostname).trim().slice(0, 60).trim(); if (!name) continue;
+    const name = String(s?.name ?? url.hostname)
+      .trim()
+      .slice(0, 60)
+      .trim();
+    if (!name) continue;
     if (sites.some(x => new URL(x.url).hostname === url.hostname && x.name === name)) continue;
     const auto = portals.includes(s?.auto) ? s.auto : undefined;
-    sites.push({ name, url: url.href, why: String(s?.why ?? "").trim().slice(0, 160), ...(auto ? { auto } : {}) });
+    sites.push({
+      name,
+      url: url.href,
+      why: String(s?.why ?? "")
+        .trim()
+        .slice(0, 160),
+      ...(auto ? { auto } : {}),
+    });
     if (sites.length >= 8) break;
   }
   const out: Record<string, boolean> = {};
   for (const k of portals) if (typeof raw.portals?.[k] === "boolean") out[k] = raw.portals[k];
-  if (!Object.values(out).some(Boolean)) { if (portals.includes("linkedin")) out.linkedin = true; if (portals.includes("eures")) out.eures = true; } // never leave Radar with nothing to search
+  if (!Object.values(out).some(Boolean)) {
+    if (portals.includes("linkedin")) out.linkedin = true;
+    if (portals.includes("eures")) out.eures = true;
+  } // never leave Radar with nothing to search
   return { sites, portals: out };
 }

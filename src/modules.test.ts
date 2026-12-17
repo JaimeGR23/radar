@@ -11,7 +11,11 @@ test("every module of the engine can be the first one loaded", async () => {
   const dir = mkdtempSync(join(tmpdir(), "radar-load-"));
   const mods = readdirSync(import.meta.dir).filter(f => /\.(ts|js)$/.test(f) && !/\.test\.|^main\.ts$/.test(f));
   const runs = mods.map(async f => {
-    const p = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(join(import.meta.dir, f))}); process.exit(0);`], { env: { ...process.env, RADAR_DIR: dir }, stdout: "pipe", stderr: "pipe" });
+    const p = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(join(import.meta.dir, f))}); process.exit(0);`], {
+      env: { ...process.env, RADAR_DIR: dir },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const [err, code] = await Promise.all([new Response(p.stderr).text(), p.exited]);
     return code === 0 ? null : `${f}: ${err.split("\n").find(l => /Error/.test(l)) ?? err.slice(-200)}`;
   });

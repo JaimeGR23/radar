@@ -33,26 +33,34 @@ describe("very personal data is hidden", () => {
     expect(redact("Forgot your password? Reset it here")).toBe("Forgot your password? Reset it here");
   });
   test("links keep working without their secret part", () => {
-    expect(redact("View: https://www.linkedin.com/comm/messaging/thread/2-AB==?lipi=x&otpToken=ZGY0&trk=eml")).toBe("View: https://www.linkedin.com/comm/messaging/thread/2-AB==?lipi=x&trk=eml");
+    expect(redact("View: https://www.linkedin.com/comm/messaging/thread/2-AB==?lipi=x&otpToken=ZGY0&trk=eml")).toBe(
+      "View: https://www.linkedin.com/comm/messaging/thread/2-AB==?lipi=x&trk=eml",
+    );
     expect(redact("https://x.com/reset?token=abc123")).toBe("https://x.com/reset");
     expect(redact("Join https://us02web.zoom.us/j/8812345678?pwd=QWErty12")).toBe("Join https://us02web.zoom.us/j/8812345678?pwd=QWErty12");
     expect(redact("https://x.com/a/4111111111111111/b")).toBe("https://x.com/a/4111111111111111/b");
   });
   test("what is useful stays", () => {
-    const keep = "Llámame al +34 600 123 456 o escribe a ana@acme.com. Entrevista el 2026-12-16 a las 13:00, salario 45.000 €, oficina en Calle Mayor 12, pedido 1234567890123.";
+    const keep =
+      "Llámame al +34 600 123 456 o escribe a ana@acme.com. Entrevista el 2026-12-16 a las 13:00, salario 45.000 €, oficina en Calle Mayor 12, pedido 1234567890123.";
     expect(redact(keep)).toBe(keep);
-    expect(redact("")).toBe(""); expect(redact(undefined as any)).toBe("");
+    expect(redact("")).toBe("");
+    expect(redact(undefined as any)).toBe("");
   });
 });
 
 describe("where it applies", () => {
   test("the text of an email, so Claude, the screen and the copy never get it", () => {
     const { mailText } = require("./mail");
-    expect(mailText("Content-Type: text/plain\r\n\r\nAdjunto mi DNI 12345678Z y mi IBAN ES9121000418450200051332.")).toBe("Adjunto mi DNI ⟦DNI⟧ y mi IBAN ⟦IBAN⟧.");
+    expect(mailText("Content-Type: text/plain\r\n\r\nAdjunto mi DNI 12345678Z y mi IBAN ES9121000418450200051332.")).toBe(
+      "Adjunto mi DNI ⟦DNI⟧ y mi IBAN ⟦IBAN⟧.",
+    );
   });
   test("pasted LinkedIn chats and LinkedIn's export", () => {
-    const { parseMessagesCsv } = require("./chats"), { parseCsv } = require("./store");
-    const csv = "CONVERSATION ID,FROM,SENDER PROFILE URL,DATE,CONTENT\nt1,Ana,https://www.linkedin.com/in/ana,2026-12-07 07:00:00 UTC,Mi DNI es 12345678Z\n";
+    const { parseMessagesCsv } = require("./chats"),
+      { parseCsv } = require("./store");
+    const csv =
+      "CONVERSATION ID,FROM,SENDER PROFILE URL,DATE,CONTENT\nt1,Ana,https://www.linkedin.com/in/ana,2026-12-07 07:00:00 UTC,Mi DNI es 12345678Z\n";
     expect(parseMessagesCsv(parseCsv(csv))[0].text).toBe("Mi DNI es ⟦DNI⟧");
   });
 });
@@ -65,11 +73,15 @@ describe("found on a real mailbox", () => {
     expect(redact("Card 4111111111111111")).toBe("Card ⟦CARD⟧");
   });
   test("the passcode of an interview meeting stays: it is needed to join", () => {
-    expect(redact("Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf")).toBe("Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf");
+    expect(redact("Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf")).toBe(
+      "Microsoft Teams meeting\nMeeting ID: 312 555 123 45\nPasscode: Ab3dEf",
+    );
     expect(redact("Zoom: código de acceso 482913")).toBe("Zoom: código de acceso 482913");
     expect(redact("Your login code: 482913")).toBe("Your login code: ⟦CODE⟧");
   });
 });
 test("an interview link's passcode stays (Huawei-style invitation)", () => {
-  expect(redact("Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913")).toBe("Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913");
+  expect(redact("Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913")).toBe(
+    "Interview Time: 15:00\nInterview Link: https://x.zoom.us/j/1 Passcode: 482913",
+  );
 });

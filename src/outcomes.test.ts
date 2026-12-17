@@ -15,8 +15,25 @@ test("what came of an application: interview by status, event or note; rejection
 });
 
 const cfg: any = { include: "\\b(graphics|rendering|engine)\\b" };
-const task = (page?: number) => ({ portal: "linkedin", serial: true, label: "LinkedIn · graphics · EU", args: ["search", "-q", "graphics", "-l", "European Union", "--jobage", "3", ...(page ? ["--page", String(page)] : []), "--format", "json"] });
-const full = (good: number) => [...Array(10)].map((_, i) => ({ title: i < good ? "Graphics Programmer" : "Accountant", url: `https://example.com/${i}` }));
+const task = (page?: number) => ({
+  portal: "linkedin",
+  serial: true,
+  label: "LinkedIn · graphics · EU",
+  args: [
+    "search",
+    "-q",
+    "graphics",
+    "-l",
+    "European Union",
+    "--jobage",
+    "3",
+    ...(page ? ["--page", String(page)] : []),
+    "--format",
+    "json",
+  ],
+});
+const full = (good: number) =>
+  [...Array(10)].map((_, i) => ({ title: i < good ? "Graphics Programmer" : "Accountant", url: `https://example.com/${i}` }));
 
 test("a full LinkedIn page with new postings worth reading asks for the next page, once, up to page 3", () => {
   const planned = new Set<string>();
