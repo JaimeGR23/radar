@@ -106,10 +106,30 @@ export function closeness(role: string, past: string): number {
     gb = groupsOf(b);
   return 3 * [...ga].filter(g => gb.has(g)).length + [...a].filter(w => b.has(w)).length;
 }
+/** The master CVs kept in cv/base/, each with what its first comment line says it is for. When there is one, every CV
+ *  starts from a master: copies of tailored copies drifted from run to run (2026-12: a posting's phrase, "C++11 and
+ *  above", had become a heading, and the page count and layout were whatever the closest past application had). */
+export function masterCvs(): { file: string; about: string }[] {
+  return texIn("cv/base", /\.tex$/i)
+    .sort() // the same order on every system (macOS lists a folder in another order)
+    .map(file => {
+      let about = "";
+      try {
+        about = (/^%\s*(.+)/.exec(readFileSync(join(ROOT, file), "utf8"))?.[1] ?? "").trim().slice(0, 200);
+      } catch {}
+      return { file, about };
+    });
+}
 const firstTex = (...c: string[]) => c.find(p => p && /\.tex$/i.test(p) && !p.includes("..") && existsSync(join(ROOT, p))) ?? null;
-/** The CV and letter to start from: the past application whose role is closest (one that led to an interview counts
- *  more, a recent one a little), else the newest tailored CV, else the master CV. */
-export function startDocs(role: string): { cv: string | null; cover: string | null; from: string } {
+/** The CV and letter to start from: the master CVs in cv/base/ when there are any (Claude picks the one that fits),
+ *  else the past application whose role is closest (one that led to an interview counts more, a recent one a little),
+ *  else the newest tailored CV, else the master CV. The letter always comes from the closest past application. */
+export function startDocs(role: string): {
+  cv: string | null;
+  masters: { file: string; about: string }[];
+  cover: string | null;
+  from: string;
+} {
   const now = Date.now(),
     cands: { cv: string; cover: string | null; from: string; score: number }[] = [];
   for (const r of readTracker().rows) {
@@ -137,8 +157,11 @@ export function startDocs(role: string): { cv: string | null; cover: string | nu
   cands.sort((a, b) => b.score - a.score);
   const newest = (list: string[]) => list.sort((a, b) => at(b) - at(a))[0] ?? null;
   const best = cands[0],
-    cv = best?.cv ?? newest(texIn("cv", /^main_.*\.tex$/i).filter(f => !/example/i.test(f))) ?? firstTex("cv/main_example.tex");
-  return { cv, cover: best?.cover ?? newest(texIn("cover_letters", /^cover_.*\.tex$/i)), from: best?.from ?? "" };
+    masters = masterCvs(),
+    cover = best?.cover ?? newest(texIn("cover_letters", /^cover_.*\.tex$/i));
+  if (masters.length) return { cv: null, masters, cover, from: "" };
+  const cv = best?.cv ?? newest(texIn("cv", /^main_.*\.tex$/i).filter(f => !/example/i.test(f))) ?? firstTex("cv/main_example.tex");
+  return { cv, masters, cover, from: best?.from ?? "" };
 }
 
 /** A short file name for a posting's documents: the company without its legal form or branch, the role without
@@ -168,9 +191,15 @@ export function personBlock(): string {
   md = md.replace(/\n## Repo Structure\n[\s\S]*?(?=\n## |$)/, "\n").trim();
   return md ? `\n\n# The person's profile (CLAUDE.md)\n\n${md.slice(0, 40000)}${latest()}` : "";
 }
-/** Where the facts about the person live (CLAUDE.md comes with the instructions, personBlock). */
-export const factSources = () =>
-  [".claude/skills/job-application-assistant/01-candidate-profile.md", "cv/main_example.tex"].filter(f => existsSync(join(ROOT, f)));
+/** Where the facts about the person live (CLAUDE.md comes with the instructions, personBlock): the master CVs once
+ *  there are any, else the old single master. */
+export const factSources = () => {
+  const masters = masterCvs().map(m => m.file);
+  return [
+    ".claude/skills/job-application-assistant/01-candidate-profile.md",
+    ...(masters.length ? masters : ["cv/main_example.tex"]),
+  ].filter(f => existsSync(join(ROOT, f)));
+};
 /** The company research kept by earlier runs (the repo's format: company_research/<name>.json, fresh for 30 days). */
 export function research(company: string): { file: string; fresh: boolean } {
   const file = `company_research/${company
@@ -255,9 +284,13 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
       ? `- Radar's first judgement (a quick read against the profile, not the final word): ${seen.rank_verdict}${seen.rank_score != null ? `, score ${seen.rank_score}` : ""}${seen.radar_why ? `. ${String(seen.radar_why).slice(0, 400)}` : ""}`
       : "",
     `- Fact sources (read each once): ${[...facts, "CLAUDE.md (at the end of these instructions)"].join(", ")}.`,
-    start.cv
-      ? `- Start the CV from ${start.cv}${start.from ? ` (the past application closest to this role: ${start.from})` : ""}.`
-      : "- No past CV: write the CV from the master CV's structure.",
+    start.masters.length
+      ? `- Start the CV from the master CV that fits this role, copied whole (never from an older tailored CV): ${start.masters
+          .map(m => `${m.file}${m.about ? ` (${m.about})` : ""}`)
+          .join("; ")}.`
+      : start.cv
+        ? `- Start the CV from ${start.cv}${start.from ? ` (the past application closest to this role: ${start.from})` : ""}.`
+        : "- No past CV: write the CV from the master CV's structure.",
     start.cover
       ? `- Start the letter from ${start.cover}.`
       : "- No past letter: look for the letter template in cover_letters/ and follow it.",
