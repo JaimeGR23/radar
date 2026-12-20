@@ -110,13 +110,15 @@ export function closeness(role: string, past: string): number {
  *  starts from a master: copies of tailored copies drifted from run to run (2026-12: a posting's phrase, "C++11 and
  *  above", had become a heading, and the page count and layout were whatever the closest past application had). */
 export function masterCvs(): { file: string; about: string }[] {
-  return texIn("cv/base", /\.tex$/i).map(file => {
-    let about = "";
-    try {
-      about = (/^%\s*(.+)/.exec(readFileSync(join(ROOT, file), "utf8"))?.[1] ?? "").trim().slice(0, 200);
-    } catch {}
-    return { file, about };
-  });
+  return texIn("cv/base", /\.tex$/i)
+    .sort() // the same order on every system (macOS lists a folder in another order)
+    .map(file => {
+      let about = "";
+      try {
+        about = (/^%\s*(.+)/.exec(readFileSync(join(ROOT, file), "utf8"))?.[1] ?? "").trim().slice(0, 200);
+      } catch {}
+      return { file, about };
+    });
 }
 const firstTex = (...c: string[]) => c.find(p => p && /\.tex$/i.test(p) && !p.includes("..") && existsSync(join(ROOT, p))) ?? null;
 /** The CV and letter to start from: the master CVs in cv/base/ when there are any (Claude picks the one that fits),
