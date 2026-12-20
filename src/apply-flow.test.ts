@@ -154,9 +154,13 @@ test("a run is planned from what Radar already knows, and a posting already prep
     "cv/main_example.tex": "%master",
     ".claude/skills/job-application-assistant/01-candidate-profile.md": "# profile",
   };
-  const r = inRadar(files, `const p = await s.planApply(${JSON.stringify(url)}, { lang: "es" }); console.log(JSON.stringify(p));`);
+  const r = inRadar(
+    files,
+    `const p = await s.planApply(${JSON.stringify(url)}, { lang: "es" }), f = await s.planApply(${JSON.stringify(url)}, { lang: "es", forForm: true }); console.log(JSON.stringify(p)); console.log(JSON.stringify(f.system.includes('They chose "Fill the form"') && !p.system.includes('They chose "Fill the form"')));`,
+  );
   expect(r.ok).toBe(true);
-  const p = r.last();
+  expect(r.last()).toBe(true); // documents prepared for a form do not stop to ask about the fit
+  const p = JSON.parse(r.out.trim().split("\n").at(-2));
   expect(p.company).toBe("Theta Interactive");
   expect(p.message).toBe(`Prepare the application for this posting: ${url}`);
   expect(p.system).toContain("Talk to them in Spanish");
@@ -214,10 +218,16 @@ test("a form is filled for its own application only, with that application's fil
     s.planFill('/fill-form https://apply.example/f/9 --posting https://jobs.example/theta/2 --role "Rendering Engineer" --company "Theta Interactive"', { lang: "es" }),
     s.planFill('/fill-form https://apply.example/f/8 --role "Tools Engineer" --company "Theta Interactive"', {}),
     s.planFill('hello', {}),
+    [
+      s.formBlock('All filled.\\n<radar-form>{"state": "ready"}</radar-form>'),
+      s.formBlock('<radar-form>{"state":"stopped","why":"sign-in"}</radar-form>'),
+      s.formBlock('<radar-form>{"state":"sent"}</radar-form>'),
+      s.formBlock('no block'),
+    ],
   ]))`,
   );
   expect(r.ok).toBe(true);
-  const [args, plan, other, none] = r.last();
+  const [args, plan, other, none, blocks] = r.last();
   expect(args).toEqual({
     form: "https://apply.example/f/9",
     posting: "https://jobs.example/theta/2",
@@ -230,6 +240,11 @@ test("a form is filled for its own application only, with that application's fil
   expect(plan.system).toContain("documents/applications/theta_interactive_rendering_engineer/application_form.md");
   expect(plan.system).not.toContain("gameplay_programmer");
   expect(plan.system).toContain("Talk to them in Spanish");
+  expect(plan.system).toContain('--profile "');
+  expect(plan.system).toContain('/radar/cache/browser"');
+  expect(plan.system).not.toContain("{{profile}}");
+  // only a form filled to its last page counts as filled
+  expect(blocks).toEqual([{ state: "ready", why: "" }, { state: "stopped", why: "sign-in" }, null, null]);
   expect(other).toEqual({ prepareFirst: "https://apply.example/f/8" }); // another role of the same company is not this one
   expect(none).toBeNull();
 });

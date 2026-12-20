@@ -244,6 +244,7 @@ function splitActions(text) {
   return {
     clean: clean
       .replace(/<radar-application>[\s\S]*?(?:<\/radar-application>|$)/g, "")
+      .replace(/<radar-form>[\s\S]*?(?:<\/radar-form>|$)/g, "")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
     actions,
