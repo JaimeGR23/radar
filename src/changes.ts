@@ -5,6 +5,17 @@ import { newer } from "./update";
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   {
+    version: "1.35.0",
+    es: [
+      "Si guardas tus CV maestros en la carpeta cv/base, cada CV que prepara Radar parte de uno de ellos (Claude elige el que encaja con el puesto) y no del de la última candidatura parecida. Así no se van deformando de una oferta a otra.",
+      "Al adaptar el CV, Claude no añade un resumen si tu CV no lo tiene, deja los títulos de las secciones como están y mantiene el número de páginas sin dejar media página en blanco.",
+    ],
+    en: [
+      "If you keep your master CVs in the cv/base folder, every CV Radar prepares starts from one of them (Claude picks the one that fits the role) instead of the last similar application's. So they no longer drift from one posting to the next.",
+      "When tailoring the CV, Claude adds no summary if your CV has none, keeps the section headings as they are and keeps the page count without leaving half a page blank.",
+    ],
+  },
+  {
     version: "1.34.0",
     es: [
       "Los correos y mensajes que Radar te prepara (respuestas, seguimientos, LinkedIn y los del chat) suenan más a ti y menos a texto de IA: van al grano, sin frases de plantilla, sin guiones largos y con tu forma de saludar y despedirte.",

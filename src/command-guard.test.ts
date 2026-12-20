@@ -31,6 +31,7 @@ test("the application run compiles its documents exactly as the workflow says", 
   ok(`cd "${root}/cover_letters" && xelatex -interaction=batchmode -halt-on-error cover_acme_dev.tex`);
   ok(`cd "${root}/cv" && tail -n 40 main_acme_dev.log`);
   ok(`cp cv/main_example.tex cv/main_acme_dev.tex && cp cover_letters/cover_old.tex cover_letters/cover_acme_dev.tex`);
+  ok(`cp cv/base/base_games.tex cv/main_acme_dev.tex && cp cover_letters/cover_old.tex cover_letters/cover_acme_dev.tex`);
   ok(`ls cv cover_letters`);
 });
 

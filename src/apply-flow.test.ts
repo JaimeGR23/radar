@@ -62,7 +62,24 @@ test("the past application to start from is the one doing the same kind of work"
     { "cv/main_example.tex": "%master", "cover_letters/cover_template.tex": "%t" },
     "console.log(JSON.stringify(s.startDocs('Anything')))",
   );
-  expect(bare.last()).toEqual({ cv: "cv/main_example.tex", cover: "cover_letters/cover_template.tex", from: "" });
+  expect(bare.last()).toEqual({ cv: "cv/main_example.tex", masters: [], cover: "cover_letters/cover_template.tex", from: "" });
+  // master CVs in cv/base win over every past application; the letter still comes from the closest one
+  const masters = inRadar(
+    {
+      ...files,
+      "cv/base/base_games.tex": "% Master CV for game roles. One page.\n\\documentclass{article}",
+      "cv/base/base_cpp.tex": "\\documentclass{article}",
+    },
+    "console.log(JSON.stringify([s.startDocs('Rendering Engineer'), s.factSources()]))",
+  );
+  const [fromBase, facts] = masters.last();
+  expect(fromBase.cv).toBeNull();
+  expect(fromBase.masters).toEqual([
+    { file: "cv/base/base_cpp.tex", about: "" },
+    { file: "cv/base/base_games.tex", about: "Master CV for game roles. One page." },
+  ]);
+  expect(fromBase.cover).toBe("documents/applications/beta_studio_graphics_programmer/cover_letter.tex");
+  expect(facts).toEqual(["cv/base/base_cpp.tex", "cv/base/base_games.tex"]);
 }, 30000);
 
 test("documents just prepared are recorded once: an open application is updated and never moves back, a closed one keeps its row", () => {
