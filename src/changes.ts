@@ -5,6 +5,21 @@ import { newer } from "./update";
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   {
+    version: "1.36.0",
+    es: [
+      "«Rellenar formulario» ya rellena el formulario aunque antes tenga que preparar el CV y la carta: no se para a preguntarte si el puesto encaja (ya has decidido aplicar) y, si se para por otra cosa y le contestas, sigue con el formulario.",
+      "La ventana de los formularios recuerda dónde has iniciado sesión (LinkedIn, portales de empleo), así que solo tienes que entrar una vez. Entra con tu email y contraseña: el botón de Google no funciona en esa ventana.",
+      "La candidatura solo dice «formulario rellenado» cuando de verdad ha llegado a la última página, no cuando se ha parado antes, por ejemplo al pedir iniciar sesión.",
+      "El chat sabe que una oferta con candidatura, aunque sea un borrador, ya no está en Ofertas sino en Candidaturas (Borradores).",
+    ],
+    en: [
+      "“Fill the form” now fills the form even when it has to prepare the CV and letter first: it does not stop to ask whether the role fits (you have decided to apply), and if it stops for something else and you answer, it goes on with the form.",
+      "The forms window remembers where you signed in (LinkedIn, job portals), so you only sign in once. Use your email and password: the Google button does not work in that window.",
+      "An application only says “form filled” when the form really reached its last page, not when it stopped earlier, for example at a sign-in.",
+      "The chat knows that a posting with an application, even a draft, is no longer in Postings but in Applications (Drafts).",
+    ],
+  },
+  {
     version: "1.35.0",
     es: [
       "Si guardas tus CV maestros en la carpeta cv/base, cada CV que prepara Radar parte de uno de ellos (Claude elige el que encaja con el puesto) y no del de la última candidatura parecida. Así no se van deformando de una oferta a otra.",

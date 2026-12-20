@@ -171,8 +171,12 @@ function checkLook(words: string[], ctx: GuardCtx, cwd: string): string | null {
 }
 
 /** agent-browser: one session, Radar's own, and only what filling a form needs. Never another browser (--cdp,
- *  --auto-connect, --profile: the person's own, with their sign-ins), never JavaScript of its own (eval), cookies,
- *  storage, downloads or files written elsewhere, and only the person's prepared PDFs as uploads. */
+ *  --auto-connect, a --profile of the person's own browser, with all their sign-ins), never JavaScript of its own
+ *  (eval), cookies, storage, downloads or files written elsewhere, and only the person's prepared PDFs as uploads.
+ *  The one profile allowed is Radar's own folder (browserProfile): it keeps only what the person signed into in
+ *  Radar's window, so a site like LinkedIn asks once and not on every form (2026-12: Google sign-in refuses an
+ *  automated browser, so a sign-in had to be typed again each time). */
+export const browserProfile = (root: string) => join(root, "radar", "cache", "browser");
 const BROWSER_GLOBAL = new Set(["--headed", "--json"]);
 const BROWSER_OK = new Set([
   "open",
@@ -277,6 +281,13 @@ function checkBrowser(words: string[], ctx: GuardCtx, cwd: string): string | nul
     }
     if (w.startsWith("--session=")) {
       session = w.slice(10);
+      continue;
+    }
+    if (w === "--profile" || w.startsWith("--profile=")) {
+      const p = w === "--profile" ? (words[++i] ?? "") : w.slice(10),
+        at = absolute(p, cwd);
+      if (!at || norm(at) !== norm(real(browserProfile(ctx.root))))
+        return `The only browser profile is Radar's own: --profile "${browserProfile(ctx.root).replace(/\\/g, "/")}".`;
       continue;
     }
     if (!BROWSER_GLOBAL.has(w)) return `agent-browser option not allowed in Radar: ${w}`;

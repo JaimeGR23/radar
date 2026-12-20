@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { join, relative } from "node:path";
 import { ROOT } from "./root";
 import { CODE_SCRIPT, DATA_DIR, PROFILE_MD, type Row, normStatus, readJson, readTracker, rowKeys, today } from "./store";
+import { browserProfile } from "./command-guard";
 import { latest } from "./settings";
 import { FINAL_STATUS as FINAL, folderName } from "./apps";
 import { canonUrl, readSeen, sha6 } from "./seen";
@@ -311,6 +312,13 @@ export async function planApply(url: string, ctx: any): Promise<Plan | { done: s
       `Talk to them in ${lang}. Progress notes: one short line per step.`,
       "Never commit or push with git, never send emails or messages, never submit an application.",
       ...(ctx?.redo ? ['They chose "Prepare again": write the documents anew even though they exist.'] : []),
+      // the documents come first because they chose "Fill the form": they have decided to apply, so a question about
+      // the fit only stopped the form (2026-12-20: it asked, and the form never started)
+      ...(ctx?.forForm
+        ? [
+            'They chose "Fill the form": they have already decided to apply. Do not stop to ask about the fit or a deal-breaker: say it in the fit line and go on. Stop only for a ⚠ in the screening line.',
+          ]
+        : []),
       "",
       APPLY.replace("{{given}}", () => given).replaceAll("{{root}}", () => ROOT.replace(/\\/g, "/")), // a function: a "$$" or "$&" in the text stays as it is
     ].join("\n") + personBlock();
@@ -358,6 +366,20 @@ export function archivePosting(folder: string, plan: Pick<Plan, "url" | "screene
     file,
     `# Job posting\n\nSource: ${plan.url}\nSaved: ${today()}\n\n${readFileSync(plan.postingFile, "utf8")}\n\n## Screening\n${s.verdict}\nInstruction-like lines: ${s.orders.length}. Invisible characters inside words: ${s.tampered}. Mixed-script words: ${s.mixed.length}. Links: ${s.links}.\n`,
   );
+}
+
+/** The block a form run ends with: "ready" once the form is filled up to its last page and waits for the person,
+ *  "stopped" when it stopped before that (a sign-in, a question, a page that failed). Only "ready" is recorded as a
+ *  filled form (2026-12-20: a run that stopped at LinkedIn's sign-in was recorded as filled). */
+export function formBlock(text: string): { state: "ready" | "stopped"; why: string } | null {
+  const m = /<radar-form>\s*([\s\S]*?)\s*<\/radar-form>/.exec(String(text));
+  if (!m) return null;
+  try {
+    const a = JSON.parse(m[1]);
+    return a?.state === "ready" || a?.state === "stopped" ? { state: a.state, why: String(a.why ?? "").slice(0, 200) } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What LaTeX leaves next to a document besides its source and PDF: deleted once the run has finished. */
@@ -443,11 +465,13 @@ export function planFill(message: string, ctx: any): FillPlan | { prepareFirst: 
       `Talk to them in ${lang}. Progress notes: one short line per page.`,
       "Never commit or push with git, never send emails or messages.",
       "",
-      FILL.replace("{{given}}", () => given).replace("{{code}}", () =>
-        codesReady()
-          ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.`
-          : "",
-      ),
+      FILL.replace("{{given}}", () => given)
+        .replaceAll("{{profile}}", () => browserProfile(ROOT).replace(/\\/g, "/"))
+        .replace("{{code}}", () =>
+          codesReady()
+            ? ` If the site offers to sign in with a code or link sent by email, ask for it with the person's email, wait about 20 seconds, then run \`node ${CODE_SCRIPT}\`: it prints {code, link} from this form's site only (retry up to 3 times, 20 s apart). Type the code, or open the link in the same browser session.`
+            : "",
+        ),
     ].join("\n") + personBlock();
   return { system, message: `Fill the application form: ${a.form}`, key: app.key };
 }

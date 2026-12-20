@@ -103,6 +103,14 @@ test("the form run drives Radar's own browser session only", () => {
   );
   ok(`agent-browser --session apply screenshot`, fill);
   ok(`agent-browser --session apply close`, fill);
+  // Radar's own browser profile keeps sign-ins between forms; no other profile (the person's browser has all of theirs)
+  ok(`agent-browser --session apply --headed --profile "${root}/radar/cache/browser" open "https://jobs.example.com/apply/1"`, fill);
+  ok(`agent-browser --session apply --profile=${root}/radar/cache/browser open "https://jobs.example.com/apply/1"`, fill);
+  no(`agent-browser --session apply --headed --profile Default open "https://jobs.example.com/apply/1"`, fill);
+  no(`agent-browser --session apply --profile "C:/Users/someone/AppData/Local/Google/Chrome/User Data" open https://example.com`, fill);
+  no(`agent-browser --session apply --profile "${root}/radar/cache" open https://example.com`, fill);
+  no(`agent-browser --session apply --profile "${root}/radar/cache/browser/../../.." open https://example.com`, fill);
+  no(`agent-browser --session apply open https://example.com --profile "${root}/radar/cache/browser"`, fill);
   ok(`node radar/cache/fill/code.mjs`, fill);
   no(`agent-browser --session apply upload @e12 "C:/Users/someone/.ssh/id_rsa"`, fill);
   no(`agent-browser --session apply batch "upload @e1 \\"C:/Users/someone/Documents/passport.pdf\\""`, fill);
