@@ -1,7 +1,15 @@
 /** Reads one job posting page: public recruiting APIs first, else the page itself if its robots.txt allows it. */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-export type PostingText = { text: string | null; location: string | null; closed: boolean; source: string; error?: string | null };
+export type PostingText = {
+  text: string | null;
+  location: string | null;
+  closed: boolean;
+  source: string;
+  error?: string | null;
+  /** The link now leads to another page of the same site (a board sends a removed posting to its search page). */
+  moved?: boolean;
+};
 const MAX = 12000;
 const UA = { "user-agent": "Mozilla/5.0 (compatible; Radar job search; personal use)", "accept-language": "en,es;q=0.8" };
 /** Addresses of this computer or its local network, or reserved ones: a posting's link must never lead Radar there.
@@ -114,6 +122,48 @@ async function readText(r: Response): Promise<string> {
     }
   }
   return new TextDecoder().decode(Buffer.concat(parts).subarray(0, MAX_BYTES));
+}
+const decoded = (s: string) => {
+  try {
+    return decodeURIComponent(s).toLowerCase();
+  } catch {
+    return s.toLowerCase();
+  }
+};
+/** What names the posting in its link: its longest number, else the last part of its path. */
+function postingKey(u: URL): string | null {
+  const query = [...u.searchParams].filter(([k]) => !/^(utm_|trk|ref|src|source)/i.test(k)).map(([, v]) => v);
+  const nums = [u.pathname, ...query].flatMap(s => decoded(s).match(/\d{5,}/g) ?? []).sort((a, b) => b.length - a.length);
+  if (nums[0]) return nums[0];
+  const last = decoded(u.pathname).split("/").filter(Boolean).pop() ?? "";
+  return last.length >= 4 ? last : null;
+}
+/** A posting link that led to another page of the same site, one that no longer names the posting: what a board does
+ *  with a posting it removed (2026-12-21: germantechjobs sent a removed posting to its C++ search page). A page on
+ *  another site (a sign-in, an applicant system) is not judged here. */
+export function movedAway(from: string, to: string): boolean {
+  let a: URL, b: URL;
+  try {
+    a = new URL(from);
+    b = new URL(to);
+  } catch {
+    return false;
+  }
+  const host = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, "");
+  if (a.href === b.href || host(a) !== host(b)) return false;
+  const key = postingKey(a);
+  return !!key && !decoded(b.pathname + b.search).includes(key);
+}
+/** Whether a posting link still leads to the posting, with one request: for the moment before it is opened. */
+export async function checkLink(url: string, ms = 5000): Promise<"open" | "gone" | "unknown"> {
+  try {
+    const r = await get(url, ms);
+    r.body?.cancel().catch(() => {});
+    if ([404, 410].includes(r.status) || movedAway(url, r.url)) return "gone";
+    return r.ok ? "open" : "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 class Gone extends Error {}
 async function getJson(url: string): Promise<any> {
@@ -237,6 +287,10 @@ export async function readPosting(url: string): Promise<PostingText> {
     if (ats) return { text: ats.text.slice(0, MAX) || null, location: ats.location, closed: false, source: "ats-api" };
     if (!(await allowed(url))) return fail("robots.txt");
     const r = await get(url);
+    if (movedAway(url, r.url)) {
+      r.body?.cancel().catch(() => {});
+      return { ...fail("moved"), moved: true }; // the page it leads to now is not the posting: its text is not the posting's
+    }
     if (!r.ok) return fail(`HTTP ${r.status}`, [404, 410].includes(r.status));
     if (r.url !== url && new URL(r.url).host !== new URL(url).host && !(await allowed(r.url))) return fail("robots.txt");
     const html = await readText(r);

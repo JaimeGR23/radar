@@ -68,7 +68,7 @@ export function print(text: string): number[] {
   }
   return min;
 }
-const alike = (a?: number[], b?: number[]) => !!a?.length && !!b?.length && a.filter((x, i) => x === b[i]).length >= a.length * 0.4;
+export const alike = (a?: number[], b?: number[]) => !!a?.length && !!b?.length && a.filter((x, i) => x === b[i]).length >= a.length * 0.4;
 export const titleKey = (j: any) => words(j.title).join(" ");
 /** Same title and place. With another company name, many different employers look like this: then the text decides. */
 export const maybeSame = (a: any, b: any) =>

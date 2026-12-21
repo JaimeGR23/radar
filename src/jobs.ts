@@ -1,11 +1,11 @@
 /** Job postings: what was seen, the search across portals and company boards, sites to look at, comparing and re-checking postings. */
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readPage, readPosting } from "./posting";
+import { checkLink, readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
 import { type Contact, contactMatcher, parseConnections } from "./contacts";
 import { listPostings } from "../portals/company-boards/src/boards";
-import { maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
+import { alike, maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
 import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { ROOT, SELF } from "./root";
 import {
@@ -979,7 +979,7 @@ export async function recheckOpen(max = 40, days = 3): Promise<number> {
           e.status = "expired";
           gone++;
           texts.drop(String(v.url));
-        } else texts.set(String(v.url), r as any);
+        } else if (r.text) texts.set(String(v.url), r as any);
         if (r.link) {
           relinked(e, String(v.url), r);
           e.url = r.link;
@@ -991,11 +991,16 @@ export async function recheckOpen(max = 40, days = 3): Promise<number> {
     try {
       for (const [key, v] of todo) {
         let r = await fetchPosting(String(v.url)).catch(() => null);
+        const moved = !!r?.moved,
+          copy = moved ? await liveCopy(v).catch(() => null) : null;
         if (r && !r.text && !r.closed && v.freehire_id) {
           const f = await fetchPosting("", v.freehire_id).catch(() => null);
           if (f?.text || f?.closed) r = { ...f, link: null };
         }
-        if (r && (r.text || r.closed)) {
+        // the link leads elsewhere now: the same job where it is still published, else closed unless freehire still has it
+        if (r && copy) r = { ...r, closed: false, link: copy.url };
+        else if (r && moved && !r.text) r = { ...r, closed: true };
+        if (r && (r.text || r.closed || copy)) {
           read.push([key, v, r]);
           if (read.length >= 10) store();
         }
@@ -1061,7 +1066,15 @@ export async function freehireLink(slug: string): Promise<{ link: string | null;
 export async function fetchPosting(
   url: string,
   freehireId?: string | null,
-): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null; link?: string | null }> {
+): Promise<{
+  text: string | null;
+  location: string | null;
+  closed: boolean;
+  source: string;
+  error?: string | null;
+  link?: string | null;
+  moved?: boolean;
+}> {
   url = String(url || "");
   if (/linkedin\.com\/jobs\/view\/.*?(\d{6,})/.test(url)) {
     const r = await runCli(["linkedin", "detail", url.split("?")[0], "--format", "json"], 45000);
@@ -1114,33 +1127,124 @@ export function relinked(e: any, from: string, r: { text?: string | null; link?:
   if (slug && !e.freehire_id && r.link && !/^https:\/\/freehire\.me\//.test(r.link)) e.freehire_id = slug;
   if (r.text && r.link) texts.set(r.link, r as any);
 }
+const flat = (s: any) =>
+  foldText(String(s ?? ""))
+    .replace(/[^a-z0-9+#]+/g, " ")
+    .trim();
+const companyOf = (x: any) => (typeof x.company === "string" ? x.company : x.company?.name);
+const freehireId = (x: any) => (/^[\w-]{6,200}$/.test(String(x?.id ?? "")) ? String(x.id) : null);
+/** freehire's postings for a title, from the last `days` days. Its search finds nothing with "(m|w|d)" in the words. */
+async function freehireSearch(title: string, days = 60): Promise<any[]> {
+  const q = String(title)
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[|/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  if (!q) return [];
+  const r = await runCli(["freehire", "search", "-q", q, "--jobage", String(days), "--no-description", "--format", "json"], 45000);
+  try {
+    const d = JSON.parse(r.out);
+    return Array.isArray(d) ? d : (d.jobs ?? d.results ?? []);
+  } catch {
+    return [];
+  }
+}
 /** freehire's id for a posting it listed, found again by its title and company (for postings stored before the id was kept). */
 export async function findFreehireId(title: string, company: string): Promise<string | null> {
   if (!title || !company) return null;
-  const r = await runCli(
-    ["freehire", "search", "-q", String(title).slice(0, 120), "--jobage", "60", "--no-description", "--format", "json"],
-    45000,
+  const hit = (await freehireSearch(title)).find(x => flat(x.title) === flat(title) && flat(companyOf(x)) === flat(company));
+  return freehireId(hit);
+}
+
+/* ---------------- a posting whose link no longer leads to it ---------------- */
+const townOf = (place: any) => flat(String(place ?? "").split(/[,(]/)[0]);
+/** A title without the town a board adds to it ("... (m|w|d) - Musterstadt"): some employers post one job once per town,
+ *  and the board removes those copies one by one. */
+export function roleOf(title: string, place?: string | null): string {
+  const t = flat(title),
+    p = townOf(place);
+  return p && t.endsWith(" " + p) ? t.slice(0, -p.length).trim() : t;
+}
+/** The same job still published: freehire's postings with the same company and title whose link still works, the same
+ *  town first. One in another town only with `anyTown` (when the person opens it and is told the town) or the same advert
+ *  text: freehire rewrites each copy's text, so the text rarely tells (2026-12-21: one town's copy of a
+ *  posting shared 4 of 24 marks with another town's, an unrelated posting 1). */
+export async function liveCopy(v: any, anyTown = false): Promise<{ url: string; place: string | null } | null> {
+  const role = roleOf(v.title, v.location),
+    company = flat(v.company),
+    here = townOf(v.location);
+  if (!role || !company) return null;
+  const mine = v.print?.length ? v.print : print(texts.get(String(v.url))?.text ?? "");
+  const hits = (await freehireSearch(String(v.title), 30))
+    .filter(x => freehireId(x) && x.id !== v.freehire_id && flat(companyOf(x)) === company && roleOf(x.title, x.location) === role)
+    .sort((a, b) => Number(townOf(b.location) === here) - Number(townOf(a.location) === here))
+    .slice(0, 6);
+  const found = await Promise.all(
+    hits.map(async x => {
+      const r = await fetchPosting("", x.id).catch(() => null);
+      if (!r || r.closed) return null;
+      if (!anyTown && townOf(x.location) !== here && !alike(mine, print(r.text ?? ""))) return null;
+      if (r.link && (await checkLink(r.link)) === "gone") return null; // a copy the board removed too
+      return { url: r.link ?? `https://freehire.me/jobs/${x.id}`, place: x.location ?? null };
+    }),
   );
+  return found.find(x => x) ?? null;
+}
+/** Points a stored posting at a new link (and its town, when the copy is another town's): the text kept under the old
+ *  link is kept under the new one too. */
+function moveTo(key: string, url: string, place: string | null) {
+  const doc = readSeen(),
+    e = doc.seen[key];
+  if (!e) return;
+  const kept = texts.get(String(e.url));
+  e.url = url;
+  if (place && townOf(place) !== townOf(e.location)) e.location = place;
+  e.checked = today();
+  writeSeen(doc);
+  if (kept) texts.set(url, kept);
+}
+/** Where opening a posting's link should go: the link while it still leads to the posting; else the same job where it is
+ *  still published (the posting keeps that link from now on), else freehire's copy of it, else nowhere: it has closed
+ *  and leaves the list. Links of other things, and LinkedIn's (it needs the person's sign-in), open as they are. */
+export async function openPosting(url: string): Promise<{ url: string | null; note?: "moved" | "copy" | "gone"; place?: string | null }> {
+  const u = canonUrl(url),
+    found = Object.entries<any>(readSeen().seen).find(([, v]) => v.url && canonUrl(v.url) === u);
+  let host = "";
   try {
-    const d = JSON.parse(r.out),
-      list: any[] = Array.isArray(d) ? d : (d.jobs ?? d.results ?? []);
-    const flat = (s: any) =>
-      foldText(String(s ?? ""))
-        .replace(/[^a-z0-9+#]+/g, " ")
-        .trim();
-    const hit = list.find(
-      x => flat(x.title) === flat(title) && flat(typeof x.company === "string" ? x.company : x.company?.name) === flat(company),
-    );
-    return hit && /^[\w-]{6,200}$/.test(String(hit.id ?? "")) ? String(hit.id) : null;
-  } catch {
-    return null;
+    host = new URL(u).hostname;
+  } catch {}
+  if (!found || !host || /(^|\.)(linkedin\.com|freehire\.me)$/i.test(host)) return { url };
+  if ((await checkLink(url)) !== "gone") return { url };
+  const [key, v] = found;
+  const copy = await liveCopy(v, true).catch(() => null);
+  if (copy) {
+    moveTo(key, copy.url, copy.place);
+    return { url: copy.url, note: "moved", place: copy.place };
   }
+  if (v.freehire_id && !(await freehireLink(v.freehire_id)).closed)
+    return { url: `https://freehire.me/jobs/${v.freehire_id}`, note: "copy" };
+  const doc = readSeen(),
+    e = doc.seen[key];
+  if (e?.status === "ranked") {
+    e.status = "expired";
+    e.checked = today();
+    writeSeen(doc);
+    texts.drop(String(v.url));
+  }
+  return { url: null, note: "gone" };
 }
 /** The text of a posting, by every way Radar has: the text the search gave, the copy it kept, the page behind the link,
  *  and freehire's copy (also when its id was lost: found again by title and company). What it finds is kept. */
-export async function readKnown(
-  url: string,
-): Promise<{ text: string | null; location: string | null; closed: boolean; source: string; error?: string | null; link?: string | null }> {
+export async function readKnown(url: string): Promise<{
+  text: string | null;
+  location: string | null;
+  closed: boolean;
+  source: string;
+  error?: string | null;
+  link?: string | null;
+  moved?: boolean;
+}> {
   const u = canonUrl(url),
     found = Object.entries<any>(readSeen().seen).find(([, v]) => v.url && canonUrl(v.url) === u),
     key = found?.[0],

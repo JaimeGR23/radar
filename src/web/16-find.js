@@ -130,7 +130,7 @@ function findPool() {
         const ta = trackerAppFor(j),
           u = safeUrl(j.url);
         if (ta) openApp(ta.key);
-        else if (u) api("/api/open", posts({ url: u })).catch(e => toast(e.message));
+        else if (u) openLink(u);
       },
       j.seenAt || j.at,
     );

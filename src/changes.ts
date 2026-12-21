@@ -5,6 +5,15 @@ import { newer } from "./update";
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   {
+    version: "1.37.0",
+    es: [
+      "Si el enlace de una oferta ya no lleva a ella (algunas webs mandan las ofertas que quitan a su buscador), Radar busca la misma oferta donde sigue publicada y abre esa, aunque sea la copia de otro pueblo cercano: te avisa de dónde es y guarda el enlace nuevo. Si no la encuentra, abre la copia de freehire o te dice que ya no está publicada.",
+    ],
+    en: [
+      "If a posting's link no longer leads to it (some sites send the postings they remove to their search page), Radar looks for the same posting where it is still published and opens that one, even if it is the copy for a nearby town: it tells you where it is and keeps the new link. If it cannot find it, it opens freehire's copy or tells you it is no longer published.",
+    ],
+  },
+  {
     version: "1.36.0",
     es: [
       "«Rellenar formulario» ya rellena el formulario aunque antes tenga que preparar el CV y la carta: no se para a preguntarte si el puesto encaja (ya has decidido aplicar) y, si se para por otra cosa y le contestas, sigue con el formulario.",

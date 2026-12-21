@@ -51,7 +51,7 @@ document.addEventListener(
     const a = e.target.closest?.("a[href^='https:']");
     if (!a) return;
     e.preventDefault();
-    api("/api/open", { method: "POST", body: JSON.stringify({ url: a.href }) }).catch(err => toast(err.message));
+    openLink(a.href);
   },
   true,
 );
