@@ -124,7 +124,7 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 let toastEl = null;
-function toast(msg, undo) {
+function toast(msg, undo, label) {
   toastEl?.remove();
   const t = (toastEl = h(
     "div",
@@ -140,7 +140,7 @@ function toast(msg, undo) {
               undo();
             },
           },
-          L2("Deshacer", "Undo"),
+          label || L2("Deshacer", "Undo"),
         )
       : null,
   ));
@@ -425,6 +425,44 @@ async function api(path, opts = {}) {
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(say(body.error || r.statusText));
   return body;
+}
+/** Opens a link in the person's browser. A posting whose link no longer leads to it (a board sends removed postings to
+ *  its search page) opens where it is still published, and Radar says so. */
+async function openLink(url) {
+  let checking = false;
+  const slow = setTimeout(() => {
+    checking = true;
+    toast(L2("Comprobando la oferta…", "Checking the posting…"));
+  }, 1200);
+  try {
+    const r = await api("/api/open", { method: "POST", body: JSON.stringify({ url }) });
+    clearTimeout(slow);
+    const at = r.place ? ` (${r.place})` : "";
+    if (r.note === "moved")
+      toast(
+        L2(
+          `Ese enlace ya no llevaba a la oferta: la abro donde sigue publicada${at}.`,
+          `That link no longer led to the posting: opening it where it is still published${at}.`,
+        ),
+      );
+    else if (r.note === "copy")
+      toast(
+        L2(
+          "Ese enlace ya no llevaba a la oferta: abro la copia de freehire.",
+          "That link no longer led to the posting: opening freehire's copy.",
+        ),
+      );
+    else if (r.note === "gone")
+      toast(
+        L2("Esta oferta ya no está publicada.", "This posting is no longer published."),
+        () => api("/api/open", { method: "POST", body: JSON.stringify({ url, anyway: true }) }).catch(e => toast(e.message)),
+        L2("Abrir igualmente", "Open anyway"),
+      );
+    else if (checking) toastEl?.remove();
+  } catch (e) {
+    clearTimeout(slow);
+    toast(e.message);
+  }
 }
 async function load() {
   try {

@@ -107,6 +107,7 @@ import {
   listJobs,
   locateMissing,
   myCompanies,
+  openPosting,
   readContacts,
   readSites,
   removeCompany,
@@ -531,8 +532,10 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
   "POST /api/jobs/search": async ({ req }) => json(await searchJobs(await req.json().catch(() => ({})))),
   "POST /api/scrape/pause": async ({ body }) => json(pauseSearches(body.labels, body.on !== false)),
   "POST /api/open": async ({ body }) => {
-    openExternal(String(body.url));
-    return json({ ok: true });
+    // a posting whose link no longer leads to it opens where it is now; "anyway" opens the link as it is
+    const o = body.anyway ? { url: String(body.url) } : await openPosting(String(body.url));
+    if (o.url) openExternal(o.url);
+    return json({ ok: true, ...o });
   },
   "POST /api/profile": async ({ body }) => {
     saveProfile(body);
