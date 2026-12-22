@@ -798,7 +798,7 @@ export function checkMailboxes() {
     },
   );
 }
-async function look(): Promise<{ found: number; changed: string[] }> {
+async function look(): Promise<{ found: number; changed: string[]; error?: string }> {
   const { rows } = readTracker(),
     keys = rowKeys(rows),
     apps = rows.map((r, i) => ({
@@ -813,8 +813,9 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     all = boxes();
   const mails: Found[] = [],
     marks = new Map<string, { validity: number; uid: number }>(),
-    backfill = !chatsStarted();
-  for (const [i, b] of all.entries()) {
+    backfill = !chatsStarted(),
+    failed: string[] = [];
+  const readBox = async (b: Box, i: number) => {
     const login = await boxLogin(b.email),
       started = had.some(x => x.box === b.email && x.validity === b.validity) || (b.uid != null && b.validity != null); // without a history yet, read the last weeks (once: the mark says where it stopped)
     const r = await newMail(
@@ -830,7 +831,13 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     mails.push(...r.mails.filter(m => !had.some(x => x.id === `${m.box}:${m.validity}:${m.uid}`)));
     marks.set(b.email, r.mark);
     sentTo.set(b.email, r.sent);
-  }
+  };
+  for (const [i, b] of all.entries())
+    await readBox(b, i).catch(e => {
+      if (all.length === 1) throw e;
+      failed.push(`${b.email}: ${e?.message ?? e}`); // the other mailboxes are read all the same; this one is told at the end
+    });
+  if (failed.length === all.length) throw new Error(failed.join(" "));
   const [notices, rest] = chatNotices(mails),
     chatsNew = storeChats(notices);
   mails.splice(0, mails.length, ...rest); // LinkedIn messages: read here, never by Claude
@@ -971,7 +978,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     progress = { ...progress, phase: "sum", percent: 90 };
     await brief().catch(e => console.error("Summary:", e?.message));
   }
-  return { found: fresh.length + chatsNew, changed };
+  return { found: fresh.length + chatsNew, changed, ...(failed.length ? { error: failed.join(" ").slice(0, 300) } : {}) };
 }
 /** Sender and subject of the emails in the list, read again from the mailbox. */
 export async function loadMail() {
@@ -994,6 +1001,9 @@ export async function loadMail() {
           }
         }
       for (const x of want) if (!live.has(x.id)) live.set(x.id, { from: "", subject: "" }); // deleted from the mailbox
+    }).catch(e => {
+      if (boxes().length === 1) throw e;
+      console.error("Mailbox:", e?.message); // one that fails does not leave the others without their emails
     });
   }
   await copyReady().catch(e => console.error("Email copy:", e?.message));

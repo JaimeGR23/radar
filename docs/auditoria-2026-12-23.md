@@ -29,6 +29,8 @@ Fallos encontrados en la auditoría:
 - Parar el chat antes de que Claude arrancase no lo paraba (`src/assistant.ts`).
 - Quitar una palabra de un filtro con expresión regular no funcionaba si la había añadido Radar, si estaba fuera de un grupo o si llevaba signos, como `c\+\+` (`src/criteria.ts`).
 - En los tablones de Recruitee, una oferta sin sitio salía con el sitio «null» (`portals/company-boards`).
+- Con dos buzones, si uno fallaba tampoco se leían los correos del otro (`src/mail.ts`).
+- Los títulos de LinkedIn se decodificaban dos veces (`portals/linkedin`).
 - Un encaje que no es un número se guardaba como «NaN» (`src/apps.ts`).
 - Las páginas de ofertas en windows-1252 se leían con las tildes rotas (`src/posting.ts`).
 - Una prueba tenía fechas de 2026 y caducó el 22 de diciembre (`src/chat-facts.test.ts`).
@@ -45,11 +47,9 @@ Rendimiento:
 
 Por orden de utilidad:
 
-1. **Dos buzones:** si uno falla (clave cambiada), tampoco se leen los correos del otro. `look()` en `src/mail.ts` debería seguir con el que funciona y avisar.
-2. **`seen_jobs.json` solo crece.** Con 18.000 ofertas, guardar cuesta unos 25 ms y va bien. Hacia las 50.000 convendría archivar las cerradas de hace más de un año.
-3. **Análisis** es ahora la vista más lenta (27 ms). No se nota.
-4. **`renderOverview`** (`src/web/03-views.js`): una función de 300 líneas que hace seis tarjetas. Partirla por tarjeta cuando haya que tocarla.
-5. **Entidades HTML:** hay cuatro decodificadores casi iguales (`posting.ts`, `mail.ts`, `chats.ts`, `portals/`). El de LinkedIn decodifica `&amp;` primero y puede decodificar dos veces.
+1. **`seen_jobs.json` solo crece.** Con 18.000 ofertas, guardar cuesta unos 25 ms y va bien. Hacia las 50.000 convendría archivar las cerradas de hace más de un año.
+2. **`renderOverview`** (`src/web/03-views.js`): una función de 300 líneas que hace seis tarjetas. Partirla por tarjeta cuando haya que tocarla.
+3. **Entidades HTML:** hay cuatro decodificadores casi iguales (`posting.ts`, `mail.ts`, `chats.ts`, `portals/`).
 
 ## Sin revisar a fondo
 
