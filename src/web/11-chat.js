@@ -44,6 +44,7 @@ function chatSummary() {
   const fx = Object.entries(state.avail.fixed || {})
     .map(([d, w]) => `${d} ${w.join(",")}`)
     .join("; ");
+  const ranked = state.jobsLoaded ? rankedJobs() : [];
   return [
     `Active applications (${active.length}):`,
     ...active.map(line),
@@ -84,10 +85,8 @@ function chatSummary() {
     ...(state.jobsLoaded
       ? [
           "",
-          `Top new postings (${Math.min(10, rankedJobs("new").length)} of ${rankedJobs("new").length} new; key | title | company | fit | first seen):`,
-          ...rankedJobs("new")
-            .slice(0, 10)
-            .map(j => `- ${j.key} | ${j.title} | ${j.company} | ${j.fit} | ${j.first_seen}`),
+          `Top new postings (${Math.min(10, ranked.length)} of ${ranked.length} new; key | title | company | fit | first seen):`,
+          ...ranked.slice(0, 10).map(j => `- ${j.key} | ${j.title} | ${j.company} | ${j.fit} | ${j.first_seen}`),
         ]
       : []),
   ].join("\n");
@@ -688,9 +687,27 @@ function quickAnswers(a) {
   );
   return el;
 }
-function renderChat() {
+/** Follows the newest text only while the person is at the end: if they scroll up to read, the chat stays there. */
+const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+/** Draws what Claude is writing, at most once per frame: every new word drew the whole answer again. */
+function perFrame(draw) {
+  let due = 0;
+  const run = () => {
+    due = 0;
+    draw();
+  };
+  return {
+    soon: () => {
+      due ||= requestAnimationFrame(run);
+    },
+    stop: () => cancelAnimationFrame(due),
+  };
+}
+function renderChat(toEnd = false) {
   let quick = null;
-  const box = $("#ch-msgs");
+  const box = $("#ch-msgs"),
+    follow = toEnd || atEnd(box),
+    was = box.scrollTop;
   box.replaceChildren();
   if (state.loaded !== undefined && state.feat && !state.feat.claude) box.append(connectCard());
   else if (!chat.turns.length) box.append(h("div", { class: "msg bot" }, h("p", { text: T("chatHello") })));
@@ -790,7 +807,7 @@ function renderChat() {
   $("#ch-sugg").replaceChildren(
     ...(chat.turns.length || state.feat?.setup ? [] : T("sugg").map(s => h("button", { onclick: () => askClaude(s) }, s))),
   );
-  box.scrollTop = box.scrollHeight;
+  box.scrollTop = follow ? box.scrollHeight : was;
 }
 async function askClaude(text) {
   text = String(text || "").trim();
@@ -813,7 +830,18 @@ async function askClaude(text) {
   chat.live = live;
   $("#ch-send").hidden = true;
   $("#ch-stop").hidden = false;
-  renderChat();
+  renderChat(true); // what they just sent is always shown
+  const msgs = $("#ch-msgs"),
+    grow = change => {
+      const follow = atEnd(msgs);
+      change();
+      if (follow) msgs.scrollTop = msgs.scrollHeight;
+    },
+    words = perFrame(() =>
+      grow(() => {
+        bubble.innerHTML = md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/, "") || "…");
+      }),
+    );
   let acc = "",
     final = null,
     cost = null,
@@ -864,14 +892,12 @@ async function askClaude(text) {
         } else if (ev.type === "TEXT_MESSAGE_CONTENT") {
           if (mascotMood !== "talk") setMood("talk");
           acc += ev.delta || "";
-          bubble.innerHTML = md(splitActions(acc).clean.replace(/```radar-action[\s\S]*$/, "") || "…");
-          $("#ch-msgs").scrollTop = 1e9;
+          words.soon();
         } else if (ev.type === "TOOL_CALL_START") {
           tools++;
           setMood("think");
           const verb = (T("toolLabel") || {})[ev.toolCallName] || ev.toolCallName;
-          live.insertBefore(h("div", { class: "toolline", text: `${verb} ${String(ev.detail || "").slice(0, 140)}` }), bubble);
-          $("#ch-msgs").scrollTop = 1e9;
+          grow(() => live.insertBefore(h("div", { class: "toolline", text: `${verb} ${String(ev.detail || "").slice(0, 140)}` }), bubble));
         } else if (ev.type === "RUN_FINISHED") {
           final = ev.result?.text || acc;
           cost = ev.result?.costUsd ?? null;
@@ -887,6 +913,7 @@ async function askClaude(text) {
   } catch (e) {
     err = e.name === "AbortError" ? "stopped" : e.message;
   } finally {
+    words.stop();
     chat.busy = false;
     chat.live = null;
     $("#ch-send").hidden = false;

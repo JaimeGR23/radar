@@ -373,7 +373,7 @@ test("the same job on two sites is shown once, two employers are not mixed up", 
     b = job("Hospital Sol S.L.", "Spain"),
     c = job("Clínica Luna", "Madrid"),
     d = job("Hospital Sol", "Sevilla, España");
-  expect([...repeated([b, a, c, d])]).toEqual([b]);
+  expect([...repeated([b, a, c, d])]).toEqual([b, d]); // d: the same job in another town, told on the card of a
   const ad = Array.from({ length: 200 }, (_, i) => `palabra${i * 7}`).join(" ");
   expect([
     ...repeated([
@@ -980,4 +980,36 @@ test("the window's change mark: postings changing alone do not make it load ever
   const out = run.stdout.toString() + run.stderr.toString();
   expect(run.exitCode).toBe(0);
   expect(JSON.parse(out.trim().split("\n").pop()!)).toEqual({ jobsOnly: true, dataToo: true, same: true });
+}, 30000);
+
+test("what broke half way is told, not left waiting; the list says its version and leaves out what the word filter dropped", () => {
+  const { mkdtempSync } = require("node:fs"),
+    { join } = require("node:path");
+  const dir = mkdtempSync(join(require("node:os").tmpdir(), "radar-half-"));
+  const at = (f: string) => JSON.stringify(import.meta.dir + "/" + f);
+  const code = `const s = await import(${at("server.ts")}), j = await import(${at("seen.ts")}), st = await import(${at("store.ts")}), p = await import(${at("interview-prep.ts")}), a = await import(${at("apps.ts")});
+    const prep = { company: "Acme", role: "Dev", eventId: null, lang: "en", status: "working", startedAt: "", checked: [], chat: { sid: null, turns: [] } };
+    st.writeJson(st.DATA_DIR + "/prep.json", { preps: { a: { ...prep, appKey: "a" }, b: { ...prep, appKey: "b", sheet: { summary: "x" } } } });
+    const preps = p.readPreps().preps;
+    const key = a.addApp({ company: "Acme", role: "Dev", fit: "very high" });
+    const base = { company: "C", status: "new", first_seen: st.today() };
+    const doc = { seen: { yes: { ...base, title: "One", fit: "medium" }, no: { ...base, title: "Two", fit: "low", status: "skipped" } } };
+    j.writeSeen(doc);
+    const again = j.readSeen() === doc;
+    const srv = s.startServer(0), u = "http://127.0.0.1:" + srv.port, h = { "x-radar-token": s.sessionToken() };
+    const jobs = await (await fetch(u + "/api/jobs", { headers: h })).json(), v = await (await fetch(u + "/api/version", { headers: h })).json();
+    console.log(JSON.stringify({ a: preps.a.status, b: preps.b.status, why: !!preps.a.error, fit: st.readTracker().rows[0].fit_rating, again, keys: jobs.jobs.map(x => x.key), version: jobs.version === v.jobs }));
+    srv.stop(true);`;
+  const run = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, RADAR_DIR: dir }, stderr: "pipe", stdout: "pipe" });
+  const out = run.stdout.toString() + run.stderr.toString();
+  expect(run.exitCode).toBe(0);
+  expect(JSON.parse(out.trim().split("\n").pop()!)).toEqual({
+    a: "error",
+    b: "ready",
+    why: true,
+    fit: "",
+    again: true,
+    keys: ["yes"],
+    version: true,
+  });
 }, 30000);

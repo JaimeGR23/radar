@@ -176,15 +176,6 @@ $("#hstatus").addEventListener("change", e => {
   state.hstatus = e.target.value;
   runHistory();
 });
-$("#jq").addEventListener("input", e => {
-  state.jq = e.target.value;
-  renderJobs();
-});
-$("#jsort").addEventListener("change", e => {
-  state.jobSort = e.target.value;
-  lsSet("radar.jobsort", state.jobSort);
-  renderJobs();
-});
 $("#sform").addEventListener("submit", e => {
   e.preventDefault();
   runSearch();
@@ -320,7 +311,6 @@ $("#ch-mem").onclick = openChatMemory;
 
 LANG = lsGet("radar.lang", null) || ((navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en");
 state.cal.mode = lsGet("radar.calmode", innerWidth < 700 ? "month" : "week");
-state.jobSort = lsGet("radar.jobsort", "fit");
 state.appsMode = lsGet("radar.appsmode", innerWidth < 700 ? "board" : "board");
 state.filter = lsGet("radar.filter", "open");
 applyI18n();

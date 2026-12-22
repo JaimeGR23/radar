@@ -92,6 +92,12 @@ describe("criteria: a word out of a filter, or in", () => {
     }
     expect(matcher(withoutWord(re, "intern"))("internship")).toBe(true); // only that word
   });
+  test("out of a regular expression, also at the top level, between \\b or escaped", () => {
+    const p = withoutWord(withWord(re, "manager"), "manager");
+    expect(p).toBe(re);
+    expect(withoutWord("becario|lead", "becario")).toBe("lead");
+    expect(withoutWord("(lead|c\\+\\+)", "c++")).toBe("(lead)");
+  });
   test("a word that is not there leaves the filter as it was", () => expect(withoutWord(re, "manager")).toBe(re));
   test("out of a list of words", () => {
     const p = withoutWord("senior, becario, lead", "becario");

@@ -1,12 +1,12 @@
 /** Alerts about new postings: by email or on screen, on a schedule. */
 import { mailHost, notify, schedule, sendMail, unschedule } from "./alerts";
-import { repeated } from "./repeats";
+import { companyTowns, copies } from "./repeats";
 import { COMPILED, SELF } from "./root";
 import { HttpError, SETTINGS, inLang, readJson, today, writeJson } from "./store";
 import { runScrape, scrape } from "./jobs";
 import { OPEN_JOB, readSeen, writeSeen } from "./seen";
 import { claudeReady } from "./claude";
-import { triage } from "./triage";
+import { dismissedMatcher, trackerMatcher, triage } from "./triage";
 
 /* ---------------- alerts about new postings ---------------- */
 type Alerts = { on: boolean; every: number; at: string; email?: string; last?: number; lastFound?: number; error?: string; exe?: string };
@@ -14,14 +14,23 @@ export const readAlerts = (): Alerts => ({ on: false, every: 24, at: "09:00", ..
 const writeAlerts = (a: Alerts) => writeJson(SETTINGS, { ...readJson<any>(SETTINGS, {}), alerts: a });
 const VAULT = "Radar email";
 const topNew = () => {
-  const all = Object.entries<any>(readSeen().seen),
-    hide = repeated(all.map(([, v]) => v).filter(v => OPEN_JOB.includes(v.status)));
+  const seen = readSeen().seen,
+    all = Object.entries<any>(seen),
+    towns = companyTowns(seen),
+    mine = trackerMatcher(towns),
+    gone = dismissedMatcher(),
+    hide = copies(
+      all.map(([, v]) => v).filter(v => OPEN_JOB.includes(v.status)),
+      towns,
+    );
   return all
     .filter(
       ([, v]) =>
         !v.alerted &&
         !hide.has(v) &&
-        (claudeReady() ? v.status === "ranked" && v.rank_verdict === "interesting" : v.status === "new" && v.first_seen === today()),
+        (claudeReady() ? v.status === "ranked" && v.rank_verdict === "interesting" : v.status === "new" && v.first_seen === today()) &&
+        !mine(v.company, v.title, v.url, v.location) &&
+        !gone(v),
     )
     .sort((a, b) => (b[1].rank_score ?? 0) - (a[1].rank_score ?? 0));
 };

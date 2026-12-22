@@ -231,7 +231,8 @@ async function recruiteeList(c: Company): Promise<Posting[]> {
   return (await recruiteeFetch(c)).map(o =>
     mk(c, o.id, {
       title: o.title.trim(),
-      location: (o.location || [o.city, o.country].filter(Boolean).join(", ") || null) + (o.remote ? " (remote)" : ""),
+      location:
+        [o.location || [o.city, o.country].filter(Boolean).join(", "), o.remote ? "(remote)" : ""].filter(Boolean).join(" ") || null,
       date: isoDate(o.published_at),
       url: o.careers_url,
     }),

@@ -60,14 +60,12 @@ const state = {
   jobsInfo: null,
   jobsLoaded: false,
   jobsMode: "top",
-  jobFilter: "new",
-  jobSort: "fit",
+  folds: new Set(),
   scrape: null,
   fresh: new Set(),
   hq: "",
   hstatus: "all",
   hist: null,
-  jq: "",
   search: null,
   notes: [],
   nq: "",
@@ -468,7 +466,6 @@ async function load() {
   try {
     const d = await api("/api/data");
     state.version = d.version;
-    state.jobsVersion = d.jobsVersion;
     state.news = d.news || [];
     state.trackerFound = d.trackerFound;
     state.trackerUpdatedAt = d.trackerUpdatedAt;
@@ -543,7 +540,8 @@ async function load() {
     }
     state.loaded = true;
     updateSync();
-    await loadJobs();
+    // the postings are most of what the window loads: only when they changed, not after every note or event saved
+    if (!state.jobsLoaded || d.jobsVersion !== state.jobsVersion) await loadJobs();
     renderAll();
     if (state.feat.setup && !state.asked) {
       state.asked = true;
@@ -562,7 +560,6 @@ async function poll() {
     setSync(state.loaded ? "ok" : "", null);
     if (version !== state.version) await load();
     else if (jobs && jobs !== state.jobsVersion && state.loaded) {
-      state.jobsVersion = jobs;
       await loadJobs();
       renderAll();
     }
@@ -671,14 +668,12 @@ async function checkMail(force) {
     if (r.marked?.length) {
       toast(T("mailApplied", r.marked.map(m => m.company).join(", ")));
       await load();
-      if (state.lastMain === "jobs") loadJobs();
     }
   } catch {}
 }
 const markApplied = async a => {
   if (await write(() => api("/api/apps/applied", { method: "POST", body: JSON.stringify({ key: a.key }) }), T("appliedDone", a.company))) {
     closeLayer();
-    if (state.lastMain === "jobs") loadJobs();
   }
 };
 const updateApp = (key, patch, msg = T("saved")) =>

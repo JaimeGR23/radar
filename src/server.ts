@@ -61,6 +61,7 @@ import {
   readTable,
   readTracker,
   rowKeys,
+  today,
   writeJson,
   writeTracker,
 } from "./store";
@@ -159,8 +160,9 @@ const keptPosting = (company: string, role: string) => {
  *  them every few seconds, and the window then only needs the postings again, not all the rest). */
 const version = () =>
   `${mtime(TRACKER)}:${mtime(EVENTS)}:${mtime(SETTINGS)}:${mtime(join(DATA_DIR, "notes.json"))}:${mtime(join(DATA_DIR, "practice.json"))}:${mtime(join(DATA_DIR, "prep.json"))}:${mtime(join(DATA_DIR, "mail.json"))}:${mtime(DOCS)}:${mtime(SALARIES)}:${mtime(VIEW)}:${mtime(PHOTO)}:${update.state}:${connect.state}`;
-/** The postings list changed: the stored postings, or the applications (a posting with an application shows as tracked). */
-const jobsVersion = () => `${mtime(SEEN)}:${mtime(TRACKER)}`;
+/** The postings list changed: the stored postings, the applications (a posting with an application shows as tracked), the
+ *  contacts named on them, or the day (what is recent). */
+const jobsVersion = () => `${mtime(SEEN)}:${mtime(TRACKER)}:${mtime(CONTACTS)}:${today()}`;
 /** A CV or similar document the person picked in the window. */
 async function saveDocument(req: Request, name: string): Promise<{ path: string }> {
   const ext = /\.(pdf|docx|odt|txt|md|png|jpe?g)$/i.exec(name)?.[0].toLowerCase();
@@ -492,7 +494,8 @@ const ROUTES: Record<string, (c: Ctx) => Promise<Response>> = {
         "cache-control": "no-store",
       },
     }),
-  "GET /api/jobs": async ({ url }) => json(listJobs(Math.max(1, Math.min(90, Number(url.searchParams.get("days")) || 21)))),
+  "GET /api/jobs": async ({ url }) =>
+    json({ version: jobsVersion(), ...listJobs(Math.max(1, Math.min(90, Number(url.searchParams.get("days")) || 21))) }),
   "GET /api/jobs/history": async ({ url }) =>
     json(
       jobHistory(

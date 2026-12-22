@@ -443,7 +443,6 @@ function followMail(quiet) {
     ml.timer = null;
     await load();
     if (P.error || (quiet && !P.changed?.length)) return;
-    if (state.lastMain === "jobs") loadJobs();
     toast(
       P.changed?.length
         ? L2(
@@ -488,7 +487,7 @@ async function openTalk(id, answer) {
   renderTalk();
   const last = $("#ml-read .tl li:last-child");
   last?.scrollIntoView({ block: "start" });
-  if (answer && ml.talk && !ml.replies.get(id)) $("#ml-read .ml-reply .btn")?.click();
+  if (answer) $("#ml-say")?.focus();
 }
 const withLinks = t =>
   t
@@ -680,39 +679,42 @@ function renderTalk() {
   );
   if (ml.talk) renderReply(foot, g);
 }
-/** First what only the person can decide, then the text, and at the end their own mail. What they write stays if they close the window. */
+/** Under a conversation: the person asks Claude what they want to know, or tells it what to answer; Claude writes when they
+ *  say so and asks nothing unless they choose it. What they write stays if they close the window. */
 function renderReply(box, g) {
   const id = ml.sel,
-    R = ml.replies.get(id),
+    R = ml.replies.get(id) || {},
     put = x => {
-      if (x) ml.replies.set(id, x);
-      else ml.replies.delete(id);
+      ml.replies.set(id, x);
       if (ml.sel === id && box.isConnected) renderReply(box, g);
     };
   const run = async (body, busy) => {
-    const was = ml.replies.get(id);
-    put({ ...was, busy, err: "" });
+    const talk = (R.log || []).map(({ ask, note }) => ({ ask, note }));
+    put({ ...ml.replies.get(id), busy, asking: body.say || "", err: "" });
     try {
       const d = await api(
         "/api/mail/reply",
         posts({
           id,
           slots: `(${TZ})\n` + slotsText(findSlots({ durationMin: 60, from: todayYmd(), to: addDaysYmd(todayYmd(), 14) }), TZ, 60),
+          answers: R.answers,
+          draft: ml.replies.get(id)?.text,
+          talk,
           ...body,
         }),
       );
-      const now = ml.replies.get(id) || {};
-      put({
-        ...now,
-        ...d,
-        busy: "",
-        log: body.step === "write" ? [...(now.log || []), { ask: body.change || "", note: d.note || "" }] : now.log,
-      });
+      const now = ml.replies.get(id) || {},
+        log =
+          body.step === "ask"
+            ? now.log
+            : [...(now.log || []), { ask: body.say || "", note: (body.step === "talk" ? d.answer : d.note) || "" }];
+      put({ ...now, ...(body.step === "talk" ? {} : d), log, busy: "", typed: "" });
+      if (ml.sel === id) $("#ml-say")?.focus({ preventScroll: true });
     } catch (e) {
       put({ ...ml.replies.get(id), busy: "", err: e.message });
     }
   };
-  const err = R?.err ? h("div", { style: "color:var(--bad)", text: R.err }) : null,
+  const err = R.err ? h("div", { style: "color:var(--bad)", role: "alert", text: R.err }) : null,
     area = (a, v, on) => {
       const t = h("textarea", a);
       t.value = t.dataset.was = v;
@@ -722,31 +724,126 @@ function renderReply(box, g) {
       };
       return t;
     };
-  if (R?.busy && R.text === undefined) return box.replaceChildren(h("div", { class: "muted", role: "status", text: R.busy }));
-  if (!R || (!R.questions && R.text === undefined))
+  const has = R.text !== undefined;
+  /* the one box to talk to Claude: a question leaves the email as it is, "write" (or "change") writes it */
+  const say = area(
+    {
+      id: "ml-say",
+      rows: 2,
+      placeholder: has
+        ? L2("Pregúntale algo o pide un cambio: más corto, otro horario…", "Ask something or ask for a change: shorter, another time…")
+        : L2(
+            "Pregúntale algo sobre este correo o dile qué quieres contestar…",
+            "Ask something about this email or say what you want to answer…",
+          ),
+      "aria-label": L2("Habla con Claude sobre este correo", "Talk to Claude about this email"),
+    },
+    R.typed || "",
+    v => {
+      const now = ml.replies.get(id) || {};
+      ml.replies.set(id, Object.assign(now, { typed: v }));
+    },
+  );
+  const ask = () => {
+    if (R.busy) return;
+    if (!say.value.trim()) return say.focus();
+    run({ step: "talk", say: say.value.trim() }, L2("Claude está pensando…", "Claude is thinking…"));
+  };
+  const writeIt = () => {
+    if (R.busy) return;
+    if (has && !say.value.trim()) return say.focus();
+    run(
+      { step: "write", say: say.value.trim() },
+      has ? L2("Claude está cambiando el correo…", "Claude is changing the email…") : L2("Escribiendo el correo…", "Writing the email…"),
+    );
+  };
+  say.onkeydown = e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      ask();
+    }
+  };
+  say.readOnly = !!R.busy;
+  /* what you two said about this answer, above the box */
+  const bubble = note => {
+      const m = h("div", { class: "msg bot" }, h("b", { class: "ml-who", text: "Claude" })),
+        t = h("div");
+      t.innerHTML = md(note);
+      m.append(t);
+      return m;
+    },
+    said = (R.log || []).filter(x => x.ask || x.note),
+    talk =
+      said.length || R.busy
+        ? h(
+            "div",
+            { class: "ml-talk", "aria-live": "polite" },
+            ...said
+              .flatMap(x => [x.ask ? h("div", { class: "msg user", text: x.ask }) : null, x.note ? bubble(x.note) : null])
+              .filter(Boolean),
+            ...(R.busy
+              ? [
+                  R.asking ? h("div", { class: "msg user", text: R.asking }) : null,
+                  h(
+                    "div",
+                    { class: "msg bot ml-wait", role: "status" },
+                    h("span", { class: "dots" }, h("i"), h("i"), h("i")),
+                    h("span", { text: R.busy }),
+                  ),
+                ].filter(Boolean)
+              : []),
+          )
+        : null;
+  if (!has && (!R.questions || R.busy))
     return box.replaceChildren(
       ...[
-        err,
-        h(
-          "div",
-          { class: "row" },
-          state.feat?.claude
-            ? h(
+        talk,
+        ...(state.feat?.claude
+          ? [
+              say,
+              err,
+              h(
+                "div",
+                { class: "row" },
+                h("button", { class: "btn", disabled: !!R.busy, onclick: ask }, ic("chat"), L2("Preguntar", "Ask")),
+                h(
+                  "button",
+                  {
+                    class: "btn " + (g.wait ? "primary" : ""),
+                    disabled: !!R.busy,
+                    title: L2("Claude escribe la respuesta con lo que le hayas dicho", "Claude writes the answer from what you told it"),
+                    onclick: writeIt,
+                  },
+                  L2("Escribir la respuesta", "Write the answer"),
+                ),
+                h(
+                  "button",
+                  {
+                    class: "lnk",
+                    disabled: !!R.busy,
+                    title: L2(
+                      "Claude mira qué datos hacen falta para contestar y te los pregunta",
+                      "Claude looks at what the answer needs and asks you",
+                    ),
+                    onclick: () =>
+                      run(
+                        { step: "ask" },
+                        L2("Claude está mirando qué hace falta para contestar…", "Claude is looking at what the answer needs…"),
+                      ),
+                  },
+                  L2("¿Qué hace falta para contestar?", "What does the answer need?"),
+                ),
+              ),
+            ]
+          : []),
+        g.wait
+          ? h(
+              "div",
+              { class: "row" },
+              h(
                 "button",
                 {
-                  class: "btn " + (g.wait ? "primary" : ""),
-                  onclick: () =>
-                    run({ step: "ask" }, L2("Claude está mirando qué necesita preguntarte…", "Claude is working out what to ask you…")),
-                },
-                ic("chat"),
-                L2("Preparar respuesta", "Prepare an answer"),
-              )
-            : null,
-          g.wait
-            ? h(
-                "button",
-                {
-                  class: "btn",
+                  class: "btn small",
                   title: L2(
                     "Ya lo has hecho o no hace falta: sale de Lo importante. Sigue en el historial.",
                     "Done or not needed: it leaves What matters. It stays in the history.",
@@ -757,12 +854,12 @@ function renderReply(box, g) {
                   },
                 },
                 L2("Ya está hecho", "Already done"),
-              )
-            : null,
-        ),
+              ),
+            )
+          : null,
       ].filter(Boolean),
     );
-  if (R.text === undefined) {
+  if (!has) {
     const A = R.questions.map(q =>
       area(
         {
@@ -818,14 +915,13 @@ function renderReply(box, g) {
             {
               class: "btn primary",
               onclick: () => {
-                const answers = R.questions.map((q, i) => ({ q: q.q, a: A[i].value }));
-                ml.replies.set(id, { ...R, answers });
-                run({ step: "write", answers }, L2("Escribiendo el correo…", "Writing the email…"));
+                R.answers = R.questions.map((q, i) => ({ q: q.q, a: A[i].value }));
+                run({ step: "write", say: R.typed || "" }, L2("Escribiendo el correo…", "Writing the email…"));
               },
             },
             L2("Confirmar y escribir", "Confirm and write"),
           ),
-          h("button", { class: "btn", onclick: () => put(null) }, T("cancel")),
+          h("button", { class: "btn", onclick: () => put({ ...R, questions: undefined }) }, T("cancel")),
         ),
       ].filter(Boolean),
     );
@@ -837,53 +933,8 @@ function renderReply(box, g) {
         R.text = v;
       },
     ),
-    ch = h("input", {
-      type: "text",
-      placeholder: L2("Pide un cambio: más corto, otro horario…", "Ask for a change: shorter, another time…"),
-    }),
     note = h("div", { class: "muted", role: "status", text: R.sent || "" });
-  const change = () => {
-    if (ch.value.trim() && !R.busy) {
-      R.asking = ch.value.trim();
-      run(
-        { step: "write", answers: R.answers, draft: t.value, change: ch.value },
-        L2("Claude está cambiando el correo…", "Claude is changing the email…"),
-      );
-    }
-  };
-  ch.onkeydown = e => {
-    if (e.key === "Enter") change();
-  };
-  if (R.busy) {
-    t.readOnly = true;
-    ch.disabled = true;
-  }
-  /* what Claude says about the draft, under it, with what you asked */
-  const said = (R.log || []).filter(x => x.ask || x.note),
-    talk =
-      said.length || R.busy
-        ? h(
-            "div",
-            { class: "ml-talk", "aria-live": "polite" },
-            ...said
-              .flatMap(x => [
-                x.ask ? h("div", { class: "msg user", text: x.ask }) : null,
-                x.note ? h("div", { class: "msg bot" }, h("b", { class: "ml-who", text: "Claude" }), h("span", { text: x.note })) : null,
-              ])
-              .filter(Boolean),
-            ...(R.busy
-              ? [
-                  h("div", { class: "msg user", text: R.asking || "" }),
-                  h(
-                    "div",
-                    { class: "msg bot ml-wait", role: "status" },
-                    h("span", { class: "dots" }, h("i"), h("i"), h("i")),
-                    h("span", { text: R.busy }),
-                  ),
-                ]
-              : []),
-          )
-        : null;
+  t.readOnly = !!R.busy;
   const open = async e => {
     const b = e.currentTarget;
     b.disabled = true;
@@ -906,7 +957,13 @@ function renderReply(box, g) {
       h("div", { class: "muted", text: `${L2("Para", "To")}: ${R.to}` }),
       t,
       talk,
-      h("div", { class: "dv-ask" }, ch, h("button", { class: "btn", disabled: !!R.busy, onclick: change }, L2("Cambiar", "Change"))),
+      say,
+      h(
+        "div",
+        { class: "row" },
+        h("button", { class: "btn", disabled: !!R.busy, onclick: ask }, ic("chat"), L2("Preguntar", "Ask")),
+        h("button", { class: "btn", disabled: !!R.busy, onclick: writeIt }, L2("Cambiar el correo", "Change the email")),
+      ),
       err,
       R.dead
         ? h("div", {
@@ -929,7 +986,11 @@ function renderReply(box, g) {
               L2("Abrir borrador en mi correo", "Open the draft in my mail"),
             ),
         h("button", { class: "btn", onclick: () => copyText(t.value, t) }, L2("Copiar texto", "Copy text")),
-        h("button", { class: "btn", style: "margin-left:auto", onclick: () => put(null) }, L2("Descartar borrador", "Discard draft")),
+        h(
+          "button",
+          { class: "btn", style: "margin-left:auto", onclick: () => put({ log: R.log, typed: say.value }) },
+          L2("Borrar borrador", "Delete draft"),
+        ),
       ),
       note,
     ].filter(Boolean),

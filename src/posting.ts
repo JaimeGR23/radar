@@ -121,7 +121,13 @@ async function readText(r: Response): Promise<string> {
       break;
     }
   }
-  return new TextDecoder().decode(Buffer.concat(parts).subarray(0, MAX_BYTES));
+  const all = Buffer.concat(parts).subarray(0, MAX_BYTES),
+    charset = /charset="?([\w-]+)/i.exec(r.headers.get("content-type") ?? "")?.[1];
+  try {
+    return new TextDecoder((charset ?? "utf-8") as any).decode(all); // older sites still answer in windows-1252
+  } catch {
+    return new TextDecoder().decode(all);
+  }
 }
 const decoded = (s: string) => {
   try {

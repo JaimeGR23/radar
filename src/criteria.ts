@@ -170,9 +170,10 @@ export function withoutWord(p: string, word: string): string {
       .map(x => x.trim())
       .filter(x => x && x.toLowerCase() !== word.toLowerCase())
       .join(", ");
-  const alt = esc(word);
+  // as typed or escaped (c\+\+), alone or between \b (how withWord adds it), inside a group or at the top level
+  const alt = `(?:\\\\b)?(?:${esc(word)}|${esc(esc(word))})(?:\\\\b)?`;
   let out = p;
-  for (const re of [new RegExp(`\\|(?:${alt})(?=[|)])`, "i"), new RegExp(`(?<=\\()(?:${alt})\\|`, "i")]) out = out.replace(re, "");
+  for (const re of [new RegExp(`\\|${alt}(?=[|)]|$)`, "i"), new RegExp(`(?<=^|\\()${alt}\\|`, "i")]) out = out.replace(re, "");
   return out;
 }
 export function withWord(p: string | undefined, word: string): string {

@@ -473,6 +473,7 @@ details.adv[open] summary::before{content:"▾ "}
 .ptitle{font-size:17px;font-weight:600;color:var(--fg)} .ptitle:hover{color:var(--accent)}
 .pmeta{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;margin-top:4px;font-size:13px;color:var(--muted)}
 .pmeta .place{font-weight:600;color:var(--fg);display:inline-flex;gap:4px;align-items:center}
+.also{margin-top:2px}.also a{color:var(--accent)}
 .pmeta svg{width:14px;height:14px;fill:var(--muted)}
 .pwhat{margin-top:10px;font-size:14px;line-height:1.55}
 .pwhy{margin-top:6px;font-size:13px;color:var(--muted)}

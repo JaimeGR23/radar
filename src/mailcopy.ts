@@ -4,8 +4,9 @@
  *  personal numbers, passwords or codes (redact.js). A week after an application is rejected its emails go; emails
  *  of no application go after 60 days. Turning it off deletes the file and the key. */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { replaceFile } from "./store";
 
 export type CopyMsg = { at: string; from: string; mine: boolean; subject: string; text: string; [k: string]: unknown };
 export type Thread = { appKey: string | null; savedAt: string; last: string; msgs: CopyMsg[] };
@@ -85,7 +86,7 @@ let file = "",
   timer: ReturnType<typeof setTimeout> | null = null;
 export const copyFile = (dataDir: string) => (file = join(dataDir, "mail-copy.enc"));
 async function vaultKey(make: boolean): Promise<Buffer | null> {
-  const k = await Bun.secrets.get(VAULT).catch(() => null);
+  const k = await Bun.secrets.get(VAULT); // a vault that fails is not an empty one: a new key would lose the copy
   if (k) return Buffer.from(k, "base64");
   if (!make) return null;
   const fresh = randomBytes(32);
@@ -108,7 +109,7 @@ function writeNow() {
   if (!mem || !key || !file) return;
   const tmp = file + ".tmp";
   writeFileSync(tmp, seal(key, JSON.stringify(mem)));
-  renameSync(tmp, file);
+  replaceFile(tmp, file); // tried again while an antivirus holds it
 }
 export function saveCopy(soon = true) {
   if (timer) clearTimeout(timer);
