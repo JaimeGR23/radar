@@ -279,10 +279,7 @@ function droppedSection() {
     .sort((a, b) => String(b.rank_date).localeCompare(String(a.rank_date)) || (Number(b.rank_score) || 0) - (Number(a.rank_score) || 0));
   if (!list.length) return null;
   const first = list.filter(j => j.rank_first).length;
-  return h(
-    "details",
-    { class: "adv dropped", style: "margin-top:12px" },
-    h("summary", { text: L2(`Descartadas por Claude (${list.length})`, `Dropped by Claude (${list.length})`) }),
+  return foldList("dropped", "adv dropped", L2(`Descartadas por Claude (${list.length})`, `Dropped by Claude (${list.length})`), () => [
     h("div", {
       class: "ins-note",
       style: "margin-top:6px",
@@ -318,7 +315,7 @@ function droppedSection() {
         );
       }),
     ),
-  );
+  ]);
 }
 
 /** Stop (or start again) searches by name; the toast undoes it. */

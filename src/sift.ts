@@ -1,6 +1,6 @@
 /** Before Claude reads postings: what a script or a cheap model can settle, so the careful reading goes only where it is needed.
  *  Nothing here drops a posting on a guess: a repeat takes the verdict its twin got, and the cheap model only lets through. */
-import { print, sameAd } from "./repeats";
+import { print, sameAd, titleKey } from "./repeats";
 
 /** Fields of a verdict that a repeat of the same advert can take over. */
 export const VERDICT = [
@@ -30,13 +30,8 @@ export function splitRepeats<T extends { key: string; title?: string; company?: 
     ([, v]) => v.rank_verdict && v.rank_of === of && (v.rank_date ?? "") >= since && !v.rank_copied && !v.rank_human,
   );
   const byTitle = new Map<string, [string, any][]>();
-  const tk = (j: any) =>
-    String(j.title ?? "")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}+#]+/gu, " ")
-      .trim();
   for (const e of judged) {
-    const k = tk(e[1]);
+    const k = titleKey(e[1]);
     byTitle.set(k, [...(byTitle.get(k) ?? []), e]);
   }
   const read: T[] = [],
@@ -46,7 +41,7 @@ export function splitRepeats<T extends { key: string; title?: string; company?: 
   for (const item of items) {
     const p = item.text ? print(item.text) : [],
       me = { ...item, print: p };
-    const old = (byTitle.get(tk(item)) ?? []).find(([k, v]) => k !== item.key && sameAd(v, me));
+    const old = (byTitle.get(titleKey(item)) ?? []).find(([k, v]) => k !== item.key && sameAd(v, me));
     if (old) {
       copies.push({ item, twin: old[0] });
       continue;

@@ -3,14 +3,19 @@
  * in Spanish and in English, wide and narrow. It fails on a script error, on text such as "undefined" or "NaN", on a
  * view left empty and on a page wider than the window. Screenshots go to the output folder.
  *
- *   bun test/ui.ts <Radar.exe | radar-engine | src> [output folder]
+ *   bun test/ui.ts <Radar.exe | radar-engine | src> [output folder] [es | en | btop | claude]
+ *
+ * The last word runs one part only: the four at the same time take a third of the time of the whole.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const target = process.argv[2] ?? "src",
-  out = resolve(process.argv[3] ?? "dist/ui");
+  out = resolve(process.argv[3] ?? "dist/ui"),
+  only = process.argv[4],
+  part = (name: string) => !only || only === name;
+if (only && !["es", "en", "btop", "claude"].includes(only)) throw new Error(`Unknown part: ${only}`);
 const port = 47000 + Math.floor(Math.random() * 900);
 const dir = mkdtempSync(join(tmpdir(), "radar-ui-"));
 mkdirSync(out, { recursive: true });
@@ -460,7 +465,7 @@ try {
       problems.push(`[${label}] shows "${bad[0]}": …${r.text.slice(Math.max(0, bad.index - 60), bad.index + 40).replace(/\s+/g, " ")}…`);
     if (r.wide > 2) problems.push(`[${label}] the page is ${r.wide}px wider than the window`);
   };
-  for (const lang of ["es", "en"]) {
+  for (const lang of ["es", "en"].filter(part)) {
     for (const [w, hgt] of [
       [1400, 900],
       [820, 1000],
@@ -532,11 +537,56 @@ try {
       }
     }
   }
+  if (part("claude")) {
+    // Claude's chat: a long answer arrives while the person reads further up, and the chat stays where they are
+    await size(1400, 900);
+    await open("es");
+    where = "chat scroll";
+    const scroll = await js(`(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms)), real=window.fetch, enc=new TextEncoder(), box=document.querySelector("#ch-msgs");
+    window.fetch=(u,o)=>String(u)!=="/api/chat"?real(u,o):Promise.resolve(new Response(new ReadableStream({async start(c){
+      const send=e=>c.enqueue(enc.encode("data: "+JSON.stringify(e)+"\\n\\n"));
+      for(let i=0;i<60;i++){ send({type:"TEXT_MESSAGE_CONTENT",delta:"Line "+i+" of a long answer.\\n\\n"}); await wait(25); }
+      send({type:"RUN_FINISHED",threadId:"t",result:{text:Array.from({length:60},(_,i)=>"Line "+i+" of a long answer.").join("\\n\\n")}}); c.close();
+    }})));
+    try{
+      const run=askClaude("Hello"); await wait(900);
+      const followed=box.scrollHeight-box.scrollTop-box.clientHeight<40&&box.scrollHeight>box.clientHeight;
+      box.scrollTop=30; const at=box.scrollTop; await wait(300); const during=box.scrollTop; await run; await wait(100);
+      return {followed,at,during,after:box.scrollTop};
+    } finally { window.fetch=real; document.querySelector("#ch-new").click(); }
+  })()`);
+    if (!scroll.followed || scroll.during !== scroll.at || scroll.after !== scroll.at)
+      problems.push(`[${where}] the chat moved the person who scrolled up: ${JSON.stringify(scroll)}`);
+    // answering an email: Claude does nothing until asked, a question writes no email, and "write" does
+    where = "mail answer";
+    const answer = await js(`(async()=>{
+    const wait=ms=>new Promise(r=>setTimeout(r,ms)), real=window.fetch, sent=[]; state.feat={...state.feat,claude:true};
+    window.fetch=(u,o)=>{ if(String(u)!=="/api/mail/reply") return real(u,o); const b=JSON.parse(o.body); sent.push(b);
+      return Promise.resolve(new Response(JSON.stringify(b.step==="talk"?{answer:"They ask for **Tuesday**."}:{text:"Hi Sam,\\n\\nTuesday works.\\n\\nBest,\\nAlex",note:"I kept it short.",to:"sam@example.com"}),{headers:{"content-type":"application/json"}})); };
+    try{
+      const g={wait:{id:"x"}}; ml.sel="x"; const foot=h("div",{class:"ml-reply"}); drawer("Sam Rivera","Graphics Programmer",foot); renderReply(foot,g);
+      const btn=t=>[...foot.querySelectorAll("button")].find(b=>b.textContent.trim()===t), type=v=>{ const s=foot.querySelector("#ml-say"); s.value=v; s.oninput(); };
+      const quiet=sent.length===0&&!foot.querySelector(".ml-q");
+      type("What day do they ask for?"); btn("Preguntar").click(); await wait(200);
+      const asked=sent[0]?.step==="talk"&&sent[0].say==="What day do they ask for?"&&!foot.querySelector(".ml-draft")&&/Tuesday/.test(foot.querySelector(".ml-talk").textContent);
+      type("Say Tuesday"); btn("Escribir la respuesta").click(); await wait(200);
+      const wrote=sent[1]?.step==="write"&&sent[1].say==="Say Tuesday"&&sent[1].talk.length===1&&/Tuesday works/.test(foot.querySelector(".ml-draft")?.value||"");
+      return {quiet,asked,wrote,n:sent.length};
+    } finally { window.fetch=real; }
+  })()`);
+    if (!answer.quiet || !answer.asked || !answer.wrote || answer.n !== 2) problems.push(`[${where}] ${JSON.stringify(answer)}`);
+    await look(where, "#layer");
+    await shot("es-mail-answer");
+    await js(`ml.replies.delete("x"); ml.sel=null; closeLayer(); 1`);
+  }
   // the btop look reshapes the boxes, the tabs and the meters: every view once more in it, wide and narrow
-  for (const [w, hgt] of [
-    [1400, 900],
-    [820, 1000],
-  ]) {
+  for (const [w, hgt] of part("btop")
+    ? [
+        [1400, 900],
+        [820, 1000],
+      ]
+    : []) {
     await size(w, hgt);
     where = `btop ${w}px start`;
     await open("es");
@@ -574,6 +624,6 @@ console.log(`Slowest views to draw: ${slow}`);
 console.log(
   problems.length
     ? `${problems.length} problem(s):\n` + [...new Set(problems)].map(p => "- " + p).join("\n")
-    : `The window works: ${VIEWS.length} views in two languages and two widths. Screenshots in ${out}`,
+    : `The window works${only ? ` (${only})` : ""}. Screenshots in ${out}`,
 );
 process.exit(problems.length ? 1 : 0);

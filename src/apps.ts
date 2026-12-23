@@ -37,6 +37,9 @@ function relink(before: string[], after: (string | null)[], name = "") {
   if (events.some(e => to.has(e.appKey))) writeEvents(events.map(fix));
   if (notes.some(n => to.has(n.appKey))) writeJson(NOTES, { version: 1, notes: notes.map(fix) });
 }
+/** A fit from 0 to 100 as the tracker keeps it; empty when it is not a number. */
+const fitText = (v: any) =>
+  v == null || v === "" || !Number.isFinite(Number(v)) ? "" : String(Math.max(0, Math.min(100, Math.round(Number(v)))));
 export function updateApp(key: string, patch: any) {
   const { header, rows } = readTracker();
   const keys = rowKeys(rows);
@@ -50,8 +53,7 @@ export function updateApp(key: string, patch: any) {
       r.notes = appendNote(r.notes, `status -> ${s} (radar)${patch.reason ? `: ${String(patch.reason).slice(0, 300)}` : ""}.`);
     r.status = s;
   }
-  if (patch.fit !== undefined)
-    r.fit_rating = patch.fit === null || patch.fit === "" ? "" : String(Math.max(0, Math.min(100, Math.round(Number(patch.fit)))));
+  if (patch.fit !== undefined) r.fit_rating = fitText(patch.fit);
   if (patch.notes !== undefined) r.notes = String(patch.notes);
   if (patch.addNote) r.notes = appendNote(r.notes, String(patch.addNote).slice(0, 2000));
   if (patch.followUp !== undefined)
@@ -224,8 +226,7 @@ export function recordDraft(a: {
   const cv = file(a.cv),
     cover = file(a.cover);
   if (!cv) throw new HttpError(400, "No CV file");
-  const fit =
-    a.fit === "" || a.fit == null || !Number.isFinite(Number(a.fit)) ? "" : String(Math.max(0, Math.min(100, Math.round(Number(a.fit)))));
+  const fit = fitText(a.fit);
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(text(a.deadline)) ? text(a.deadline) : "",
     source = text(a.source, 600);
   const t = readTracker(),
@@ -287,7 +288,7 @@ export function addApp(body: any) {
     role,
     status,
     source: String(body.source || ""),
-    fit_rating: body.fit == null || body.fit === "" ? "" : String(Math.max(0, Math.min(100, Math.round(Number(body.fit) || 0)))),
+    fit_rating: fitText(body.fit),
     notes: body.notes ? String(body.notes) : "",
     channel: String(body.channel || ""),
   });

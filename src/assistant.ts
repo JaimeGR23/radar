@@ -254,6 +254,12 @@ export async function streamChat(body: any, signal: AbortSignal): Promise<Respon
           : `The documents are prepared (${p.done.join(", ")}), but I cannot tell which application they belong to. Open the application and use "Fill the form" from there.`,
       );
     }
+    if (sid)
+      return textAnswer(
+        body?.context?.lang === "es"
+          ? "Radar se ha reiniciado desde que empezó este trabajo y no puede seguirlo donde estaba. Vuelve a pulsar el botón con el que lo empezaste (preparar o rellenar el formulario): lo que ya estaba hecho se conserva."
+          : "Radar has restarted since this work began and cannot go on from where it was. Press again the button you started it with (prepare, or fill the form): what was already done is kept.",
+      );
     // what the window offers only when this computer has what Radar's own runs need (src/settings.ts features)
     return textAnswer(
       body?.context?.lang === "es"
@@ -515,11 +521,13 @@ export function claudeStream(
         controller.close();
         return;
       }
-      signal.addEventListener("abort", () => {
+      const stop = () => {
         try {
           proc.kill();
         } catch {}
-      });
+      };
+      signal.addEventListener("abort", stop);
+      if (signal.aborted) stop(); // stopped before Claude Code had started: the event has already gone by
       (proc.stdin as any).write(input);
       (proc.stdin as any).end();
       // stderr is read all along (only its end is kept): a full pipe would stop Claude Code in the middle of a long run

@@ -345,6 +345,8 @@ export async function addMailbox(b: any) {
 export async function removeMailbox(email: string) {
   await Bun.secrets.delete({ service: VAULT, name: email }).catch(() => {});
   saveBoxes(boxes().filter(x => x.email !== email));
+  pool.get(email)?.c?.close();
+  pool.delete(email);
   save(items().filter(x => x.box !== email));
   const copy = copyOpen();
   if (copy) {
@@ -796,7 +798,7 @@ export function checkMailboxes() {
     },
   );
 }
-async function look(): Promise<{ found: number; changed: string[] }> {
+async function look(): Promise<{ found: number; changed: string[]; error?: string }> {
   const { rows } = readTracker(),
     keys = rowKeys(rows),
     apps = rows.map((r, i) => ({
@@ -811,8 +813,9 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     all = boxes();
   const mails: Found[] = [],
     marks = new Map<string, { validity: number; uid: number }>(),
-    backfill = !chatsStarted();
-  for (const [i, b] of all.entries()) {
+    backfill = !chatsStarted(),
+    failed: string[] = [];
+  const readBox = async (b: Box, i: number) => {
     const login = await boxLogin(b.email),
       started = had.some(x => x.box === b.email && x.validity === b.validity) || (b.uid != null && b.validity != null); // without a history yet, read the last weeks (once: the mark says where it stopped)
     const r = await newMail(
@@ -828,7 +831,13 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     mails.push(...r.mails.filter(m => !had.some(x => x.id === `${m.box}:${m.validity}:${m.uid}`)));
     marks.set(b.email, r.mark);
     sentTo.set(b.email, r.sent);
-  }
+  };
+  for (const [i, b] of all.entries())
+    await readBox(b, i).catch(e => {
+      if (all.length === 1) throw e;
+      failed.push(`${b.email}: ${e?.message ?? e}`); // the other mailboxes are read all the same; this one is told at the end
+    });
+  if (failed.length === all.length) throw new Error(failed.join(" "));
   const [notices, rest] = chatNotices(mails),
     chatsNew = storeChats(notices);
   mails.splice(0, mails.length, ...rest); // LinkedIn messages: read here, never by Claude
@@ -969,7 +978,7 @@ async function look(): Promise<{ found: number; changed: string[] }> {
     progress = { ...progress, phase: "sum", percent: 90 };
     await brief().catch(e => console.error("Summary:", e?.message));
   }
-  return { found: fresh.length + chatsNew, changed };
+  return { found: fresh.length + chatsNew, changed, ...(failed.length ? { error: failed.join(" ").slice(0, 300) } : {}) };
 }
 /** Sender and subject of the emails in the list, read again from the mailbox. */
 export async function loadMail() {
@@ -992,6 +1001,9 @@ export async function loadMail() {
           }
         }
       for (const x of want) if (!live.has(x.id)) live.set(x.id, { from: "", subject: "" }); // deleted from the mailbox
+    }).catch(e => {
+      if (boxes().length === 1) throw e;
+      console.error("Mailbox:", e?.message); // one that fails does not leave the others without their emails
     });
   }
   await copyReady().catch(e => console.error("Email copy:", e?.message));
@@ -1252,7 +1264,29 @@ const text = (v: unknown, n: number) =>
       .trim()
       .slice(0, n),
   answerSubject = (s: string) => (/^re:/i.test(s) ? s : `Re: ${s}`);
-/** The answer is written in two steps: first what only the person can decide, then the text. Nothing of it is kept. */
+/** What the person and Claude said about this answer before, and what they want now, as Claude reads it. */
+export function saidSoFar(b: any): string {
+  const talk = (Array.isArray(b.talk) ? b.talk : [])
+    .slice(-8)
+    .map((x: any) =>
+      [x?.ask ? `The person: ${text(x.ask, 1500)}` : "", x?.note ? `You: ${text(x.note, 1500)}` : ""].filter(Boolean).join("\n"),
+    )
+    .filter(Boolean)
+    .join("\n");
+  const answers = (Array.isArray(b.answers) ? b.answers : [])
+    .slice(0, 8)
+    .map((x: any) => `- ${text(x.q, 300)}\n  ${text(x.a, 1500) || "(they prefer not to say: leave it out)"}`)
+    .join("\n");
+  return [
+    talk ? `# What you two said about this answer\n${talk}` : "",
+    answers ? `# What the person confirmed\n${answers}` : "",
+    b.draft ? `# Current text of the answer\n${text(b.draft, 8000)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+/** Help with one answer, always at the person's request: "talk" answers a question of theirs, "write" writes or changes
+ *  the text from what they said, and "ask" (only if they choose it) lists what Claude would need to know. Nothing of it is kept. */
 export async function reply(b: any) {
   const { it, msgs, m } = await toAnswer(String(b.id)),
     { rows } = readTracker(),
@@ -1276,6 +1310,22 @@ export async function reply(b: any) {
     .slice(-8)
     .map(x => `--- ${x.mine ? "The person" : x.from}, ${x.at}\n${x.text.slice(0, 5000)}`)
     .join("\n\n")}`;
+  const said = saidSoFar(b);
+  if (b.step === "talk") {
+    const q = text(b.say, 3000);
+    if (!q) throw new HttpError(400, inLang("Escribe algo primero.", "Write something first."));
+    const a = await askObject(
+      [
+        `You help a person with an email about a job. Answer what they ask you about it, in ${inLang("Spanish", "English")}: directly, in plain words, as short as the question allows. Use the conversation, their profile and the free times below; say so when something is not there. Do not write the email, do not ask them anything back and do not add advice they did not ask for.`,
+        "",
+        info,
+      ].join("\n"),
+      [talk, said, `# They ask you now\n${q}`].filter(Boolean).join("\n\n"),
+      [],
+      obj({ answer: str }),
+    );
+    return { answer: text(a.answer, 4000) };
+  }
   if (b.step === "ask") {
     const a = await askObject(
       [
@@ -1299,25 +1349,22 @@ export async function reply(b: any) {
       })),
     };
   }
-  const answers = (Array.isArray(b.answers) ? b.answers : [])
-    .slice(0, 8)
-    .map((x: any) => `- ${text(x.q, 300)}\n  ${text(x.a, 1500) || "(they prefer not to say: leave it out)"}`)
-    .join("\n");
   const a = await askObject(
     [
       "Write the email this person sends as their answer, in the first person and in the language of the email they answer.",
       "Direct, polite, specific, as short as the questions allow. Plain text, short paragraphs. No subject, no lists unless several times or facts need one.",
       HUMAN_STYLE,
-      "Use only what they confirmed below and facts of their profile. Never say what they earn now, never call them flexible, never promise anything they did not confirm. Answer everything that was asked. Start with a greeting to the person who wrote, and end with a short farewell and their first name.",
+      "Use only what they told you or confirmed below and facts of their profile. Never say what they earn now, never call them flexible, never promise anything they did not say. Answer everything that was asked; what only they can decide and they have not said, leave out of the email and tell them in the note. Start with a greeting to the person who wrote, and end with a short farewell and their first name.",
       "",
       info,
       `"note" is what you say to the person about this draft, in ${inLang("Spanish", "English")}, 1 to 3 short plain sentences: what you changed and why (when they asked for a change, or when you could not do exactly what they asked), and anything they should check before sending (a guess you made, something you left out, a risk in the tone or the facts). Speak to them as "you". No praise of the email, no repeating the email. Empty only if there is really nothing to say.`,
     ].join("\n"),
     [
       talk,
-      `# What the person confirmed\n${answers || "(nothing to confirm)"}`,
-      b.draft ? `# Current text\n${text(b.draft, 8000)}` : "",
-      b.change ? `# They ask for this change, keep the rest as it is\n${text(b.change, 1500)}` : "",
+      said,
+      b.say
+        ? `# ${b.draft ? "They ask for this change, keep the rest as it is" : "What they want the email to say"}\n${text(b.say, 3000)}`
+        : "",
     ]
       .filter(Boolean)
       .join("\n\n"),

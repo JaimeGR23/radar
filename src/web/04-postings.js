@@ -7,6 +7,7 @@ async function loadJobs() {
   try {
     const d = await api("/api/jobs?days=21");
     state.jobs = d.jobs;
+    state.jobsVersion = d.version;
     state.jobsInfo = d;
     state.jobsLoaded = true;
   } catch {
@@ -42,7 +43,7 @@ const normT = s =>
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/[^a-z0-9]/g, "");
 /* a posting leaves the list as soon as it has an application: from there it can be prepared, filled and sent */
-const pastApp = j => !!preparedApp(j);
+const pastApp = j => !!j.tracked || !!preparedApp(j); // tracked: the engine also knows the same job in another town
 // The applications' names are folded once per load (state.apps is a new Map each time), not once per posting and
 // application: with 1,300 postings and 80 applications that was 100,000 foldings, 0.2 s every time the list was drawn.
 let appNames = { of: null, list: [], found: new Map() };
@@ -70,26 +71,17 @@ function trackerAppFor(j) {
   appNames.found.set(k, hit);
   return hit;
 }
-function rankedJobs(filter) {
-  let list = state.jobs;
-  if (filter === "new") list = list.filter(j => (j.status === "new" || j.status === "ranked") && !j.repeated && !pastApp(j));
-  else if (filter === "star") list = list.filter(j => j.status !== "skipped" && j.fit === "high");
-  else if (filter === "applied") list = list.filter(j => j.status === "applied" || trackerAppFor(j));
-  else if (filter === "recent") list = list.filter(j => daysSince(j.first_seen) != null && daysSince(j.first_seen) <= 21);
-  return sortJobs(list, state.jobSort || "fit");
+/** The open postings, the best first. */
+function rankedJobs() {
+  return bestFirst(state.jobs.filter(j => (j.status === "new" || j.status === "ranked") && !j.repeated && !pastApp(j)));
 }
 const FIT_RANK = { high: 3, medium: 2, low: 1 };
-function sortJobs(list, how) {
-  const byScore = (a, b) => (Number(b.rank_score) || 0) - (Number(a.rank_score) || 0) || jobScore(b) - jobScore(a);
-  const recent = (a, b) => String(b.posted_date || b.first_seen || "").localeCompare(String(a.posted_date || a.first_seen || ""));
-  const cmp =
-    {
-      fit: (a, b) => (FIT_RANK[b.fit] || 0) - (FIT_RANK[a.fit] || 0) || byScore(a, b),
-      score: byScore,
-      date: (a, b) => recent(a, b) || byScore(a, b),
-      loc: (a, b) => !a.location - !b.location || String(a.location || "").localeCompare(String(b.location || "")) || byScore(a, b),
-    }[how] || byScore;
-  return [...list].sort(cmp);
+/** Each posting's place is worked out once, not at every comparison: that was most of the time the list took to draw. */
+function bestFirst(list) {
+  return list
+    .map(j => ({ j, fit: FIT_RANK[j.fit] || 0, rank: Number(j.rank_score) || 0, near: jobScore(j) }))
+    .sort((a, b) => b.fit - a.fit || b.rank - a.rank || b.near - a.near)
+    .map(x => x.j);
 }
 async function jobUpdate(body) {
   return write(async () => {
@@ -100,7 +92,7 @@ async function jobUpdate(body) {
 }
 async function dismiss(j) {
   const back = { key: j.key, status: ["new", "applied"].includes(j.status) ? j.status : "new" },
-    ok = await jobUpdate({ key: j.key, status: "skipped" });
+    ok = await jobUpdate({ key: j.key, status: "skipped", also: (j.also || []).map(x => x.key) }); // the card is one job, also in its other towns
   renderJobs();
   if (ok)
     toast(L2("Oferta descartada", "Posting dismissed"), async () => {
@@ -281,58 +273,14 @@ function renderJobs() {
   $("#jobs-top").hidden = state.jobsMode !== "top";
   $("#jobs-search").hidden = state.jobsMode !== "search";
   const info = state.jobsInfo;
-  $("#jobs-sum").textContent = info ? T("jobsSum", rankedJobs("new").length, info.total) : "";
+  $("#jobs-sum").textContent = info ? T("jobsSum", rankedJobs().length, info.total) : "";
   if (state.jobsMode === "search") {
     renderHistoryControls();
     renderSearch();
     return;
   }
-  const counts = { new: rankedJobs("new").length, star: rankedJobs("star").length, applied: rankedJobs("applied").length };
   renderScrapeCard();
   renderPicks();
-  return;
-  $("#jobs-chips").replaceChildren(
-    ...["new", "star", "applied"].map(f =>
-      h(
-        "button",
-        {
-          class: "chipf",
-          "aria-pressed": String(state.jobFilter === f),
-          onclick: () => {
-            state.jobFilter = f;
-            renderJobs();
-          },
-        },
-        `${T("jf_" + f)} · ${counts[f]}`,
-      ),
-    ),
-  );
-  let list = rankedJobs(state.jobFilter);
-  const q = state.jq.trim().toLowerCase();
-  if (q) list = list.filter(j => `${j.title} ${j.company} ${j.portal} ${j.location || ""}`.toLowerCase().includes(q));
-  const js = $("#jsort");
-  if (js.options.length !== 4 || js.dataset.lang !== LANG) {
-    js.replaceChildren(
-      ...[
-        ["fit", "jsFit"],
-        ["score", "jsScore"],
-        ["date", "jsDate"],
-        ["loc", "jsLoc"],
-      ].map(([v, k]) => h("option", { value: v }, T(k))),
-    );
-    js.dataset.lang = LANG;
-  }
-  js.value = state.jobSort;
-  $("#jobs-head").textContent = T("jHead", list.length);
-  $("#jobs-head-sub").textContent =
-    "· " + T({ fit: "jHeadSubFit", score: "jHeadSubScore", date: "jHeadSubDate", loc: "jHeadSubLoc" }[state.jobSort] || "jHeadSub");
-  const box = $("#jobs-list");
-  box.replaceChildren();
-  if (!state.jobsLoaded || !list.length) {
-    box.append(h("div", { class: "empty", style: "padding:16px", text: T("noJobs") }));
-    return;
-  }
-  for (const j of list.slice(0, 150)) box.append(jobRow(j));
 }
 function renderSearch() {
   const st = $("#s-status"),
@@ -399,8 +347,9 @@ async function runSearch() {
 function renderTopJobs() {
   const el = $("#topjobs");
   if (!el) return;
-  const list = rankedJobs("new").slice(0, 6);
-  $("#topjobs-count").textContent = state.jobsLoaded ? String(rankedJobs("new").length) : "";
+  const ranked = rankedJobs(),
+    list = ranked.slice(0, 6);
+  $("#topjobs-count").textContent = state.jobsLoaded ? String(ranked.length) : "";
   el.replaceChildren(
     ...(list.length
       ? list.map(j =>
@@ -409,7 +358,6 @@ function renderTopJobs() {
             {
               onclick: () => {
                 state.jobsMode = "top";
-                state.jobFilter = "new";
                 setView("jobs");
               },
             },
@@ -756,8 +704,6 @@ function pollScrape() {
         toast(sum.unique ? T("scDone", sum.fresh, sum.unique) : T("scNone"));
       } else if (state.scrape.status.failed) toast(say(state.scrape.status.failed));
       await loadJobs();
-      state.jobFilter = "new";
-      state.jobSort = state.jobSort || "fit";
       renderAll();
     }
   }, 1500);
@@ -1265,6 +1211,24 @@ function pickActions(j) {
     h("button", { class: "btn danger", onclick: () => dismiss(j) }, T("skip")),
   );
 }
+/** The other towns where the same job is posted: one card for all, each with its link. */
+function alsoIn(j) {
+  if (!j.also?.length) return null;
+  const more = j.also.length - 6;
+  return h(
+    "div",
+    { class: "pmeta also" },
+    h("span", { text: L2("La misma oferta en:", "The same posting in:") }),
+    ...j.also.slice(0, 6).map(x => {
+      const u = safeUrl(x.url),
+        town = String(x.location).split(",")[0];
+      return u
+        ? h("a", { href: u, target: "_blank", rel: "noopener noreferrer", title: x.location, text: town })
+        : h("span", { title: x.location, text: town });
+    }),
+    more > 0 ? h("span", { text: L2(`y ${more} más`, `and ${more} more`) }) : null,
+  );
+}
 function contactsLabel(j) {
   const c = j.contacts;
   if (!c?.length) return null;
@@ -1309,6 +1273,7 @@ function pickCard(j) {
         contactsLabel(j),
         j.posted_date ? h("span", { text: T("postedOn", fmtYmd(j.posted_date, { day: "numeric", month: "short" })) }) : null,
       ),
+      alsoIn(j),
       j.radar_what ? h("div", { class: "pwhat" }, h("b", { text: T("pkWhat") + ": " }), j.radar_what) : null,
       j.radar_why ? h("div", { class: "pwhy", text: j.radar_why }) : null,
       j.strengths?.length || j.gaps?.length
@@ -1347,6 +1312,7 @@ function maybeRow(j) {
         ? h("a", { class: "jtitle", href: url, target: "_blank", rel: "noopener noreferrer", text: j.title })
         : h("span", { class: "jtitle", text: j.title }),
       h("div", { class: "jmeta" }, h("span", { text: [j.company, j.location].filter(Boolean).join(" · ") }), contactsLabel(j)),
+      alsoIn(j),
       j.radar_why ? h("div", { class: "ag-sub", style: "margin-top:2px", text: j.radar_why }) : null,
     ),
     h(
@@ -1364,6 +1330,7 @@ function maybeRow(j) {
             await jobUpdate({ key: j.key, fit: "high", status: "new" });
           },
         },
+        "★ ",
         T("star"),
       ),
       h("button", { class: "btn", onclick: () => dismiss(j) }, T("skip")),
@@ -1373,6 +1340,22 @@ function maybeRow(j) {
 const openJobs = () => state.jobs.filter(j => !j.repeated && !pastApp(j) && !["skipped", "applied", "expired"].includes(j.status));
 /** Judged interesting by Claude, or shortlisted by the person, who has the last word. */
 const isTop = j => j.fit === "high" && (!!j.rank_verdict || j.status !== "ranked");
+/** A long folded list: drawn when it is opened, and still open after the postings are drawn again. */
+function foldList(key, cls, title, fill) {
+  const d = h("details", { class: cls, style: "margin-top:12px" }, h("summary", { text: title })),
+    draw = () => {
+      if (d.children.length === 1) d.append(...fill());
+    };
+  if (state.folds.has(key)) {
+    d.open = true;
+    draw();
+  }
+  d.addEventListener("toggle", () => {
+    state.folds[d.open ? "add" : "delete"](key);
+    if (d.open) draw();
+  });
+  return d;
+}
 function renderPicks() {
   const el = $("#picks");
   if (!el) return;
@@ -1386,7 +1369,7 @@ function renderPicks() {
       ? `${inter.length} interesantes · ${maybe.length} para mirar con calma · ${info?.total ?? "?"} vistas en total`
       : `${inter.length} really worth it · ${maybe.length} to look at calmly · ${info?.total ?? "?"} seen in total`;
   if (!state.feat?.claude) {
-    const list = rankedJobs("new");
+    const list = rankedJobs();
     $("#jobs-sum").textContent = T("jobsSum", list.length, info?.total ?? 0);
     el.append(
       h(
@@ -1466,18 +1449,15 @@ function renderPicks() {
   const raw = open.filter(j => j.status === "new" && !j.rank_verdict && j.fit !== "high");
   if (raw.length)
     el.append(
-      h(
-        "details",
-        { class: "adv", style: "margin-top:12px" },
-        h("summary", { text: LANG === "es" ? `Ver las ${raw.length} sin revisar` : `Show the ${raw.length} not reviewed` }),
+      foldList("raw", "adv", LANG === "es" ? `Ver las ${raw.length} sin revisar` : `Show the ${raw.length} not reviewed`, () => [
         h(
           "div",
           { class: "box", style: "margin-top:12px" },
-          ...sortJobs(raw, "fit")
+          ...bestFirst(raw)
             .slice(0, 100)
             .map(x => jobRow(x)),
         ),
-      ),
+      ]),
     );
   const live = state.jobs.filter(j => ["new", "ranked"].includes(j.status)),
     twice = live.filter(j => j.repeated).length,

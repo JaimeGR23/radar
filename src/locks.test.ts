@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 // Windows: an antivirus or the search indexer holds a file that just changed for a moment, and swapping the new copy in
 // fails. Here another program holds the file without sharing it for half a second, as they do.
+// (Not Start-Sleep: on a cold computer PowerShell takes seconds to load it, with the file held all along.)
 test.skipIf(process.platform !== "win32")(
   "a save waits for a file another program holds for a moment",
   async () => {
@@ -19,7 +20,7 @@ test.skipIf(process.platform !== "win32")(
         "powershell",
         "-NoProfile",
         "-Command",
-        `$f=[IO.File]::Open('${file}','Open','Read','None'); 'locked'; Start-Sleep -Milliseconds 500; $f.Close()`,
+        `$f=[IO.File]::Open('${file}','Open','Read','None'); 'locked'; [Threading.Thread]::Sleep(500); $f.Close()`,
       ],
       { stdout: "pipe" },
     );
@@ -46,7 +47,7 @@ test.skipIf(process.platform !== "win32")(
         "powershell",
         "-NoProfile",
         "-Command",
-        `$f=[IO.File]::Open('${file}','Open','ReadWrite','None'); 'locked'; Start-Sleep -Milliseconds 500; $f.Close()`,
+        `$f=[IO.File]::Open('${file}','Open','ReadWrite','None'); 'locked'; [Threading.Thread]::Sleep(500); $f.Close()`,
       ],
       { stdout: "pipe" },
     );

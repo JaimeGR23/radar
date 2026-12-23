@@ -50,7 +50,16 @@ export type Prep = {
 };
 type Store = { preps: Record<string, Prep> };
 const FILE = () => join(DATA_DIR, "prep.json");
-export const readPreps = (): Store => ({ preps: {}, ...readJson<Partial<Store>>(FILE(), {}) });
+export const readPreps = (): Store => {
+  const s = { preps: {}, ...readJson<Partial<Store>>(FILE(), {}) } as Store;
+  for (const p of Object.values(s.preps))
+    if (p.status === "working" && !working.has(p.appKey)) {
+      // Radar was closed in the middle: nobody is preparing it any more
+      p.status = p.sheet ? "ready" : "error";
+      p.error = inLang("Radar se cerró mientras la preparaba. Prueba otra vez.", "Radar was closed while preparing it. Try again.");
+    }
+  return s;
+};
 const save = (s: Store) => writeJson(FILE(), s);
 /** Read, change and save in one go: what the person does meanwhile (a ticked box, a chat answer) is never lost. */
 function change(appKey: string, fn: (p: Prep) => void) {
@@ -199,8 +208,8 @@ export async function startPrep(b: any): Promise<{ ok: true }> {
     checked: was?.checked ?? [],
     chat: was?.chat ?? { sid: null, turns: [] },
   };
-  save(s);
   working.add(appKey);
+  save(s);
   (async () => {
     try {
       const posting = await postingOf(row),

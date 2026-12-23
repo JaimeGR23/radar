@@ -5,6 +5,25 @@ import { newer } from "./update";
 export type Change = { version: string; es: string[]; en: string[] };
 export const CHANGES: Change[] = [
   {
+    version: "1.38.0",
+    es: [
+      "Menos ofertas repetidas: el mismo puesto publicado en varias webs o en varias ciudades sale una sola vez, y la tarjeta dice en qué otros sitios está. Si descartas una oferta o ya tienes candidatura, sus copias no vuelven a salir.",
+      "«Destacar» ahora es «★ Favorita», para que no se confunda con «Descartar».",
+      "Al responder un correo mandas tú: pregúntale a Claude lo que quieras sobre ese correo o dile qué quieres contestar. Ya no te hace preguntas si no se las pides.",
+      "Mientras Claude escribe en el chat puedes subir a leer: ya no te devuelve abajo. Si vuelves al final, sigue el texto nuevo.",
+      "Radar va más rápido: Ofertas y Resumen se abren casi al instante y guardar un cambio pesa mucho menos.",
+      "Arreglos: una ficha de entrevista que se quedó a medias al cerrar Radar ya no dice «Preparando» para siempre, y parar a Claude nada más empezar ahora lo para de verdad.",
+    ],
+    en: [
+      "Fewer repeated postings: the same job published on several sites or in several towns shows once, and its card says where else it is. If you dismiss a posting or already have an application for it, its copies do not come back.",
+      "In Spanish, the button to shortlist a posting is now called “★ Favorita”, so it is not confused with “Descartar” (dismiss).",
+      "When you answer an email, you lead: ask Claude anything about that email or tell it what you want to say. It no longer asks you questions unless you want it to.",
+      "While Claude writes in the chat you can scroll up to read: it no longer pulls you back down. Go back to the end and it follows the new text again.",
+      "Radar is faster: Postings and Overview open almost at once, and saving a change is much lighter.",
+      "Fixes: an interview sheet left half way when Radar closed no longer says “Preparing” for ever, and stopping Claude right at the start now really stops it.",
+    ],
+  },
+  {
     version: "1.37.0",
     es: [
       "Si el enlace de una oferta ya no lleva a ella (algunas webs mandan las ofertas que quitan a su buscador), Radar busca la misma oferta donde sigue publicada y abre esa, aunque sea la copia de otro pueblo cercano: te avisa de dónde es y guarda el enlace nuevo. Si no la encuentra, abre la copia de freehire o te dice que ya no está publicada.",

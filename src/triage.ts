@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ROOT } from "./root";
 import { comparePostings, fetchPosting, findFreehireId, relinked } from "./jobs";
 import { SCRAPE_PORTALS, canonUrl, foldText, readScrapeCfg, readSeen, sha6, writeSeen } from "./seen";
-import { print } from "./repeats";
+import { type Towns, companyTowns, dismissedBefore, print, titleKey } from "./repeats";
 import { texts } from "./textcache";
 import { VERDICT, droppedByWords, firstLookPrompt, splitRepeats, titleNetPrompt } from "./sift";
 import { SETTINGS, inLang, readJson, readTracker, spawnQuiet, today, ymd } from "./store";
@@ -41,22 +41,30 @@ function runWaiting() {
 const searched = (portal: string) => SCRAPE_PORTALS.some(k => portal === `${k}-search`);
 /** Whether a posting is already in the tracker: the same link, or the same title at a company whose name contains
  *  the other one ("Ubisoft" and "Ubisoft Sofia" are one employer for this). */
-export function trackedMatcher(rows: { company?: string; role?: string; source?: string }[]) {
+export function trackedMatcher(rows: { company?: string; role?: string; source?: string }[], towns?: Towns) {
   const norm = (s: any) =>
     String(s ?? "")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
   const urls = new Set(rows.map(r => (/^https?:\/\//i.test(r.source ?? "") ? canonUrl(r.source!) : "")).filter(Boolean));
-  const byTitle = new Map<string, string[]>();
+  // by the title as written, and by the job it names: the same one in another town, or with other marks, is the same job
+  const byTitle = new Map<string, string[]>(),
+    byJob = new Map<string, string[]>(),
+    note = (m: Map<string, string[]>, k: string, company: any) => k && m.set(k, [...(m.get(k) ?? []), norm(company)]);
   for (const r of rows) {
-    const t = norm(r.role);
-    if (t) byTitle.set(t, [...(byTitle.get(t) ?? []), norm(r.company)]);
+    note(byTitle, norm(r.role), r.company);
+    note(byJob, titleKey({ title: r.role }, towns?.(r.company)), r.company);
   }
   const same = (a: string, b: string) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a))));
-  return (company: any, title: any, url?: any) =>
-    (!!url && urls.has(canonUrl(String(url)))) || (byTitle.get(norm(title)) ?? []).some(c => same(c, norm(company)));
+  return (company: any, title: any, url?: any, location?: any) =>
+    (!!url && urls.has(canonUrl(String(url)))) ||
+    (byTitle.get(norm(title)) ?? []).some(c => same(c, norm(company))) ||
+    (byJob.get(titleKey({ title, location }, towns?.(company))) ?? []).some(c => same(c, norm(company)));
 }
-export const trackerMatcher = () => trackedMatcher(readTracker().rows as any[]);
+export const trackerMatcher = (towns = companyTowns(readSeen().seen)) => trackedMatcher(readTracker().rows as any[], towns);
+/** How long a posting they dismissed keeps its copies off the list. */
+export const DISMISSED_DAYS = 90;
+export const dismissedMatcher = () => dismissedBefore(readSeen().seen, ymd(new Date(Date.now() - DISMISSED_DAYS * 864e5)));
 function triagePrompt(batch: any[]): string {
   const lang = readJson<any>(SETTINGS, {}).language === "en" ? "English" : "Spanish";
   return [
@@ -268,7 +276,8 @@ export async function runTriage(scope: Scope, keys: string[] = []): Promise<any>
   }
   claudeCmd();
   const seen = readSeen().seen;
-  const tracked = trackerMatcher();
+  const tracked = trackerMatcher(),
+    gone = dismissedMatcher();
   // "fresh" = every posting a Radar search stored as relevant that Claude has not judged yet (robust to a second
   // search overwriting the last-run summary); "pending" = also the older backlog from /scrape.
   const since = ymd(new Date(Date.now() - 21 * 864e5));
@@ -310,8 +319,13 @@ export async function runTriage(scope: Scope, keys: string[] = []): Promise<any>
     }),
   );
   if (scope !== "keys") pick.sort((a, b) => near.get(b)! - near.get(a)!);
-  // what they rescued themselves keeps their verdict: Claude does not judge it again
-  pick = pick.filter(k => seen[k] && !seen[k].rank_human && !tracked(seen[k].company, seen[k].title, seen[k].url)).slice(0, 80);
+  // what they rescued themselves keeps their verdict: Claude does not judge it again; nor a copy of what they dismissed
+  pick = pick
+    .filter(k => {
+      const v = seen[k];
+      return v && !v.rank_human && !tracked(v.company, v.title, v.url, v.location) && (scope === "keys" || !gone(v));
+    })
+    .slice(0, 80);
   triage = {
     running: true,
     phase: "reading",

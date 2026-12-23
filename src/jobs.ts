@@ -5,7 +5,7 @@ import { checkLink, readPage, readPosting } from "./posting";
 import { type MyCompany, companyName, detectBoard, sameBoard } from "./companies";
 import { type Contact, contactMatcher, parseConnections } from "./contacts";
 import { listPostings } from "../portals/company-boards/src/boards";
-import { alike, maybeSame, print, repeated, sameAd, titleKey } from "./repeats";
+import { alike, companyTowns, copies, maybeSame, print, sameAd, sameRole, titleKey } from "./repeats";
 import { type SitesDoc, parseSites, sitesFor, sitesPrompt } from "./sites";
 import { ROOT, SELF } from "./root";
 import {
@@ -22,7 +22,7 @@ import {
   writeJson,
   ymd,
 } from "./store";
-import { rescueTitles, runTriage, trackerMatcher } from "./triage";
+import { dismissedMatcher, rescueTitles, runTriage, trackerMatcher } from "./triage";
 import { currentProfile, features } from "./settings";
 import { askObject as ask, claudeReady } from "./claude";
 import { costAs } from "./costs";
@@ -50,11 +50,15 @@ const askObject = (...a: Parameters<typeof ask>) => costAs("search", () => ask(.
 const JOB_STATUSES = ["new", "skipped", "applied"];
 const JOB_FITS = ["low", "medium", "high"];
 const daysAgoYmd = (n: number) => ymd(new Date(Date.now() - n * 864e5));
+/** What Radar keeps of a posting and the window does not use: left out of its list (thousands of postings, sent again
+ *  after every change). */
+const NOT_SHOWN = Object.fromEntries(
+  ["text", "print", "source", "rank_of", "radar_other", "radar_lang", "location_tried", "checked", "human_at"].map(k => [k, undefined]),
+);
 /** Open postings (status new), everything applied to, and anything first seen in the last `days` days. */
 export function listJobs(days: number) {
   const seen = readSeen().seen;
-  const since = daysAgoYmd(days),
-    recent = daysAgoYmd(3);
+  const since = daysAgoYmd(days);
   const counts: Record<string, number> = {};
   const jobs: any[] = [];
   for (const [key, v] of Object.entries<any>(seen)) {
@@ -65,15 +69,22 @@ export function listJobs(days: number) {
       v.status === "ranked" ||
       v.status === "applied" ||
       (v.rank_date && v.rank_date >= since) ||
-      (fs >= since && v.fit !== "low") ||
-      fs >= recent
+      (fs >= since && v.fit !== "low")
     )
-      jobs.push({ key, ...v, text: undefined });
+      // what the word filter dropped is not sent: it is found in the history search
+      jobs.push({ key, ...v });
   }
-  const mine = trackerMatcher();
-  const hide = repeated(
-    jobs.filter(j => OPEN_JOB.includes(j.status)).map(j => Object.assign(j, { tracked: mine(j.company, j.title, j.url) })),
-  ); // of two copies, the one with an application stays
+  const towns = companyTowns(seen),
+    mine = trackerMatcher(towns),
+    gone = dismissedMatcher(),
+    open = jobs.filter(j => OPEN_JOB.includes(j.status));
+  for (const j of open) j.tracked = mine(j.company, j.title, j.url, j.location);
+  const hide = copies(open, towns), // of two copies, the one with an application stays
+    also = new Map<any, any[]>(); // where else the job that stays is: its copies in other towns
+  for (const [copy, first] of hide)
+    if (copy.location && copy.location !== first.location && !sameAd(copy, first))
+      also.set(first, [...(also.get(first) ?? []), { key: copy.key, location: copy.location, url: copy.url }]);
+  for (const j of open) if (j.status !== "applied" && !hide.has(j) && gone(j)) hide.set(j, null);
   const known = readContacts(),
     who = known.length ? contactMatcher(known) : null;
   return {
@@ -82,7 +93,13 @@ export function listJobs(days: number) {
     since,
     jobs: jobs.map(j => {
       const c = who?.(j.company ?? "").slice(0, 6);
-      return { ...j, print: undefined, ...(hide.has(j) ? { repeated: true } : {}), ...(c?.length ? { contacts: c } : {}) };
+      return {
+        ...j,
+        ...NOT_SHOWN,
+        ...(hide.has(j) ? { repeated: true } : {}),
+        ...(also.has(j) ? { also: also.get(j) } : {}),
+        ...(c?.length ? { contacts: c } : {}),
+      };
     }),
   };
 }
@@ -101,9 +118,10 @@ export function updateJob(body: any) {
       delete v.human_at;
     }
     v.status = back && v.rank_verdict ? "ranked" : body.status; // back on the list, and Claude has already judged it
-    for (const o of Object.values<any>(doc.seen)) {
-      // its copies on other sites go with it
-      if (o === v || !sameAd(o, v)) continue;
+    const towns = Array.isArray(body.also) ? new Set(body.also.map(String)) : null;
+    for (const [k, o] of Object.entries<any>(doc.seen)) {
+      // its copies on other sites go with it, and the ones in other towns that its card listed
+      if (o === v || !(sameAd(o, v) || towns?.has(k) || (back && o.was && sameRole(o, v)))) continue;
       if (body.status === "skipped" && ["new", "ranked"].includes(o.status)) {
         o.was = o.status;
         o.status = "skipped";

@@ -98,7 +98,7 @@ export function writeSeen(doc: any) {
   const tmp = SEEN + ".radar-tmp";
   writeFileSync(tmp, JSON.stringify(doc, null, 2), "utf8");
   replaceFile(tmp, SEEN);
-  seenCache = null;
+  seenCache = { mtime: mtime(SEEN), doc }; // what was just written: the file (10 MB after some months) is not read again
 }
 export const OPEN_JOB = ["new", "ranked", "applied"];
 

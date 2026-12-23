@@ -1807,7 +1807,7 @@ const TIPS = () => ({
   ),
   [L2("Preguntar a Claude", "Ask Claude")]: L2("Habla de esto con Claude en el chat", "Talk about this with Claude in the chat"),
   [L2("Descartar", "Dismiss")]: L2("La quita de la lista", "Takes it off the list"),
-  [L2("Destacar", "Shortlist")]: L2("La sube con las que más merecen la pena", "Moves it up with the ones most worth a look"),
+  [L2("Favorita", "Shortlist")]: L2("La sube con las que más merecen la pena", "Moves it up with the ones most worth a look"),
   [L2("Marcar todo como visto", "Mark all as seen")]: L2(
     "Deja la lista vacía. Lo anotado se queda y los correos siguen en el historial.",
     "Empties the list. What was noted stays and the emails stay in the history.",
